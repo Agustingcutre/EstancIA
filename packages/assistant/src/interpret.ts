@@ -11,6 +11,7 @@ import {
 } from '@estancia/domain';
 import type { AssistantContext } from './context.ts';
 import { extractDate } from './dates.ts';
+import { WORKED } from './field.ts';
 import { contentTokens, digitize, normalize, singular } from './text.ts';
 import { interpretTool } from './tools.ts';
 
@@ -37,7 +38,7 @@ const CONSUME =
   /\b(usamos|use|usaron|gastamos|gaste|consumi(mos|eron)?|saca(mos|r|ron|me)?|saque|dimos|repartimos|reparti|descont\w*|suministramos)\b/;
 const QUERY = /\b(cuant[oa]s?|que stock|cual es el stock|decime el stock|quedan?|tenemos|hay)\b/;
 const NEGATED =
-  /\b(no|nunca|tampoco)( (me|le|lo|los|las|la|se|te|nos))*( (hay que|vayas a|quiero que|quiero))? (agreg|carg|cargu|sum|entr|ingres|lleg|recib|guard|us|gast|consum|sac|saq|dimos|repart|descont|suministr|vacun|despar|aplic|tact|sangr|destet|pas|mov|traslad|llev|vend|mur|pes|agend|program|cancel)\w*/;
+  /\b(no|nunca|tampoco)( (me|le|lo|los|las|la|se|te|nos))*( (hay que|vayas a|quiero que|quiero))? (agreg|carg|cargu|sum|entr|ingres|lleg|recib|guard|us|gast|consum|sac|saq|dimos|repart|descont|suministr|vacun|despar|aplic|tact|sangr|destet|pas|mov|traslad|llev|vend|mur|pes|agend|program|cancel|llov|sembr|cosech|pulver|fumig|fertil|arregl)\w*/;
 const DOUBT = /\bno se (si|cuant)/;
 const PLAN = /\b(hay que|(tengo|tenemos|tienen) que|(voy|vamos|van|va) a|falta|faltan)\b/;
 const CANCEL = /^(no )?(cancela\w*|olvidate|dejalo|deja|nada|no importa|para)( todo| eso)?$/;
@@ -45,14 +46,16 @@ const PURCHASE = /\b(compramos|compre|compraron)\b/;
 const MONEY = /(\$|\busd\b)\s*\d+(\.\d+)?|\b\d+(\.\d+)? ?(mil )?(pesos|dolares|usd)\b/g;
 const FORAGE_WORD = /\b(rollos?|fardos?|bolson(es)?|forrajes?|alfalfa|heno|silaje|racion)\b/;
 
+/** "Sembramos alfalfa" o "agregá 20 hectáreas de alfalfa" hablan de un cultivo. */
+const FARMED = new RegExp(`${WORKED.source}|\\b(hectareas?|siembra|sembrar|cultivos?|rindio)\\b`);
+
 const OTHER_TOPICS: readonly (readonly [RegExp, string])[] = [
-  [/\b(llovio|lluvias?|milimetros)\b/, 'lluvias'],
   [/\b(dron|drone|video)\b/, 'EstancIA Vision'],
   [
     /\b(vendimos|venta|factura\w*|pagamos|cobramos|gastamos en|gastos?|gan(amos|ancias?)|margen|rentabilidad|deudas?|plata)\b/,
     'ventas y finanzas',
   ],
-  [/\b(soja|maiz|trigo|girasol|sorgo|cosech\w*|sembr\w*|rindes?)\b/, 'agricultura'],
+  [/\b(soja|maiz|trigo|girasol|sorgo|cebada)\b/, 'el stock de granos'],
   [
     /\b(vacun\w*|carbunclo|aftosa|brucelosis|antiparasit\w*|ivermectina)\b/,
     'esa consulta de sanidad',
@@ -139,7 +142,7 @@ const isForage = (intent: Draft['intent']) =>
 
 const declineTopic = (topic: string): Interpretation => ({
   kind: 'declined',
-  text: `Todavía no manejo ${topic}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, calendario y forrajes.`,
+  text: `Todavía no manejo ${topic}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, manga, calendario, lluvias, maquinaria, agricultura e insumos.`,
 });
 
 export function interpret(text: string, ctx: AssistantContext, draft?: Draft): Interpretation {
@@ -165,11 +168,8 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
   });
   // Los forrajes tienen su propio circuito: nunca se cruzan con hacienda ni sanidad.
   const forage =
-    FORAGE_WORD.test(plain) ||
+    (FORAGE_WORD.test(plain) && !FARMED.test(plain)) ||
     (draft !== undefined && isForage(draft.intent) && plain.split(' ').length <= 3);
-  // "¿Cuánto cosechamos?" pide un resultado, no lo que está agendado.
-  if (/\bcuant\w*\b.*\b(cosech(amos|aron|e)|sembr(amos|aron|e)|rindio|rinde)\b/.test(plain))
-    return declineTopic('agricultura');
   if (!forage) {
     const reply = interpretTool(text, ctx, draft && !isForage(draft.intent) ? draft : undefined);
     if (reply) return elsewhere ? away() : reply;

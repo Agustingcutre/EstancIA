@@ -27,6 +27,23 @@ export const TOOLS = [
   'chute.identify',
   'chute.close',
   'chute.query',
+  'rain.record',
+  'rain.query',
+  'supply.receive',
+  'supply.consume',
+  'supply.query',
+  'machine.create',
+  'machine.status',
+  'machine.meter',
+  'machine.plan',
+  'machine.unplan',
+  'machine.service',
+  'machine.query',
+  'campaign.create',
+  'crop.create',
+  'crop.query',
+  'work.plan',
+  'work.record',
 ] as const;
 export type Tool = (typeof TOOLS)[number];
 

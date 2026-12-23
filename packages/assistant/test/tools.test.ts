@@ -62,7 +62,7 @@ describe('frases obligatorias de la especificación', () => {
   it('cuánto llovió y cuántos vientres: responde lo que sabe y dice lo que no', () => {
     const t = text('¿Cuánto llovió en mayo y cuántos vientres tenemos?');
     expect(t).toContain('230 vientres');
-    expect(t).toContain('lluvias todavía no');
+    expect(t).toContain('No hay lluvias registradas');
   });
   it('tacto de 150: 137 preñadas, 13 vacías', () => {
     const r = op('Tacto de 150: 137 preñadas, 13 vacías', 'vacas');
@@ -290,14 +290,14 @@ describe('los forrajes siguen aparte', () => {
 });
 
 describe('consultas de módulos que no existen', () => {
-  it.each([
-    ['¿Cuánto ganamos con la soja?', 'ventas y finanzas'],
-    ['¿Cuánto rindió el maíz? ¿Cuánto cosechamos?', 'agricultura'],
-  ])('%s no se responde con el stock de rollos', (said, topic) => {
-    const r = interpret(said, ctx);
-    expect(r.kind).toBe('declined');
-    expect(r.kind === 'declined' && r.text).toContain(`Todavía no manejo ${topic}`);
-  });
+  it.each([['¿Cuánto ganamos con la soja?', 'ventas y finanzas']])(
+    '%s no se responde con el stock de rollos',
+    (said, topic) => {
+      const r = interpret(said, ctx);
+      expect(r.kind).toBe('declined');
+      expect(r.kind === 'declined' && r.text).toContain(`Todavía no manejo ${topic}`);
+    },
+  );
 });
 
 describe('maneras de decirlo', () => {

@@ -24,6 +24,7 @@ import {
 } from '@estancia/domain';
 import { CHUTE_TOOLS, detectChute } from './chute.ts';
 import type { AssistantContext } from './context.ts';
+import { detectField, FIELD_TOOLS, rainSentence } from './field.ts';
 import { extractFuture } from './dates.ts';
 import type { Interpretation } from './interpret.ts';
 import {
@@ -144,7 +145,10 @@ export function interpretTool(
   draft?: Draft,
 ): Interpretation | null {
   const plain = normalize(raw);
-  const fresh = detectChute(plain, raw, ctx) ?? detect(plain, raw);
+  const fresh =
+    detectChute(plain, raw, ctx) ??
+    detectField(new Said(raw, plain, ctx), ctx) ??
+    detect(plain, raw);
   const open = draft && isTool(draft.intent) ? draft : undefined;
   // Una respuesta corta sigue la conversación; una orden nueva la reemplaza.
   let intent = fresh ?? (open ? (open.intent as Tool) : null);
@@ -1061,6 +1065,8 @@ const HOW: Partial<Record<TaskKind, string>> = {
   deworming: '"desparasitamos 40 novillos"',
   treatment: '"tratamos 3 vacas"',
   pregnancy_check: '"tacto de 150: 137 preñadas, 13 vacías"',
+  machinery: '"le hicimos el service al tractor con 3450 horas"',
+  farm_work: '"sembramos 40 hectáreas en el lote 5"',
   weaning: '"destetamos todos los terneros"',
 };
 function completeTask(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
@@ -1159,20 +1165,18 @@ function queryCattle(said: Said, s: Slots, ctx: AssistantContext): Interpretatio
   said.herd(s);
   const [place] = said.paddocks();
   const where = `${s.herd ? ` en ${herdName(ctx, s.herd)}` : ''}${place ? ` en ${paddockName(ctx, place.id)}` : ''}`;
-  const missing = /\b(llovio|lluvias?|milimetros)\b/.test(t)
-    ? ' De lluvias todavía no tengo registros: ese módulo no está.'
-    : '';
+  const rain = /\b(llovio|lluvias?|milimetros)\b/.test(t) ? ` ${rainSentence(said, ctx)}` : '';
   if (/\bprenad\w*|\bprenez\b/.test(t)) {
     const rows = data.reproduction.filter((r) => (!s.herd || r.herdId === s.herd) && r.checked > 0);
     if (rows.length === 0)
-      return answer(`No hay tactos registrados${where || ` en ${ctx.farmName}`}.${missing}`);
+      return answer(`No hay tactos registrados${where || ` en ${ctx.farmName}`}.${rain}`);
     return answer(
       `Según los tactos registrados: ${rows
         .map(
           (r) =>
             `${herdName(ctx, r.herdId)}, ${r.pregnant} preñadas vigentes de ${r.checked} revisadas (${r.empty} vacías${r.born ? `, ${r.born} crías nacidas` : ''})`,
         )
-        .join('; ')}.${missing}`,
+        .join('; ')}.${rain}`,
     );
   }
   if (/\b(pesa\w*|peso|kilos|ganancia|engord\w*)\b/.test(t)) {
@@ -1213,7 +1217,7 @@ function queryCattle(said: Said, s: Slots, ctx: AssistantContext): Interpretatio
   const head = c && !vientres ? formatHeads(total, c) : `${total.toLocaleString('es-AR')} ${name}`;
   if (total === 0)
     return answer(
-      `No tengo ${vientres ? 'vientres' : c ? CATEGORY_LABELS[c].many : 'hacienda'}${where || ` en ${ctx.farmName}`} según lo registrado.${missing}`,
+      `No tengo ${vientres ? 'vientres' : c ? CATEGORY_LABELS[c].many : 'hacienda'}${where || ` en ${ctx.farmName}`} según lo registrado.${rain}`,
     );
   const group = new Map<string, number>();
   for (const x of lines) {
@@ -1226,7 +1230,7 @@ function queryCattle(said: Said, s: Slots, ctx: AssistantContext): Interpretatio
     ]
       .slice(0, 8)
       .map(([k, n]) => `${n} ${k}`)
-      .join('; ')}.${vientres ? ' Cuento vacas y vaquillonas.' : ''}${missing}`,
+      .join('; ')}.${vientres ? ' Cuento vacas y vaquillonas.' : ''}${rain}`,
   );
 }
 
@@ -1253,4 +1257,5 @@ const TOOLS_BY_INTENT: Record<
   'task.complete': completeTask,
   'task.query': queryTasks,
   ...CHUTE_TOOLS,
+  ...FIELD_TOOLS,
 };

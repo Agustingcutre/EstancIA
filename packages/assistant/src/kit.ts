@@ -103,7 +103,7 @@ export const SCHEDULE =
   /\b(agend(a|ar|ame|alo|emos)|program(a|ar|ame|emos)|record(ame|ar|arme)|anot(a|ame|ar)|pone(me)? en el calendario|avisame)\b/;
 export const PLANNED = /\b(hay que|tengo que|tenemos que|(voy|vamos|van) a|falta)\b/;
 
-export const FUTURE: readonly Tool[] = ['task.create', 'task.update', 'health.plan'];
+export const FUTURE: readonly Tool[] = ['task.create', 'task.update', 'health.plan', 'work.plan'];
 
 /** Lo dicho en este mensaje, con lectores para cada tipo de dato. */
 export class Said {
