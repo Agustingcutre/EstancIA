@@ -1,5 +1,6 @@
 import {
   addDays,
+  findByCode,
   type Category,
   type CommandBody,
   type Snapshot,
@@ -17,7 +18,7 @@ export function project(
 ): Snapshot {
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
-  let { tasks, animals, weights } = base;
+  let { tasks, animals, weights, chutes } = base;
 
   const heads = (herdId: string, paddockId: string, category: Category, n: number) => {
     const line = cattle.find(
@@ -123,6 +124,87 @@ export function project(
           ];
         break;
       }
+      case 'chute.open': {
+        const { sessionId, ...p } = command.payload;
+        chutes = [
+          {
+            id: sessionId,
+            farmId: p.farmId,
+            purpose: p.purpose,
+            occurredOn: p.occurredOn,
+            herdId: p.herdId ?? null,
+            paddockId: p.paddockId ?? null,
+            taskId: p.taskId ?? null,
+            status: 'open',
+            openedBy: '',
+            entries: [],
+          },
+          ...chutes,
+        ];
+        break;
+      }
+      case 'chute.close':
+        chutes = chutes.map((c) =>
+          c.id === command.payload.sessionId
+            ? { ...c, status: command.payload.reopen ? 'open' : 'closed' }
+            : c,
+        );
+        break;
+      case 'chute.record': {
+        const p = command.payload;
+        const chute = chutes.find((c) => c.id === p.sessionId);
+        if (!chute) break;
+        const animal = findByCode(animals, chute.farmId, p.code);
+        chutes = chutes.map((c) =>
+          c === chute
+            ? {
+                ...c,
+                entries: [
+                  {
+                    id: commandId,
+                    eventId: commandId,
+                    animalId: animal?.id ?? null,
+                    code: p.code.toUpperCase(),
+                    kilos: p.kilos ?? null,
+                    finding: p.finding ?? null,
+                    note: p.note ?? null,
+                    toHerdId: p.toHerdId ?? null,
+                  },
+                  ...c.entries,
+                ],
+              }
+            : c,
+        );
+        if (animal && p.kilos)
+          weights = [
+            {
+              id: commandId,
+              farmId: chute.farmId,
+              animalId: animal.id,
+              herdId: animal.herdId,
+              category: animal.category,
+              heads: 1,
+              kilos: p.kilos,
+              occurredOn: chute.occurredOn,
+            },
+            ...weights,
+          ];
+        if (animal && p.toHerdId) {
+          const { toHerdId } = p;
+          const from = cattle.filter(
+            (c) => c.herdId === animal.herdId && c.category === animal.category && c.heads > 0,
+          );
+          const place =
+            from.find((c) => c.paddockId === chute.paddockId) ??
+            (from.length === 1 ? from[0] : undefined);
+          if (place) {
+            heads(animal.herdId, place.paddockId, animal.category, -1);
+            heads(toHerdId, place.paddockId, animal.category, 1);
+          }
+          animals = animals.map((a) => (a.id === animal.id ? { ...a, herdId: toHerdId } : a));
+        }
+        break;
+      }
       case 'weight.correct':
         weights = weights.map((w) =>
           w.id === command.payload.weightId ? { ...w, kilos: command.payload.kilos } : w,
@@ -182,5 +264,13 @@ export function project(
         break;
     }
   }
-  return { ...base, cattle: cattle.filter((c) => c.heads !== 0), stock, tasks, animals, weights };
+  return {
+    ...base,
+    cattle: cattle.filter((c) => c.heads !== 0),
+    stock,
+    tasks,
+    animals,
+    weights,
+    chutes,
+  };
 }

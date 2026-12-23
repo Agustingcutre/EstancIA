@@ -20,6 +20,8 @@ import type { Database, TenantContext } from '../db.ts';
 import { alias } from 'drizzle-orm/pg-core';
 import * as t from '../schema.ts';
 import { getPlanning, listTasks } from './calendar.ts';
+import { listChutes } from './chute.ts';
+import { standing } from './livestock.ts';
 import { status as reproStatus } from './reproduction.ts';
 
 export const me = (db: Database, userId: string): Promise<Me> =>
@@ -252,11 +254,14 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
           .select()
           .from(t.weightRecord)
           .where(
-            notExists(
-              tx
-                .select({ id: newer.id })
-                .from(newer)
-                .where(eq(newer.correctsId, t.weightRecord.id)),
+            and(
+              notExists(
+                tx
+                  .select({ id: newer.id })
+                  .from(newer)
+                  .where(eq(newer.correctsId, t.weightRecord.id)),
+              ),
+              standing(ctx, t.weightRecord.eventId),
             ),
           )
           .orderBy(desc(t.weightRecord.occurredOn), desc(t.weightRecord.createdAt))
@@ -271,6 +276,7 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
             .orderBy(asc(t.healthProtocol.name))
         ).map(({ p, validatedBy }) => ({ ...p, validatedBy }))
       : [],
+    chutes: seesCattle ? await listChutes(ctx) : [],
     reproduction: seesCattle ? await reproStatus(ctx) : [],
     tasks: seesTasks ? await listTasks(ctx) : [],
     people: seesTasks

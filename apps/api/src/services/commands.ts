@@ -12,8 +12,10 @@ import {
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import * as calendar from './calendar.ts';
+import * as chute from './chute.ts';
 import * as health from './health.ts';
 import { reverseRecord } from './history.ts';
+import { importCattle } from './importing.ts';
 import * as livestock from './livestock.ts';
 import * as reproduction from './reproduction.ts';
 import * as stock from './stock.ts';
@@ -54,6 +56,11 @@ const HANDLERS: Handlers = {
   'task.complete': calendar.completeTask,
   'planning.configure': calendar.configure,
   'record.reverse': reverseRecord,
+  'cattle.import': importCattle,
+  'chute.open': chute.open,
+  'chute.record': chute.record,
+  'chute.identify': chute.identify,
+  'chute.close': chute.close,
 };
 
 function canonical(value: unknown): string {

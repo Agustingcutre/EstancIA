@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { planningSettingsSchema, taskSchema } from './calendar.ts';
 import { ITEM_KINDS, UNITS } from './catalog.ts';
+import { chuteSchema } from './chute.ts';
 import { CHANNELS, CURRENCIES } from './commands.ts';
 import { polygonSchema } from './geometry.ts';
 import { CATEGORIES, HEALTH_KINDS } from './livestock.ts';
@@ -226,6 +227,8 @@ export const snapshotSchema = z.object({
   animals: z.array(animalSchema),
   weights: z.array(weightSchema),
   protocols: z.array(protocolSchema),
+  /** Mangas abiertas y las últimas cerradas. */
+  chutes: z.array(chuteSchema),
   reproduction: z.array(reproStatusSchema),
   tasks: z.array(taskSchema),
   people: z.array(personSchema),

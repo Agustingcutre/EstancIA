@@ -18,7 +18,9 @@ import {
   UNITS,
   type CommandBody,
   type Category,
+  type ChutePurpose,
   type CommandResult,
+  type Finding,
   type HealthKind,
   type TaskKind,
 } from '@estancia/domain';
@@ -343,4 +345,33 @@ export const alertRead = app.table('alert_read', {
   alertId: uuid('alert_id').notNull(),
   orgId: orgId(),
   userId: uuid('user_id').notNull(),
+});
+export const chuteSession = app.table('chute_session', {
+  id: uuid('id').primaryKey(),
+  orgId: orgId(),
+  farmId: farmId(),
+  purpose: text('purpose').$type<ChutePurpose>().notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  herdId: uuid('herd_id'),
+  paddockId: uuid('paddock_id'),
+  taskId: uuid('task_id'),
+  status: text('status', { enum: ['open', 'closed'] })
+    .notNull()
+    .default('open'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const chuteEntry = app.table('chute_entry', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  sessionId: uuid('session_id').notNull(),
+  animalId: uuid('animal_id'),
+  code: text('code').notNull(),
+  kilos: numeric('kilos'),
+  finding: text('finding').$type<Finding>(),
+  note: text('note'),
+  toHerdId: uuid('to_herd_id'),
+  eventId: eventId(),
+  createdAt: createdAt(),
 });

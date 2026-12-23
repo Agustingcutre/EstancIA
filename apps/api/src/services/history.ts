@@ -9,6 +9,7 @@ import {
   type Payload,
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
+import { alias } from 'drizzle-orm/pg-core';
 import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
 import { activeFarm, headsIn, moveAnimals, standing } from './livestock.ts';
@@ -27,8 +28,11 @@ const REVERSIBLE: readonly CommandType[] = [
   'repro.loss',
   'repro.calving',
   'repro.weaning',
+  'weight.record',
+  'cattle.import',
+  'chute.record',
 ];
-const SHOWN = [...REVERSIBLE, 'herd.create', 'weight.record', 'weight.correct', 'record.reverse'];
+const SHOWN = [...REVERSIBLE, 'herd.create', 'weight.correct', 'record.reverse', 'chute.close'];
 
 export async function listHistory(ctx: TenantContext, farmId: string): Promise<HistoryEntry[]> {
   ctx.require('cattle.read');
@@ -82,14 +86,54 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
       'not_reversible',
       `Después ya se registró "${later.title}". Anulá primero eso.`,
     );
+  const other = and(eq(t.animal.eventId, event.id), ne(t.weightRecord.eventId, event.id));
   const [weighed] = await ctx.tx
-    .select({ id: t.weightRecord.id })
+    .select({ tag: t.animal.visualTag, eid: t.animal.eid })
     .from(t.weightRecord)
     .innerJoin(t.animal, eq(t.animal.id, t.weightRecord.animalId))
-    .where(eq(t.animal.eventId, event.id))
+    .where(and(other, standing(ctx, t.weightRecord.eventId)))
     .limit(1);
   if (weighed)
-    throw new DomainError('not_reversible', 'Esa caravana ya tiene pesadas: no se puede anular');
+    throw new DomainError(
+      'not_reversible',
+      `La caravana ${weighed.tag ?? weighed.eid} ya tiene otras pesadas: no se puede anular`,
+    );
+  const [gone] = await ctx.tx
+    .select({ tag: t.animal.visualTag, eid: t.animal.eid })
+    .from(t.animal)
+    .where(and(eq(t.animal.eventId, event.id), eq(t.animal.status, 'exited')))
+    .limit(1);
+  if (gone)
+    throw new DomainError(
+      'not_reversible',
+      `La caravana ${gone.tag ?? gone.eid} ya se dio de baja. Anulá primero esa salida.`,
+    );
+  const [passed] = await ctx.tx
+    .select({ code: t.chuteEntry.code })
+    .from(t.chuteEntry)
+    .innerJoin(t.animal, eq(t.animal.id, t.chuteEntry.animalId))
+    .where(
+      and(
+        eq(t.animal.eventId, event.id),
+        ne(t.chuteEntry.eventId, event.id),
+        standing(ctx, t.chuteEntry.eventId),
+      ),
+    )
+    .limit(1);
+  if (passed)
+    throw new DomainError(
+      'not_reversible',
+      `La caravana ${passed.code} ya pasó por la manga. Anulá primero esa pasada.`,
+    );
+  const newer = alias(t.weightRecord, 'newer');
+  const [fixed] = await ctx.tx
+    .select({ id: newer.id })
+    .from(newer)
+    .innerJoin(t.weightRecord, eq(t.weightRecord.id, newer.correctsId))
+    .where(eq(t.weightRecord.eventId, event.id))
+    .limit(1);
+  if (fixed)
+    throw new DomainError('not_reversible', 'Esa pesada ya se corrigió: corregila otra vez');
 
   const cattle = await ctx.tx
     .select()

@@ -1,0 +1,19 @@
+{
+  "name": "@estancia/importer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@estancia/domain": "workspace:*",
+    "fflate": "0.8.4"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

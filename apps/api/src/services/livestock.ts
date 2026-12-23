@@ -42,7 +42,11 @@ export function notFuture(date: string, farm: Farm) {
 /** Un hecho sin anular. */
 export const standing = (
   ctx: TenantContext,
-  eventId: typeof t.healthEvent.eventId | typeof t.reproEvent.eventId,
+  eventId:
+    | typeof t.healthEvent.eventId
+    | typeof t.reproEvent.eventId
+    | typeof t.weightRecord.eventId
+    | typeof t.chuteEntry.eventId,
 ) =>
   notExists(
     ctx.tx

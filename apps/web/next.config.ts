@@ -13,6 +13,7 @@ const config: NextConfig = {
     '@estancia/api-client',
     '@estancia/design',
     '@estancia/forms',
+    '@estancia/importer',
   ],
   experimental: { optimizePackageImports: ['@phosphor-icons/react'] },
   poweredByHeader: false,

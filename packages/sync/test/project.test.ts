@@ -24,6 +24,7 @@ const base = {
   tasks: [task({})],
   animals: [],
   weights: [],
+  chutes: [],
   people: [],
 } as unknown as Snapshot;
 const run = (...commands: { type: CommandBody['type']; payload: object }[]) =>
@@ -44,6 +45,36 @@ const move = {
 };
 
 describe('vista previa de lo cargado sin señal', () => {
+  it('la manga se abre y se carga sin señal', () => {
+    const animal = {
+      id: 'a',
+      farmId: 'f',
+      herdId: 'h',
+      category: 'novillito',
+      visualTag: 'B7',
+      eid: null,
+    };
+    const open = {
+      type: 'chute.open' as const,
+      payload: { sessionId: 's', farmId: 'f', purpose: 'weighing', occurredOn: '2026-12-23' },
+    };
+    const pass = (code: string, extra = {}) => ({
+      type: 'chute.record' as const,
+      payload: { sessionId: 's', code, kilos: '240', ...extra },
+    });
+    const s = project({ ...base, animals: [animal] } as unknown as Snapshot, [
+      { commandId: 'c0', command: open as CommandBody },
+      { commandId: 'c1', command: pass('b7', { toHerdId: 'h2' }) as CommandBody },
+      { commandId: 'c2', command: pass('X9') as CommandBody },
+    ]);
+    expect(s.chutes[0]!.entries.map((e) => [e.code, e.animalId])).toEqual([
+      ['X9', null],
+      ['B7', 'a'],
+    ]);
+    // Lo que nadie identificó no se cuenta como pesada de un animal.
+    expect(s.weights.map((w) => w.animalId)).toEqual(['a']);
+    expect(s.animals[0]!.herdId).toBe('h2');
+  });
   it('un traslado no crea ni pierde cabezas, y no toca la copia guardada', () => {
     const after = run(move, move);
     expect(after.cattle.map((c) => [c.paddockId, c.heads])).toEqual([

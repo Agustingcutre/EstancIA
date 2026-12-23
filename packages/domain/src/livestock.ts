@@ -35,12 +35,12 @@ const heads = z.int('Escribí un número entero').min(1, 'Tiene que ser al menos
 const count = z.int('Escribí un número entero').min(0).max(100_000);
 const note = z.string().trim().max(300).optional();
 const category = z.enum(CATEGORIES);
-const tag = z
+export const tagSchema = z
   .string()
   .trim()
   .regex(/^[A-Za-z0-9-]{1,20}$/, 'La caravana lleva solo letras, números y guiones');
 /** Texto, nunca número: los ceros a la izquierda son parte del identificador. */
-const eid = z
+export const eidSchema = z
   .string()
   .trim()
   .regex(/^\d{15}$/, 'El identificador electrónico tiene 15 dígitos');
@@ -118,8 +118,8 @@ export const animalIdentifySchema = z
   .strictObject({
     herdId: uuid,
     category,
-    visualTag: tag.optional(),
-    eid: eid.optional(),
+    visualTag: tagSchema.optional(),
+    eid: eidSchema.optional(),
     birthDate: date.optional(),
   })
   .refine((v) => v.visualTag || v.eid, 'Escribí la caravana visual o la electrónica');

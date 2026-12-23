@@ -8,3 +8,5 @@ export * from './assistant.ts';
 export * from './dates.ts';
 export * from './livestock.ts';
 export * from './calendar.ts';
+export * from './chute.ts';
+export * from './importing.ts';

@@ -27,6 +27,13 @@ import {
   weightCorrectSchema,
   weightRecordSchema,
 } from './livestock.ts';
+import {
+  chuteCloseSchema,
+  chuteIdentifySchema,
+  chuteOpenSchema,
+  chuteRecordSchema,
+} from './chute.ts';
+import { cattleImportSchema } from './importing.ts';
 import type { Permission } from './permissions.ts';
 
 /** Decimales como texto: nunca pasan por coma flotante antes de llegar a la base. */
@@ -105,6 +112,11 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('task.complete', taskCompleteSchema),
   command('planning.configure', planningSettingsSchema),
   command('record.reverse', recordReverseSchema),
+  command('cattle.import', cattleImportSchema),
+  command('chute.open', chuteOpenSchema),
+  command('chute.record', chuteRecordSchema),
+  command('chute.identify', chuteIdentifySchema),
+  command('chute.close', chuteCloseSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
@@ -139,6 +151,11 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'task.complete': 'task.complete',
   'planning.configure': 'planning.configure',
   'record.reverse': 'record.correct',
+  'cattle.import': 'cattle.write',
+  'chute.open': 'weight.write',
+  'chute.record': 'weight.write',
+  'chute.identify': 'weight.write',
+  'chute.close': 'weight.write',
 };
 
 export const commandEnvelopeSchema = z.strictObject({
