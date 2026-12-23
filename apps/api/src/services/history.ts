@@ -1,0 +1,230 @@
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import {
+  DomainError,
+  formatHeads,
+  formatQuantity,
+  type Category,
+  type CommandType,
+  type HistoryEntry,
+  type Payload,
+} from '@estancia/domain';
+import type { TenantContext } from '../db.ts';
+import * as t from '../schema.ts';
+import type { Outcome, Run } from './commands.ts';
+import { activeFarm, headsIn, moveAnimals, standing } from './livestock.ts';
+import { balance } from './stock.ts';
+
+const REVERSIBLE: readonly CommandType[] = [
+  'cattle.enter',
+  'cattle.exit',
+  'cattle.transfer',
+  'cattle.recategorize',
+  'animal.identify',
+  'health.apply',
+  'repro.service',
+  'repro.check',
+  'repro.bleed',
+  'repro.loss',
+  'repro.calving',
+  'repro.weaning',
+];
+const SHOWN = [...REVERSIBLE, 'herd.create', 'weight.record', 'weight.correct', 'record.reverse'];
+
+export async function listHistory(ctx: TenantContext, farmId: string): Promise<HistoryEntry[]> {
+  ctx.require('cattle.read');
+  const rows = await ctx.tx
+    .select({ e: t.domainEvent, actorName: t.appUser.name, undone: t.eventReversal.eventId })
+    .from(t.domainEvent)
+    .innerJoin(t.appUser, eq(t.appUser.id, t.domainEvent.actorId))
+    .leftJoin(t.eventReversal, eq(t.eventReversal.eventId, t.domainEvent.id))
+    .where(and(eq(t.domainEvent.farmId, farmId), inArray(t.domainEvent.type, SHOWN)))
+    .orderBy(desc(t.domainEvent.revision))
+    .limit(100);
+  return rows.map(({ e, actorName, undone }) => ({
+    eventId: e.id,
+    type: e.type,
+    summary: e.summary,
+    actorName,
+    channel: e.channel,
+    createdAt: e.createdAt.toISOString(),
+    reversible: (REVERSIBLE as readonly string[]).includes(e.type) && undone === null,
+    reversed: undone !== null,
+  }));
+}
+
+/** Anula un hecho entero: hacienda, insumos y calendario vuelven atrás juntos. */
+export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Promise<Outcome> {
+  const { ctx } = run;
+  const [event] = await ctx.tx.select().from(t.domainEvent).where(eq(t.domainEvent.id, p.eventId));
+  if (!event?.farmId) throw new DomainError('not_found', 'No encontré ese registro');
+  if (!(REVERSIBLE as readonly string[]).includes(event.type))
+    throw new DomainError('not_reversible', 'Ese registro no se anula desde acá');
+  await activeFarm(ctx, event.farmId);
+  const [undone] = await ctx.tx
+    .select()
+    .from(t.eventReversal)
+    .where(eq(t.eventReversal.eventId, event.id));
+  if (undone) throw new DomainError('already_reversed', 'Ese registro ya se había anulado');
+
+  const [later] = await ctx.tx
+    .select({ title: t.task.title })
+    .from(t.task)
+    .where(
+      and(
+        eq(t.task.createdEventId, event.id),
+        or(eq(t.task.status, 'done'), eq(t.task.status, 'in_progress')),
+        // El fin de un retiro es un aviso: haberlo leído no ata nada.
+        ne(t.task.kind, 'withdrawal_end'),
+      ),
+    );
+  if (later)
+    throw new DomainError(
+      'not_reversible',
+      `Después ya se registró "${later.title}". Anulá primero eso.`,
+    );
+  const [weighed] = await ctx.tx
+    .select({ id: t.weightRecord.id })
+    .from(t.weightRecord)
+    .innerJoin(t.animal, eq(t.animal.id, t.weightRecord.animalId))
+    .where(eq(t.animal.eventId, event.id))
+    .limit(1);
+  if (weighed)
+    throw new DomainError('not_reversible', 'Esa caravana ya tiene pesadas: no se puede anular');
+
+  const cattle = await ctx.tx
+    .select()
+    .from(t.cattleMovement)
+    .where(eq(t.cattleMovement.eventId, event.id));
+  for (const m of cattle) {
+    const now = await headsIn(ctx, m.herdId, m.category, m.paddockId);
+    if (now < m.heads)
+      throw new DomainError(
+        'insufficient_heads',
+        `No se puede anular: de esos ${formatHeads(m.heads, m.category)} quedan ${now} en el lugar. Corregí primero lo posterior.`,
+      );
+  }
+  const stock = await ctx.tx
+    .select()
+    .from(t.stockMovement)
+    .where(eq(t.stockMovement.eventId, event.id));
+
+  const back = stock.map((m) => formatQuantity(m.quantity.replace('-', ''), m.unit)).join(', ');
+  const summary = `Anulado: ${event.summary}. Motivo: ${p.reason}${back ? `. Vuelven al stock ${back}` : ''}`;
+  const reversalEventId = await run.record(event.farmId, summary);
+  await ctx.tx
+    .insert(t.eventReversal)
+    .values({ eventId: event.id, orgId: ctx.orgId, reversalEventId });
+  if (cattle.length > 0)
+    await ctx.tx.insert(t.cattleMovement).values(
+      cattle.map(({ orgId, farmId, herdId, paddockId, category, heads, occurredOn }) => ({
+        orgId,
+        farmId,
+        herdId,
+        paddockId,
+        category,
+        heads: -heads,
+        reason: 'reversal',
+        occurredOn,
+        eventId: reversalEventId,
+      })),
+    );
+  for (const m of stock)
+    await ctx.tx.insert(t.stockMovement).values({
+      orgId: m.orgId,
+      farmId: m.farmId,
+      warehouseId: m.warehouseId,
+      itemId: m.itemId,
+      batchId: m.batchId,
+      itemKind: m.itemKind,
+      unit: m.unit,
+      quantity: m.quantity.startsWith('-') ? m.quantity.slice(1) : `-${m.quantity}`,
+      reason: 'reversal',
+      occurredOn: m.occurredOn,
+      note: p.reason,
+      reversesId: m.id,
+      eventId: reversalEventId,
+    });
+
+  await ctx.tx.update(t.animal).set({ status: 'void' }).where(eq(t.animal.eventId, event.id));
+  await ctx.tx
+    .update(t.animal)
+    .set({ status: 'active', exitEventId: null })
+    .where(eq(t.animal.exitEventId, event.id));
+  const moved = (
+    event.payload as { animals?: { id: string; herdId: string; category: Category }[] }
+  ).animals;
+  for (const a of moved ?? [])
+    await moveAnimals(ctx, [a.id], { herdId: a.herdId, category: a.category });
+  await undoCalendar(ctx, event.id, reversalEventId);
+  const [m] = stock;
+  return {
+    refId: event.id,
+    balance: m ? await balance(ctx, m.warehouseId, m.itemId, m.batchId) : null,
+    summary,
+  };
+}
+
+async function undoCalendar(ctx: TenantContext, eventId: string, reversalEventId: string) {
+  const { tx } = ctx;
+  // El destete reúne varios nacimientos: se cancela solo si no queda ninguno en pie.
+  const [birth] = await tx.select().from(t.reproEvent).where(eq(t.reproEvent.eventId, eventId));
+  const others =
+    birth?.kind === 'calving'
+      ? await tx
+          .select({ id: t.reproEvent.id })
+          .from(t.reproEvent)
+          .where(
+            and(
+              eq(t.reproEvent.herdId, birth.herdId),
+              eq(t.reproEvent.kind, 'calving'),
+              sql`abs(${t.reproEvent.occurredOn} - ${birth.occurredOn}::date) < 180`,
+              standing(ctx, t.reproEvent.eventId),
+            ),
+          )
+      : [];
+  if (others.length === 0)
+    await tx
+      .update(t.task)
+      .set({
+        status: 'cancelled',
+        statusReason: 'Se anuló el registro que la había agendado',
+        closedEventId: reversalEventId,
+      })
+      .where(
+        and(
+          eq(t.task.createdEventId, eventId),
+          inArray(t.task.status, ['open', 'in_progress', 'blocked']),
+        ),
+      );
+  const [applied] = await tx
+    .select({ taskId: t.healthEvent.taskId })
+    .from(t.healthEvent)
+    .where(eq(t.healthEvent.eventId, eventId));
+  const taskId = applied?.taskId ?? birth?.taskId;
+  const reopen = {
+    status: 'open' as const,
+    statusReason: null,
+    completedOn: null,
+    closedEventId: null,
+  };
+  await tx.update(t.task).set(reopen).where(eq(t.task.closedEventId, eventId));
+  if (!taskId) return;
+  const [rest] = await tx
+    .select({ id: t.healthEvent.id })
+    .from(t.healthEvent)
+    .where(and(eq(t.healthEvent.taskId, taskId), standing(ctx, t.healthEvent.eventId)))
+    .union(
+      tx
+        .select({ id: t.reproEvent.id })
+        .from(t.reproEvent)
+        .where(and(eq(t.reproEvent.taskId, taskId), standing(ctx, t.reproEvent.eventId))),
+    );
+  await tx
+    .update(t.task)
+    .set(
+      rest
+        ? { ...reopen, status: 'in_progress', statusReason: 'Quedó incompleta por una anulación' }
+        : reopen,
+    )
+    .where(and(eq(t.task.id, taskId), ne(t.task.status, 'cancelled')));
+}

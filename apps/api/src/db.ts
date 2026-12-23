@@ -36,6 +36,12 @@ export class Database {
 
   close = () => this.pool.end();
 
+  /** Emite los avisos del calendario que correspondan a la fecha de cada campo. */
+  async raiseAlerts(now = new Date()): Promise<number> {
+    const r = await this.pool.query<{ n: number }>('select app.raise_alerts($1) as n', [now]);
+    return r.rows[0]!.n;
+  }
+
   async ensureUser(subject: string, email: string, name: string): Promise<string> {
     const r = await this.#db.execute<{ id: string }>(
       sql`select app.ensure_user(${subject}, ${email}, ${name}) as id`,
@@ -128,10 +134,17 @@ export function translateDbError(error: unknown): DomainError | null {
   };
   switch (e?.code) {
     case '23505':
-      return new DomainError('duplicate', 'Ya existe uno con ese nombre');
+      return new DomainError(
+        'duplicate',
+        e.constraint?.startsWith('animal_')
+          ? 'Esa caravana ya está registrada'
+          : 'Ya existe uno con ese nombre',
+      );
     case '23514':
       if (e.constraint === 'stock_not_negative')
         return new DomainError('insufficient_stock', 'No hay stock suficiente');
+      if (e.constraint === 'heads_not_negative')
+        return new DomainError('insufficient_heads', 'No hay cabezas suficientes');
       if (e.constraint?.startsWith('paddock_boundary'))
         return new DomainError('validation', 'El contorno se cruza a sí mismo. Revisá los puntos.');
       return new DomainError('validation', 'Los datos no cumplen las reglas');

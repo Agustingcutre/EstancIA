@@ -9,18 +9,10 @@ import {
   type Unit,
   type Warehouse,
 } from '@estancia/domain';
+import type { AssistantContext } from './context.ts';
 import { extractDate } from './dates.ts';
 import { contentTokens, digitize, normalize, singular } from './text.ts';
-
-export interface AssistantContext {
-  /** Fecha de hoy en el huso horario del campo. */
-  today: string;
-  farmName: string;
-  otherFarmNames: readonly string[];
-  /** Solo los depósitos del campo elegido. */
-  warehouses: readonly Warehouse[];
-  items: readonly Item[];
-}
+import { interpretTool } from './tools.ts';
 
 export interface StockQuery {
   itemIds: string[];
@@ -31,6 +23,7 @@ export type Interpretation =
   | { kind: 'question'; text: string; options: string[]; draft: Draft }
   | { kind: 'operation'; command: CommandBody; summary: string; notices: string[] }
   | { kind: 'query'; query: StockQuery }
+  | { kind: 'answer'; text: string }
   | { kind: 'declined'; text: string };
 
 /** Contrato que también debe cumplir un intérprete basado en un modelo de lenguaje. */
@@ -44,7 +37,7 @@ const CONSUME =
   /\b(usamos|use|usaron|gastamos|gaste|consumi(mos|eron)?|saca(mos|r|ron|me)?|saque|dimos|repartimos|reparti|descont\w*|suministramos)\b/;
 const QUERY = /\b(cuant[oa]s?|que stock|cual es el stock|decime el stock|quedan?|tenemos|hay)\b/;
 const NEGATED =
-  /\b(no|nunca|tampoco)( (me|le|lo|los|las|la|se|te|nos))*( (hay que|vayas a|quiero que|quiero))? (agreg|carg|cargu|sum|entr|ingres|lleg|recib|guard|us|gast|consum|sac|saq|dimos|repart|descont|suministr)\w*/;
+  /\b(no|nunca|tampoco)( (me|le|lo|los|las|la|se|te|nos))*( (hay que|vayas a|quiero que|quiero))? (agreg|carg|cargu|sum|entr|ingres|lleg|recib|guard|us|gast|consum|sac|saq|dimos|repart|descont|suministr|vacun|despar|aplic|tact|sangr|destet|pas|mov|traslad|llev|vend|mur|pes|agend|program|cancel)\w*/;
 const DOUBT = /\bno se (si|cuant)/;
 const PLAN = /\b(hay que|(tengo|tenemos|tienen) que|(voy|vamos|van|va) a|falta|faltan)\b/;
 const CANCEL = /^(no )?(cancela\w*|olvidate|dejalo|deja|nada|no importa|para)( todo| eso)?$/;
@@ -53,13 +46,13 @@ const MONEY = /(\$|\busd\b)\s*\d+(\.\d+)?|\b\d+(\.\d+)? ?(mil )?(pesos|dolares|u
 const FORAGE_WORD = /\b(rollos?|fardos?|bolson(es)?|forrajes?|alfalfa|heno|silaje|racion)\b/;
 
 const OTHER_TOPICS: readonly (readonly [RegExp, string])[] = [
-  [/\b(vacun\w*|carbunclo|aftosa|brucelosis|antiparasit\w*|ivermectina)\b/, 'sanidad'],
-  [/\b(tacto|sangrado|prenad\w*|vientres?|paricion\w*|servicio)\b/, 'reproducción'],
-  [/\b(pesada|pesamos|caravana)\b/, 'pesadas'],
   [/\b(llovio|lluvias?|milimetros)\b/, 'lluvias'],
   [/\b(dron|drone|video)\b/, 'EstancIA Vision'],
-  [/\b(vendimos|venta|factura\w*|pagamos|cobramos)\b/, 'ventas y finanzas'],
-  [/\b(novill\w*|terner\w*|vaquillonas?|vacas?|toros?|cabezas|recria|rodeo)\b/, 'hacienda'],
+  [/\b(vendimos|venta|factura\w*|pagamos|cobramos|gastamos en|gastos?)\b/, 'ventas y finanzas'],
+  [
+    /\b(vacun\w*|carbunclo|aftosa|brucelosis|antiparasit\w*|ivermectina)\b/,
+    'esa consulta de sanidad',
+  ],
 ];
 
 const UNIT_WORDS: readonly (readonly [RegExp, Unit])[] = [
@@ -137,6 +130,9 @@ function quantities(text: string): string[] {
 
 const names = (list: readonly { name: string }[]) => list.slice(0, 6).map((x) => x.name);
 
+const isForage = (intent: Draft['intent']) =>
+  intent === 'forage.receive' || intent === 'forage.consume' || intent === 'stock.query';
+
 export function interpret(text: string, ctx: AssistantContext, draft?: Draft): Interpretation {
   const plain = normalize(text);
   if (CANCEL.test(plain)) return { kind: 'declined', text: 'Listo, no registré nada.' };
@@ -149,11 +145,29 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
       text: 'Cuando lo confirmes, decímelo y lo registro. No guardé nada.',
     };
 
+  const elsewhere = ctx.otherFarmNames.find((f) => {
+    const said = new Set(plain.split(' ').map(singular));
+    const tokens = contentTokens(f);
+    return tokens.length > 0 && tokens.every((t) => said.has(t));
+  });
+  const away = (): Interpretation => ({
+    kind: 'declined',
+    text: `Estás trabajando en ${ctx.farmName}. Para operar en ${elsewhere}, cambiá de campo primero. No guardé nada.`,
+  });
+  // Los forrajes tienen su propio circuito: nunca se cruzan con hacienda ni sanidad.
+  const forage =
+    FORAGE_WORD.test(plain) ||
+    (draft !== undefined && isForage(draft.intent) && plain.split(' ').length <= 3);
+  if (!forage) {
+    const reply = interpretTool(text, ctx, draft && !isForage(draft.intent) ? draft : undefined);
+    if (reply) return elsewhere ? away() : reply;
+  }
+
   const receive = RECEIVE.test(plain);
   const consume = CONSUME.test(plain);
   const query = QUERY.test(plain) && !receive && !consume;
   const fresh = receive || consume || query;
-  const previous = fresh ? undefined : draft;
+  const previous = fresh || (draft && !isForage(draft.intent)) ? undefined : draft;
 
   if (!previous) {
     if (!FORAGE_WORD.test(plain)) {
@@ -161,13 +175,13 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
       if (topic)
         return {
           kind: 'declined',
-          text: `Todavía no manejo ${topic[1]}. No guardé nada. Por ahora registro y consulto rollos y otros forrajes.`,
+          text: `Todavía no manejo ${topic[1]}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, calendario y forrajes.`,
         };
     }
     if (PURCHASE.test(plain) && !receive)
       return {
         kind: 'declined',
-        text: 'Una compra no suma stock hasta que llega. Cuando la recibas, decime por ejemplo "llegaron 20 rollos de alfalfa al galpón".',
+        text: 'Una compra no suma hasta que llega. Cuando la recibas, decime por ejemplo "llegaron 20 rollos de alfalfa al galpón" o "llegaron 40 novillos al potrero 7".',
       };
     if ((receive || consume) && /\bcuant/.test(plain))
       return {
@@ -187,20 +201,11 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
     if (!fresh)
       return {
         kind: 'declined',
-        text: 'No entendí qué querés hacer. Probá con "agregá 20 rollos de alfalfa al galpón norte" o "cuántos rollos quedan".',
+        text: 'No entendí qué querés hacer. Probá con "pasé 30 novillos al potrero 7", "qué tenemos esta semana" o "agregá 20 rollos de alfalfa al galpón norte".',
       };
   }
 
-  const elsewhere = ctx.otherFarmNames.find((f) => {
-    const said = new Set(plain.split(' ').map(singular));
-    const tokens = contentTokens(f);
-    return tokens.length > 0 && tokens.every((t) => said.has(t));
-  });
-  if (elsewhere)
-    return {
-      kind: 'declined',
-      text: `Estás trabajando en ${ctx.farmName}. Para operar en ${elsewhere}, cambiá de campo primero. No guardé nada.`,
-    };
+  if (elsewhere) return away();
 
   const intent: Draft['intent'] = previous
     ? previous.intent
@@ -337,7 +342,7 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
     quantity: next.quantity,
     occurredOn,
   };
-  const command: CommandBody =
+  const command: Parameters<typeof summarize>[0] =
     intent === 'forage.receive'
       ? {
           type: 'forage.receive',
@@ -348,10 +353,9 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
 }
 
 export function summarize(
-  command: CommandBody,
+  command: Extract<CommandBody, { type: 'forage.receive' | 'forage.consume' }>,
   ctx: Pick<AssistantContext, 'items' | 'warehouses'>,
 ): string {
-  if (command.type === 'stock.reverse') return `Corregir un movimiento: ${command.payload.reason}`;
   const { itemId, warehouseId, quantity, occurredOn } = command.payload;
   const item = ctx.items.find((i) => i.id === itemId);
   const place = ctx.warehouses.find((w) => w.id === warehouseId);

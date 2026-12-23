@@ -78,3 +78,62 @@ export function extractDate(text: string, today: string): DateMatch {
   if (re.test(text)) return { kind: 'unclear', rest: cut(re) };
   return { kind: 'none', rest: text };
 }
+
+/** Fecha por venir: "el viernes" es el próximo, "15/1" en diciembre es del año que viene. */
+export function extractFuture(text: string, today: string): DateMatch {
+  const cut = (re: RegExp) => text.replace(re, ' ').replace(/\s+/g, ' ').trim();
+  const done = (date: string | null, re: RegExp): DateMatch =>
+    date ? { kind: 'date', date, rest: cut(re) } : { kind: 'unclear', rest: cut(re) };
+  const ahead = (day: number, month: number, year: number | null) => {
+    const y = year ?? Number(today.slice(0, 4));
+    for (const yy of year ? [y] : [y, y + 1]) {
+      const iso = `${yy}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const d = new Date(`${iso}T12:00:00Z`);
+      if (!Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) && (year || iso >= today))
+        return iso;
+    }
+    return null;
+  };
+  let re = /\b(?:(?:para|al?) )?(?:el )?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/;
+  let m = re.exec(text);
+  if (m) {
+    const year = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : null;
+    return done(ahead(Number(m[1]), Number(m[2]), year), re);
+  }
+  re = new RegExp(
+    `\\b(?:(?:para|al?) )?(?:el )?(\\d{1,2}) de (${MONTHS.join('|')})(?: (?:de|del) (\\d{4}))?\\b`,
+  );
+  m = re.exec(text);
+  if (m)
+    return done(ahead(Number(m[1]), MONTHS.indexOf(m[2]!) + 1, m[3] ? Number(m[3]) : null), re);
+  re = /\b(?:para )?pasado manana\b/;
+  if (re.test(text)) return done(addDays(today, 2), re);
+  re = /\b(?:para )?manana(?: (?:a|por|en) la (?:manana|tarde|noche)| temprano)?\b/;
+  if (re.test(text)) return done(addDays(today, 1), re);
+  re = /\b(?:para )?(?:hoy|esta (?:manana|tarde|noche))\b/;
+  if (re.test(text)) return done(today, re);
+  re = /\b(?:en|dentro de|para dentro de|de aca a) (\d+|un|una) (dias?|semanas?|mes(?:es)?)\b/;
+  m = re.exec(text);
+  if (m) {
+    const n = /^\d/.test(m[1]!) ? Number(m[1]) : 1;
+    if (m[2]!.startsWith('dia')) return done(addDays(today, n), re);
+    if (m[2]!.startsWith('semana')) return done(addDays(today, n * 7), re);
+    const [y, mo, d] = today.split('-').map(Number) as [number, number, number];
+    const month = mo - 1 + n;
+    const last = new Date(Date.UTC(y, month + 1, 0)).getUTCDate();
+    return done(new Date(Date.UTC(y, month, Math.min(d, last), 12)).toISOString().slice(0, 10), re);
+  }
+  re = new RegExp(
+    `\\b(?:(?:para|al?) )?(?:el )?(?:proximo )?(${WEEKDAYS.join('|')})( que viene)?\\b`,
+  );
+  m = re.exec(text);
+  if (m) {
+    const current = new Date(`${today}T12:00:00Z`).getUTCDay();
+    const n = (WEEKDAYS.indexOf(m[1]!) - current + 7) % 7;
+    return done(addDays(today, n === 0 ? 7 : n), re);
+  }
+  re =
+    /\b(?:para )?(?:la semana|el mes|el ano) (?:que viene|proxim[oa])\b|\bfin de (?:mes|semana)\b/;
+  if (re.test(text)) return { kind: 'unclear', rest: cut(re) };
+  return { kind: 'none', rest: text };
+}

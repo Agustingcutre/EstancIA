@@ -1,4 +1,33 @@
 import { z } from 'zod';
+import {
+  planningSettingsSchema,
+  taskCompleteSchema,
+  taskCreateSchema,
+  taskUpdateSchema,
+} from './calendar.ts';
+import {
+  animalIdentifySchema,
+  cattleEnterSchema,
+  cattleExitSchema,
+  cattleRecategorizeSchema,
+  cattleTransferSchema,
+  healthApplySchema,
+  healthPlanSchema,
+  herdCreateSchema,
+  protocolCreateSchema,
+  protocolReviewSchema,
+  recordReverseSchema,
+  reproBleedSchema,
+  reproCalvingSchema,
+  reproCheckSchema,
+  reproLossSchema,
+  reproServiceSchema,
+  reproWeaningSchema,
+  vetReceiveSchema,
+  weightCorrectSchema,
+  weightRecordSchema,
+} from './livestock.ts';
+import type { Permission } from './permissions.ts';
 
 /** Decimales como texto: nunca pasan por coma flotante antes de llegar a la base. */
 const decimal = (intDigits: number, scale: number, message: string) =>
@@ -45,13 +74,72 @@ export const stockReverseSchema = z.strictObject({
 export const CHANNELS = ['web', 'mobile', 'voice', 'text'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
+const command = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
+  z.strictObject({ type: z.literal(type), payload });
+
 export const commandBodySchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('forage.receive'), payload: forageReceiveSchema }),
-  z.strictObject({ type: z.literal('forage.consume'), payload: forageConsumeSchema }),
-  z.strictObject({ type: z.literal('stock.reverse'), payload: stockReverseSchema }),
+  command('forage.receive', forageReceiveSchema),
+  command('forage.consume', forageConsumeSchema),
+  command('stock.reverse', stockReverseSchema),
+  command('vet.receive', vetReceiveSchema),
+  command('herd.create', herdCreateSchema),
+  command('cattle.enter', cattleEnterSchema),
+  command('cattle.exit', cattleExitSchema),
+  command('cattle.transfer', cattleTransferSchema),
+  command('cattle.recategorize', cattleRecategorizeSchema),
+  command('animal.identify', animalIdentifySchema),
+  command('weight.record', weightRecordSchema),
+  command('weight.correct', weightCorrectSchema),
+  command('protocol.create', protocolCreateSchema),
+  command('protocol.review', protocolReviewSchema),
+  command('health.plan', healthPlanSchema),
+  command('health.apply', healthApplySchema),
+  command('repro.service', reproServiceSchema),
+  command('repro.check', reproCheckSchema),
+  command('repro.bleed', reproBleedSchema),
+  command('repro.loss', reproLossSchema),
+  command('repro.calving', reproCalvingSchema),
+  command('repro.weaning', reproWeaningSchema),
+  command('task.create', taskCreateSchema),
+  command('task.update', taskUpdateSchema),
+  command('task.complete', taskCompleteSchema),
+  command('planning.configure', planningSettingsSchema),
+  command('record.reverse', recordReverseSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
+export type Payload<T extends CommandType> = Extract<CommandBody, { type: T }>['payload'];
+
+/** Permiso que exige cada operación, sin importar desde dónde se pida. */
+export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
+  'forage.receive': 'stock.receive',
+  'forage.consume': 'stock.consume',
+  'stock.reverse': 'stock.correct',
+  'vet.receive': 'stock.receive',
+  'herd.create': 'herd.write',
+  'cattle.enter': 'cattle.write',
+  'cattle.exit': 'cattle.write',
+  'cattle.transfer': 'cattle.move',
+  'cattle.recategorize': 'cattle.write',
+  'animal.identify': 'cattle.write',
+  'weight.record': 'weight.write',
+  'weight.correct': 'weight.write',
+  'protocol.create': 'protocol.write',
+  'protocol.review': 'protocol.validate',
+  'health.plan': 'task.write',
+  'health.apply': 'health.write',
+  'repro.service': 'repro.write',
+  'repro.check': 'repro.write',
+  'repro.bleed': 'repro.write',
+  'repro.loss': 'repro.write',
+  'repro.calving': 'cattle.write',
+  'repro.weaning': 'cattle.write',
+  'task.create': 'task.write',
+  'task.update': 'task.write',
+  'task.complete': 'task.complete',
+  'planning.configure': 'planning.configure',
+  'record.reverse': 'record.correct',
+};
 
 export const commandEnvelopeSchema = z.strictObject({
   commandId: z.uuid(),
@@ -59,24 +147,3 @@ export const commandEnvelopeSchema = z.strictObject({
   command: commandBodySchema,
 });
 export type CommandEnvelope = z.infer<typeof commandEnvelopeSchema>;
-
-/** Fecha de hoy en el huso horario del campo, no en el del servidor. */
-export function todayIn(timeZone: string, now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-}
-
-export function addDays(isoDate: string, days: number): string {
-  const d = new Date(`${isoDate}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-export function formatDate(isoDate: string): string {
-  const [y, m, d] = isoDate.slice(0, 10).split('-');
-  return `${d}/${m}/${y}`;
-}

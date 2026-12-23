@@ -1,0 +1,269 @@
+import { z } from 'zod';
+import { formatQuantity, type Unit } from './catalog.ts';
+import { addDays } from './dates.ts';
+import { CATEGORIES, type Category } from './livestock.ts';
+
+export const TASK_KINDS = [
+  'vaccination',
+  'deworming',
+  'treatment',
+  'pregnancy_check',
+  'blood_test',
+  'service',
+  'calving',
+  'weaning',
+  'weighing',
+  'drone_check',
+  'paddock_rotation',
+  'farm_work',
+  'machinery',
+  'admin_due',
+  'financial_due',
+  'withdrawal_end',
+  'batch_expiry',
+  'general',
+] as const;
+export type TaskKind = (typeof TASK_KINDS)[number];
+export const TASK_LABELS: Record<TaskKind, string> = {
+  vaccination: 'Vacunación',
+  deworming: 'Desparasitación',
+  treatment: 'Tratamiento',
+  pregnancy_check: 'Tacto',
+  blood_test: 'Sangrado',
+  service: 'Servicio',
+  calving: 'Parición',
+  weaning: 'Destete',
+  weighing: 'Pesada',
+  drone_check: 'Control con dron',
+  paddock_rotation: 'Rotación de potrero',
+  farm_work: 'Labor agrícola',
+  machinery: 'Mantenimiento',
+  admin_due: 'Vencimiento administrativo',
+  financial_due: 'Vencimiento financiero',
+  withdrawal_end: 'Fin de retiro',
+  batch_expiry: 'Vence un lote',
+  general: 'Tarea',
+};
+export type TaskArea = 'sanidad' | 'reproduccion' | 'hacienda' | 'campo' | 'administracion';
+export const AREA_LABELS: Record<TaskArea, string> = {
+  sanidad: 'Sanidad',
+  reproduccion: 'Reproducción',
+  hacienda: 'Hacienda',
+  campo: 'Campo y máquinas',
+  administracion: 'Administración',
+};
+export const TASK_AREA: Record<TaskKind, TaskArea> = {
+  vaccination: 'sanidad',
+  deworming: 'sanidad',
+  treatment: 'sanidad',
+  withdrawal_end: 'sanidad',
+  batch_expiry: 'sanidad',
+  pregnancy_check: 'reproduccion',
+  blood_test: 'reproduccion',
+  service: 'reproduccion',
+  calving: 'reproduccion',
+  weaning: 'reproduccion',
+  weighing: 'hacienda',
+  drone_check: 'hacienda',
+  general: 'hacienda',
+  paddock_rotation: 'campo',
+  farm_work: 'campo',
+  machinery: 'campo',
+  admin_due: 'administracion',
+  financial_due: 'administracion',
+};
+/** Las sanitarias se agendan desde un protocolo validado; las otras dos las calcula el sistema. */
+export const MANUAL_KINDS = TASK_KINDS.filter(
+  (k) => !['vaccination', 'deworming', 'treatment', 'withdrawal_end', 'batch_expiry'].includes(k),
+) as Exclude<
+  TaskKind,
+  'vaccination' | 'deworming' | 'treatment' | 'withdrawal_end' | 'batch_expiry'
+>[];
+/** Se cierran registrando el hecho, para que la historia y el stock queden bien. */
+export const CLOSED_BY_RECORD: readonly TaskKind[] = [
+  'vaccination',
+  'deworming',
+  'treatment',
+  'pregnancy_check',
+  'weaning',
+];
+
+export const TASK_STATUS = ['open', 'in_progress', 'blocked', 'done', 'cancelled'] as const;
+export type TaskStatus = (typeof TASK_STATUS)[number];
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  open: 'Pendiente',
+  in_progress: 'En curso',
+  blocked: 'Trabada',
+  done: 'Hecha',
+  cancelled: 'Cancelada',
+};
+const date = z.iso.date('Escribí una fecha válida');
+const reminders = z
+  .array(z.int().min(0).max(180))
+  .max(5)
+  .transform((d) => [...new Set(d)].sort((a, b) => b - a));
+
+export const taskCreateSchema = z.strictObject({
+  farmId: z.uuid(),
+  kind: z.enum(MANUAL_KINDS),
+  title: z.string().trim().min(3, 'Escribí qué hay que hacer').max(120),
+  dueOn: date,
+  herdId: z.uuid().optional(),
+  paddockId: z.uuid().optional(),
+  assigneeId: z.uuid().optional(),
+  remindDays: reminders.optional(),
+  repeatDays: z.int().min(1).max(1500).optional(),
+});
+export const taskUpdateSchema = z
+  .strictObject({
+    taskId: z.uuid(),
+    dueOn: date.optional(),
+    assigneeId: z.uuid().nullable().optional(),
+    remindDays: reminders.optional(),
+    status: z.enum(['open', 'in_progress', 'blocked', 'cancelled']).optional(),
+    reason: z.string().trim().max(300).optional(),
+  })
+  .refine((v) => v.status !== 'cancelled' || (v.reason?.length ?? 0) >= 3, {
+    path: ['reason'],
+    message: 'Contá por qué se cancela',
+  });
+export const taskCompleteSchema = z.strictObject({ taskId: z.uuid(), occurredOn: date });
+export const planningSettingsSchema = z.strictObject({
+  gestationDays: z.int().min(270).max(300),
+  pregnancyCheckDays: z.int().min(20).max(200).nullable(),
+  weaningDays: z.int().min(30).max(365).nullable(),
+  remindDays: reminders,
+});
+export type PlanningSettings = z.infer<typeof planningSettingsSchema>;
+
+export const taskSchema = z.object({
+  id: z.string(),
+  farmId: z.uuid(),
+  kind: z.enum(TASK_KINDS),
+  title: z.string(),
+  dueOn: z.string(),
+  dueEndOn: z.string().nullable(),
+  status: z.enum(TASK_STATUS),
+  assigneeId: z.uuid().nullable(),
+  herdId: z.uuid().nullable(),
+  paddockId: z.uuid().nullable(),
+  category: z.enum(CATEGORIES).nullable(),
+  protocolId: z.uuid().nullable(),
+  source: z.enum(['manual', 'protocol', 'reproduction', 'health', 'stock']),
+  estimated: z.boolean(),
+  remindDays: z.array(z.number()),
+  repeatDays: z.number().nullable(),
+  statusReason: z.string().nullable(),
+  completedOn: z.string().nullable(),
+});
+export type Task = z.infer<typeof taskSchema>;
+
+export const isOpen = (t: Pick<Task, 'status'>) => t.status !== 'done' && t.status !== 'cancelled';
+/** Una ventana (por ejemplo, la parición) recién atrasa cuando pasa su último día. */
+export const isOverdue = (t: Pick<Task, 'status' | 'dueOn' | 'dueEndOn'>, today: string) =>
+  isOpen(t) && (t.dueEndOn ?? t.dueOn) < today;
+
+export interface SupplyInput {
+  farms: readonly { id: string }[];
+  warehouses: readonly { id: string; farmId: string }[];
+  items: readonly { id: string; unit: Unit; name: string }[];
+  stock: readonly {
+    warehouseId: string;
+    itemId: string;
+    batchId: string | null;
+    quantity: string;
+  }[];
+  batches: readonly { id: string; itemId: string; code: string; expiresOn: string }[];
+  cattle: readonly { herdId: string; category: Category; heads: number }[];
+  protocols: readonly { id: string; itemId: string; dosePerHead: string }[];
+}
+export interface Supply {
+  itemId: string;
+  needed: number;
+  available: number;
+  enough: boolean;
+  text: string;
+}
+/** ¿Alcanza el insumo? Cuenta solo lotes del campo que no estén vencidos en la fecha prevista. */
+export function taskSupply(task: Task, d: SupplyInput, today: string): Supply | null {
+  const protocol = d.protocols.find((p) => p.id === task.protocolId);
+  const item = d.items.find((i) => i.id === protocol?.itemId);
+  if (!protocol || !item || !isOpen(task)) return null;
+  const heads = d.cattle
+    .filter((c) => c.herdId === task.herdId && (!task.category || c.category === task.category))
+    .reduce((n, c) => n + c.heads, 0);
+  const needed = Math.round(heads * Number(protocol.dosePerHead) * 1000) / 1000;
+  const when = task.dueOn > today ? task.dueOn : today;
+  const places = new Set(d.warehouses.filter((w) => w.farmId === task.farmId).map((w) => w.id));
+  const good = new Set(d.batches.filter((b) => b.expiresOn >= when).map((b) => b.id));
+  const available = d.stock
+    .filter(
+      (s) => s.itemId === item.id && places.has(s.warehouseId) && s.batchId && good.has(s.batchId),
+    )
+    .reduce((n, s) => n + Number(s.quantity), 0);
+  const enough = available >= needed;
+  return {
+    itemId: item.id,
+    needed,
+    available,
+    enough,
+    text: enough
+      ? `Alcanza: hacen falta ${formatQuantity(needed, item.unit)} de ${item.name} y hay ${formatQuantity(available, item.unit)}.`
+      : `No alcanza: hacen falta ${formatQuantity(needed, item.unit)} de ${item.name} y hay ${formatQuantity(available, item.unit)} sin vencer.`,
+  };
+}
+
+/** Vencimientos de lotes con stock. Se calculan al mirar: no hay nada que mantener al día. */
+export function expiryTasks(d: SupplyInput): Task[] {
+  return d.stock.flatMap((s): Task[] => {
+    const batch = d.batches.find((b) => b.id === s.batchId);
+    const place = d.warehouses.find((w) => w.id === s.warehouseId);
+    const item = d.items.find((i) => i.id === s.itemId);
+    if (!batch || !place || !item || Number(s.quantity) <= 0) return [];
+    return [
+      {
+        id: `vence:${s.warehouseId}:${batch.id}`,
+        farmId: place.farmId,
+        kind: 'batch_expiry',
+        title: `${item.name}, lote ${batch.code}: quedan ${formatQuantity(s.quantity, item.unit)}`,
+        dueOn: batch.expiresOn,
+        dueEndOn: null,
+        status: 'open',
+        assigneeId: null,
+        herdId: null,
+        paddockId: null,
+        category: null,
+        protocolId: null,
+        source: 'stock',
+        estimated: false,
+        remindDays: [30, 7],
+        repeatDays: null,
+        statusReason: null,
+        completedOn: null,
+      },
+    ];
+  });
+}
+
+export function agenda(d: SupplyInput & { tasks: readonly Task[] }, farmId: string): Task[] {
+  return [...d.tasks, ...expiryTasks(d)]
+    .filter((t) => t.farmId === farmId)
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title));
+}
+
+export function relativeDay(date: string, today: string): string {
+  const n = Math.round((Date.parse(date) - Date.parse(today)) / 864e5);
+  if (n === 0) return 'hoy';
+  if (n === 1) return 'mañana';
+  if (n === -1) return 'ayer';
+  return n > 0 ? `en ${n} días` : `hace ${-n} días`;
+}
+export const weekEnd = (today: string) => addDays(today, 7);
+
+/** 283 días es la duración media habitual en bovinos. Lo demás lo define cada establecimiento. */
+export const DEFAULT_PLANNING: PlanningSettings = {
+  gestationDays: 283,
+  pregnancyCheckDays: null,
+  weaningDays: null,
+  remindDays: [7, 1, 0],
+};

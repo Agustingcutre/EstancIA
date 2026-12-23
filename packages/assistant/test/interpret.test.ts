@@ -17,6 +17,21 @@ const ctx: AssistantContext = {
     { id: id(12), kind: 'forage', name: 'Rollo de moha', unit: 'rollo' },
     { id: id(13), kind: 'forage', name: 'Fardo de alfalfa', unit: 'fardo' },
   ],
+  data: {
+    farmId: id(9),
+    veterinary: [],
+    paddocks: [],
+    herds: [],
+    cattle: [],
+    animals: [],
+    weights: [],
+    protocols: [],
+    reproduction: [],
+    tasks: [],
+    people: [],
+    batches: [],
+    stock: [],
+  },
 };
 const say = (text: string, draft?: Draft) => interpret(text, ctx, draft);
 const op = (text: string, draft?: Draft) => {
@@ -197,8 +212,20 @@ describe('consultas', () => {
   });
   it('responde con fuente y fecha, sin mezclar depósitos', () => {
     const stock = [
-      { warehouseId: id(1), itemId: id(11), quantity: '20.000', lastMovementOn: '2026-12-22' },
-      { warehouseId: id(2), itemId: id(11), quantity: '5.000', lastMovementOn: '2026-12-20' },
+      {
+        warehouseId: id(1),
+        itemId: id(11),
+        batchId: null,
+        quantity: '20.000',
+        lastMovementOn: '2026-12-22',
+      },
+      {
+        warehouseId: id(2),
+        itemId: id(11),
+        batchId: null,
+        quantity: '5.000',
+        lastMovementOn: '2026-12-20',
+      },
     ];
     const r = answerStock({ itemIds: [id(11)], warehouseId: id(1) }, ctx, stock);
     expect(r.text).toBe(

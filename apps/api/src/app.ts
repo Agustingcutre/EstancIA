@@ -16,10 +16,12 @@ import {
   createPaddockSchema,
   createWarehouseSchema,
   DomainError,
+  historySchema,
   inviteSchema,
   memberSchema,
   meSchema,
   movementSchema,
+  notificationSchema,
   syncResponseSchema,
   updateMemberSchema,
   updatePaddockSchema,
@@ -29,7 +31,10 @@ import type { Config } from './config.ts';
 import { translateDbError, type Database, type TenantContext } from './db.ts';
 import * as assistant from './services/assistant.ts';
 import * as org from './services/organization.ts';
-import { executeCommand, listMovements } from './services/stock.ts';
+import { listNotifications, markRead } from './services/calendar.ts';
+import { executeCommand } from './services/commands.ts';
+import { listHistory } from './services/history.ts';
+import { listMovements } from './services/stock.ts';
 import { createTranscriber, MAX_AUDIO_BYTES, sniffAudio, type Transcriber } from './speech.ts';
 
 type Env = { Variables: { userId: string; requestId: string } };
@@ -297,6 +302,31 @@ export function createApp({
     (c) => member(c, (ctx) => listMovements(ctx, uuidParam(c, 'farmId'))),
   );
   route(
+    'get',
+    `${o}/farms/{farmId}/history`,
+    { summary: 'Historia de hacienda, sanidad y reproducción', response: z.array(historySchema) },
+    (c) => member(c, (ctx) => listHistory(ctx, uuidParam(c, 'farmId'))),
+  );
+  route(
+    'get',
+    `${o}/notifications`,
+    { summary: 'Avisos del calendario para esta persona', response: z.array(notificationSchema) },
+    (c) => member(c, listNotifications),
+  );
+  route(
+    'post',
+    `${o}/notifications/read`,
+    {
+      summary: 'Marcar avisos como leídos',
+      body: z.strictObject({ ids: z.array(z.uuid()).max(100) }),
+      response: okSchema,
+    },
+    async (c, b) => {
+      await member(c, (ctx) => markRead(ctx, b.ids));
+      return ok;
+    },
+  );
+  route(
     'post',
     `${o}/paddocks`,
     { summary: 'Crear potrero', body: createPaddockSchema, response: idSchema },
@@ -383,7 +413,7 @@ export function createApp({
     },
     async (c) => {
       assistantLimit(c.get('userId'));
-      await member(c, async (ctx) => ctx.require('stock.read'));
+      await member(c, async (ctx) => ctx.require('farm.read'));
       if (Number(c.req.header('content-length') ?? 0) > MAX_AUDIO_BYTES)
         throw new DomainError('too_large', 'El audio es demasiado largo');
       const chunks: Uint8Array[] = [];

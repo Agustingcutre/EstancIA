@@ -1,0 +1,116 @@
+import { createHash } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import {
+  COMMAND_PERMISSION,
+  DomainError,
+  type Channel,
+  type CommandBody,
+  type CommandResult,
+  type CommandType,
+  type Payload,
+} from '@estancia/domain';
+import type { TenantContext } from '../db.ts';
+import * as t from '../schema.ts';
+import * as calendar from './calendar.ts';
+import * as health from './health.ts';
+import { reverseRecord } from './history.ts';
+import * as livestock from './livestock.ts';
+import * as reproduction from './reproduction.ts';
+import * as stock from './stock.ts';
+
+export type Outcome = Pick<CommandResult, 'refId' | 'balance' | 'summary'>;
+/** Una operación en curso. `record` deja el evento con autor, canal y comando. */
+export interface Run {
+  ctx: TenantContext;
+  record(farmId: string | null, summary: string, extra?: object): Promise<string>;
+}
+type Handlers = { [T in CommandType]: (run: Run, payload: Payload<T>) => Promise<Outcome> };
+
+const HANDLERS: Handlers = {
+  'forage.receive': (run, p) => stock.moveForage(run, 'forage.receive', p),
+  'forage.consume': (run, p) => stock.moveForage(run, 'forage.consume', p),
+  'stock.reverse': stock.reverse,
+  'vet.receive': stock.receiveVeterinary,
+  'herd.create': livestock.createHerd,
+  'cattle.enter': livestock.enter,
+  'cattle.exit': livestock.exit,
+  'cattle.transfer': livestock.transfer,
+  'cattle.recategorize': livestock.recategorize,
+  'animal.identify': livestock.identify,
+  'weight.record': livestock.recordWeight,
+  'weight.correct': livestock.correctWeight,
+  'protocol.create': health.createProtocol,
+  'protocol.review': health.reviewProtocol,
+  'health.plan': health.plan,
+  'health.apply': health.apply,
+  'repro.service': reproduction.service,
+  'repro.check': reproduction.check,
+  'repro.bleed': reproduction.bleed,
+  'repro.loss': reproduction.loss,
+  'repro.calving': reproduction.calving,
+  'repro.weaning': reproduction.weaning,
+  'task.create': calendar.createTask,
+  'task.update': calendar.updateTask,
+  'task.complete': calendar.completeTask,
+  'planning.configure': calendar.configure,
+  'record.reverse': reverseRecord,
+};
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object')
+    return `{${Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`)
+      .join(',')}}`;
+  return JSON.stringify(value);
+}
+
+/**
+ * Única puerta de escritura de la operación diaria. La usan el formulario, la cola sin conexión
+ * y el asistente. Repetir el mismo commandId devuelve el resultado original sin volver a registrar.
+ */
+export async function executeCommand(
+  ctx: TenantContext,
+  commandId: string,
+  channel: Channel,
+  command: CommandBody,
+): Promise<CommandResult> {
+  ctx.require(COMMAND_PERMISSION[command.type]);
+  const payloadHash = createHash('sha256').update(canonical(command)).digest('hex');
+  await ctx.lock();
+  const [previous] = await ctx.tx
+    .select()
+    .from(t.command)
+    .where(and(eq(t.command.orgId, ctx.orgId), eq(t.command.commandId, commandId)));
+  if (previous) {
+    if (previous.payloadHash !== payloadHash || previous.actorId !== ctx.userId)
+      throw new DomainError('command_id_reused', 'Ese identificador ya se usó para otra operación');
+    return { ...previous.result, replayed: true };
+  }
+  const run: Run = {
+    ctx,
+    record: (farmId, summary, extra) =>
+      ctx.record({
+        type: command.type,
+        summary,
+        payload: { ...command.payload, ...extra },
+        farmId,
+        channel,
+        commandId,
+      }),
+  };
+  // El tipo del comando y el de su contenido vienen atados por el esquema que ya lo validó.
+  const handle = HANDLERS[command.type] as (run: Run, payload: unknown) => Promise<Outcome>;
+  const result = { commandId, ...(await handle(run, command.payload)) };
+  await ctx.tx.insert(t.command).values({
+    orgId: ctx.orgId,
+    commandId,
+    actorId: ctx.userId,
+    type: command.type,
+    payloadHash,
+    result,
+  });
+  return { ...result, replayed: false };
+}

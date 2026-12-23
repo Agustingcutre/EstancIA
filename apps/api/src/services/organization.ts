@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, ne, notExists, sql } from 'drizzle-orm';
 import {
   can,
   canAssignRole,
@@ -17,7 +17,10 @@ import {
   type SyncResponse,
 } from '@estancia/domain';
 import type { Database, TenantContext } from '../db.ts';
+import { alias } from 'drizzle-orm/pg-core';
 import * as t from '../schema.ts';
+import { getPlanning, listTasks } from './calendar.ts';
+import { status as reproStatus } from './reproduction.ts';
 
 export const me = (db: Database, userId: string): Promise<Me> =>
   db.asUser(userId, async (tx) => {
@@ -216,6 +219,10 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     select id, farm_id as "farmId", name, st_asgeojson(boundary)::json as boundary, area_ha::text as "areaHa"
       from app.paddock order by name`);
   const seesStock = can(ctx.role, 'stock.read');
+  const seesCattle = can(ctx.role, 'cattle.read');
+  const seesTasks = can(ctx.role, 'task.read');
+  const newer = alias(t.weightRecord, 'newer');
+  const vet = alias(t.appUser, 'vet');
   const data: Snapshot = {
     revision,
     role: ctx.role,
@@ -226,6 +233,55 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     warehouses: await tx.select().from(t.warehouse).orderBy(asc(t.warehouse.name)),
     items: seesStock ? await tx.select().from(t.item).orderBy(asc(t.item.name)) : [],
     stock: seesStock ? await tx.select().from(t.stockBalance) : [],
+    batches: seesStock
+      ? await tx.select().from(t.itemBatch).orderBy(asc(t.itemBatch.expiresOn))
+      : [],
+    herds: seesCattle ? await tx.select().from(t.herd).orderBy(asc(t.herd.name)) : [],
+    cattle: seesCattle
+      ? await tx.select().from(t.cattleBalance).where(gt(t.cattleBalance.heads, 0))
+      : [],
+    animals: seesCattle
+      ? await tx
+          .select()
+          .from(t.animal)
+          .where(eq(t.animal.status, 'active'))
+          .orderBy(asc(t.animal.visualTag))
+      : [],
+    weights: seesCattle
+      ? await tx
+          .select()
+          .from(t.weightRecord)
+          .where(
+            notExists(
+              tx
+                .select({ id: newer.id })
+                .from(newer)
+                .where(eq(newer.correctsId, t.weightRecord.id)),
+            ),
+          )
+          .orderBy(desc(t.weightRecord.occurredOn), desc(t.weightRecord.createdAt))
+          .limit(1000)
+      : [],
+    protocols: seesCattle
+      ? (
+          await tx
+            .select({ p: t.healthProtocol, validatedBy: vet.name })
+            .from(t.healthProtocol)
+            .leftJoin(vet, eq(vet.id, t.healthProtocol.validatedBy))
+            .orderBy(asc(t.healthProtocol.name))
+        ).map(({ p, validatedBy }) => ({ ...p, validatedBy }))
+      : [],
+    reproduction: seesCattle ? await reproStatus(ctx) : [],
+    tasks: seesTasks ? await listTasks(ctx) : [],
+    people: seesTasks
+      ? await tx
+          .select({ userId: t.membership.userId, name: t.appUser.name, role: t.membership.role })
+          .from(t.membership)
+          .innerJoin(t.appUser, eq(t.appUser.id, t.membership.userId))
+          .where(and(eq(t.membership.orgId, ctx.orgId), eq(t.membership.active, true)))
+          .orderBy(asc(t.appUser.name))
+      : [],
+    planning: await getPlanning(ctx),
   };
   return { revision, snapshot: data };
 }

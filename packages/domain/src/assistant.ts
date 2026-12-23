@@ -3,17 +3,40 @@ import { UNITS } from './catalog.ts';
 import { stockSchema } from './resources.ts';
 
 export const INTENTS = ['forage.receive', 'forage.consume', 'stock.query'] as const;
+export const TOOLS = [
+  'cattle.transfer',
+  'cattle.enter',
+  'cattle.exit',
+  'cattle.query',
+  'herd.create',
+  'health.apply',
+  'health.plan',
+  'repro.service',
+  'repro.check',
+  'repro.bleed',
+  'repro.calving',
+  'repro.weaning',
+  'weight.record',
+  'weight.correct',
+  'task.create',
+  'task.update',
+  'task.complete',
+  'task.query',
+] as const;
+export type Tool = (typeof TOOLS)[number];
 
 /** Lo que el asistente ya entendió mientras espera una aclaración. El servidor lo revalida entero. */
 export const draftSchema = z.strictObject({
-  intent: z.enum(INTENTS),
+  intent: z.enum([...INTENTS, ...TOOLS]),
+  /** Datos ya resueltos de las herramientas de hacienda y calendario. */
+  slots: z.record(z.string().max(20), z.string().max(120)).optional(),
   quantity: z.string().max(20).optional(),
   unit: z.enum(UNITS).optional(),
   itemId: z.uuid().optional(),
   warehouseId: z.uuid().optional(),
   occurredOn: z.iso.date().optional(),
   unitWeightKg: z.string().max(10).optional(),
-  asking: z.enum(['quantity', 'item', 'warehouse', 'date']).optional(),
+  asking: z.string().max(20).optional(),
 });
 export type Draft = z.infer<typeof draftSchema>;
 

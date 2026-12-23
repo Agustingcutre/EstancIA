@@ -3,6 +3,7 @@ import {
   boolean,
   char,
   date,
+  integer,
   jsonb,
   numeric,
   pgSchema,
@@ -16,7 +17,10 @@ import {
   ROLES,
   UNITS,
   type CommandBody,
+  type Category,
   type CommandResult,
+  type HealthKind,
+  type TaskKind,
 } from '@estancia/domain';
 
 /** Tipos para consultar. La fuente de verdad de la estructura es migrations/*.sql. */
@@ -118,6 +122,7 @@ export const stockMovement = app.table('stock_movement', {
   farmId: uuid('farm_id').notNull(),
   warehouseId: uuid('warehouse_id').notNull(),
   itemId: uuid('item_id').notNull(),
+  batchId: uuid('batch_id'),
   itemKind: itemKind('item_kind').notNull(),
   unit: unit('unit').notNull(),
   quantity: numeric('quantity', { precision: 14, scale: 3 }).notNull(),
@@ -136,6 +141,7 @@ export const stockBalance = app.table('stock_balance', {
   farmId: uuid('farm_id').notNull(),
   warehouseId: uuid('warehouse_id').notNull(),
   itemId: uuid('item_id').notNull(),
+  batchId: uuid('batch_id'),
   quantity: numeric('quantity').notNull(),
   lastMovementOn: date('last_movement_on').notNull(),
 });
@@ -152,4 +158,189 @@ export const proposal = app.table('proposal', {
     .notNull()
     .default('pending'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+const farmId = () => uuid('farm_id').notNull();
+const herdId = () => uuid('herd_id').notNull();
+const eventId = () => uuid('event_id').notNull();
+const category = () => text('category').$type<Category>();
+
+export const itemBatch = app.table('item_batch', {
+  id: id(),
+  orgId: orgId(),
+  itemId: uuid('item_id').notNull(),
+  unit: unit('unit').notNull(),
+  code: text('code').notNull(),
+  expiresOn: date('expires_on').notNull(),
+});
+export const eventReversal = app.table('event_reversal', {
+  eventId: uuid('event_id').primaryKey(),
+  orgId: orgId(),
+  reversalEventId: uuid('reversal_event_id').notNull(),
+});
+export const paddock = app.table('paddock', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  name: text('name').notNull(),
+});
+export const herd = app.table('herd', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  name: text('name').notNull(),
+});
+export const cattleMovement = app.table('cattle_movement', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  herdId: herdId(),
+  paddockId: uuid('paddock_id').notNull(),
+  category: category().notNull(),
+  heads: integer('heads').notNull(),
+  reason: text('reason').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  eventId: eventId(),
+});
+export const cattleBalance = app.table('cattle_balance', {
+  orgId: orgId(),
+  farmId: farmId(),
+  herdId: herdId(),
+  paddockId: uuid('paddock_id').notNull(),
+  category: category().notNull(),
+  heads: integer('heads').notNull(),
+});
+export const animal = app.table('animal', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  herdId: herdId(),
+  category: category().notNull(),
+  visualTag: text('visual_tag'),
+  eid: text('eid'),
+  birthDate: date('birth_date'),
+  status: text('status', { enum: ['active', 'exited', 'void'] })
+    .notNull()
+    .default('active'),
+  eventId: eventId(),
+  exitEventId: uuid('exit_event_id'),
+});
+export const weightRecord = app.table('weight_record', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  animalId: uuid('animal_id'),
+  herdId: herdId(),
+  category: category().notNull(),
+  heads: integer('heads').notNull(),
+  kilos: numeric('kilos').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  correctsId: uuid('corrects_id'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const healthProtocol = app.table('health_protocol', {
+  id: id(),
+  orgId: orgId(),
+  name: text('name').notNull(),
+  kind: text('kind').$type<HealthKind>().notNull(),
+  itemId: uuid('item_id').notNull(),
+  unit: unit('unit').notNull(),
+  dosePerHead: numeric('dose_per_head').notNull(),
+  categories: text('categories').array().$type<Category[]>().notNull(),
+  boosterDays: integer('booster_days'),
+  repeatDays: integer('repeat_days'),
+  withdrawalDays: integer('withdrawal_days'),
+  notes: text('notes'),
+  status: text('status', { enum: ['draft', 'validated', 'retired'] })
+    .notNull()
+    .default('draft'),
+  validatedBy: uuid('validated_by'),
+  validatedAt: timestamp('validated_at', { withTimezone: true }),
+  reference: text('reference'),
+});
+export const task = app.table('task', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  kind: text('kind').$type<TaskKind>().notNull(),
+  title: text('title').notNull(),
+  dueOn: date('due_on').notNull(),
+  dueEndOn: date('due_end_on'),
+  status: text('status', { enum: ['open', 'in_progress', 'blocked', 'done', 'cancelled'] })
+    .notNull()
+    .default('open'),
+  statusReason: text('status_reason'),
+  completedOn: date('completed_on'),
+  assigneeId: uuid('assignee_id'),
+  herdId: uuid('herd_id'),
+  paddockId: uuid('paddock_id'),
+  category: category(),
+  protocolId: uuid('protocol_id'),
+  source: text('source', { enum: ['manual', 'protocol', 'reproduction', 'health'] }).notNull(),
+  estimated: boolean('estimated').notNull().default(false),
+  needsBooster: boolean('needs_booster').notNull().default(false),
+  remindDays: integer('remind_days').array().notNull(),
+  repeatDays: integer('repeat_days'),
+  createdEventId: uuid('created_event_id').notNull(),
+  closedEventId: uuid('closed_event_id'),
+});
+export const healthEvent = app.table('health_event', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  herdId: herdId(),
+  category: category().notNull(),
+  heads: integer('heads').notNull(),
+  kind: text('kind').$type<HealthKind>().notNull(),
+  itemId: uuid('item_id').notNull(),
+  batchId: uuid('batch_id').notNull(),
+  quantity: numeric('quantity').notNull(),
+  protocolId: uuid('protocol_id'),
+  taskId: uuid('task_id'),
+  occurredOn: date('occurred_on').notNull(),
+  withdrawalUntil: date('withdrawal_until'),
+  eventId: eventId(),
+});
+export const reproEvent = app.table('repro_event', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  herdId: herdId(),
+  kind: text('kind', {
+    enum: ['service', 'check', 'bleed', 'loss', 'calving', 'weaning'],
+  }).notNull(),
+  category: category(),
+  heads: integer('heads').notNull(),
+  pregnant: integer('pregnant'),
+  empty: integer('empty'),
+  method: text('method', { enum: ['natural', 'ai'] }),
+  males: integer('males'),
+  females: integer('females'),
+  toHerdId: uuid('to_herd_id'),
+  occurredOn: date('occurred_on').notNull(),
+  endOn: date('end_on'),
+  taskId: uuid('task_id'),
+  eventId: eventId(),
+});
+export const planningSettings = app.table('planning_settings', {
+  orgId: uuid('org_id').primaryKey(),
+  gestationDays: integer('gestation_days').notNull(),
+  pregnancyCheckDays: integer('pregnancy_check_days'),
+  weaningDays: integer('weaning_days'),
+  remindDays: integer('remind_days').array().notNull(),
+});
+export const taskAlert = app.table('task_alert', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  taskId: uuid('task_id').notNull(),
+  daysBefore: integer('days_before').notNull(),
+  dueOn: date('due_on').notNull(),
+  createdAt: createdAt(),
+});
+export const alertRead = app.table('alert_read', {
+  alertId: uuid('alert_id').notNull(),
+  orgId: orgId(),
+  userId: uuid('user_id').notNull(),
 });

@@ -14,6 +14,20 @@ export const PERMISSIONS = [
   'stock.correct',
   'cost.read',
   'audit.read',
+  'cattle.read',
+  'cattle.move',
+  'cattle.write',
+  'herd.write',
+  'weight.write',
+  'health.write',
+  'protocol.write',
+  'protocol.validate',
+  'repro.write',
+  'record.correct',
+  'task.read',
+  'task.write',
+  'task.complete',
+  'planning.configure',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -42,10 +56,22 @@ export const ROLE_LABELS: Record<Role, string> = {
   readonly: 'Solo lectura',
 };
 
+const CATTLE_DAILY = [
+  'cattle.read',
+  'cattle.move',
+  'cattle.write',
+  'weight.write',
+  'health.write',
+  'repro.write',
+] as const;
+const CALENDAR = ['task.read', 'task.write', 'task.complete'] as const;
+/** Validar un protocolo sanitario es un acto profesional: ni el propietario lo reemplaza. */
+const NOT_VET = PERMISSIONS.filter((p) => p !== 'protocol.validate');
+
 const GRANTS: Record<Role, readonly Permission[]> = {
-  owner: PERMISSIONS,
+  owner: NOT_VET,
   // Administración no archiva establecimientos: es un acto excepcional del propietario.
-  admin: PERMISSIONS.filter((p) => p !== 'farm.archive'),
+  admin: NOT_VET.filter((p) => p !== 'farm.archive'),
   manager: [
     'farm.read',
     'paddock.write',
@@ -55,13 +81,49 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'stock.receive',
     'stock.consume',
     'stock.correct',
+    'herd.write',
+    'protocol.write',
+    'record.correct',
+    'planning.configure',
+    ...CATTLE_DAILY,
+    ...CALENDAR,
   ],
-  rider: ['farm.read', 'stock.read', 'stock.receive', 'stock.consume'],
-  veterinarian: ['farm.read', 'stock.read'],
-  agronomist: ['farm.read', 'paddock.write', 'stock.read'],
-  contractor: ['farm.read'],
-  accountant: ['farm.read', 'stock.read', 'cost.read', 'audit.read'],
-  readonly: ['farm.read', 'stock.read'],
+  rider: [
+    'farm.read',
+    'stock.read',
+    'stock.receive',
+    'stock.consume',
+    'task.read',
+    'task.complete',
+    ...CATTLE_DAILY,
+  ],
+  veterinarian: [
+    'farm.read',
+    'stock.read',
+    'stock.receive',
+    'item.write',
+    'cattle.read',
+    'weight.write',
+    'health.write',
+    'repro.write',
+    'protocol.write',
+    'protocol.validate',
+    'record.correct',
+    'planning.configure',
+    ...CALENDAR,
+  ],
+  agronomist: ['farm.read', 'paddock.write', 'stock.read', 'cattle.read', ...CALENDAR],
+  contractor: ['farm.read', 'task.read', 'task.complete'],
+  accountant: [
+    'farm.read',
+    'stock.read',
+    'cost.read',
+    'audit.read',
+    'cattle.read',
+    'task.read',
+    'task.write',
+  ],
+  readonly: ['farm.read', 'stock.read', 'cattle.read', 'task.read'],
 };
 
 export function can(role: Role, permission: Permission): boolean {

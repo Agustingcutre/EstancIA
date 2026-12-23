@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { planningSettingsSchema, taskSchema } from './calendar.ts';
 import { ITEM_KINDS, UNITS } from './catalog.ts';
 import { CHANNELS, CURRENCIES } from './commands.ts';
 import { polygonSchema } from './geometry.ts';
+import { CATEGORIES, HEALTH_KINDS } from './livestock.ts';
 import { ROLES } from './permissions.ts';
 
 const name = (what: string) => z.string().trim().min(2, `Escribí el nombre ${what}`).max(80);
@@ -87,14 +89,96 @@ export const itemSchema = z.object({
 export const stockSchema = z.object({
   warehouseId: z.uuid(),
   itemId: z.uuid(),
+  batchId: z.uuid().nullable(),
   quantity: z.string(),
   lastMovementOn: z.string(),
+});
+export const batchSchema = z.object({
+  id: z.uuid(),
+  itemId: z.uuid(),
+  code: z.string(),
+  expiresOn: z.string(),
+});
+export const herdSchema = z.object({ id: z.uuid(), farmId: z.uuid(), name: z.string() });
+export const cattleSchema = z.object({
+  farmId: z.uuid(),
+  herdId: z.uuid(),
+  paddockId: z.uuid(),
+  category: z.enum(CATEGORIES),
+  heads: z.number(),
+});
+export const animalSchema = z.object({
+  id: z.uuid(),
+  farmId: z.uuid(),
+  herdId: z.uuid(),
+  category: z.enum(CATEGORIES),
+  visualTag: z.string().nullable(),
+  eid: z.string().nullable(),
+  birthDate: z.string().nullable(),
+});
+export const weightSchema = z.object({
+  id: z.uuid(),
+  farmId: z.uuid(),
+  animalId: z.uuid().nullable(),
+  herdId: z.uuid(),
+  category: z.enum(CATEGORIES),
+  heads: z.number(),
+  kilos: z.string(),
+  occurredOn: z.string(),
+});
+export const protocolSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  kind: z.enum(HEALTH_KINDS),
+  itemId: z.uuid(),
+  dosePerHead: z.string(),
+  categories: z.array(z.enum(CATEGORIES)),
+  boosterDays: z.number().nullable(),
+  repeatDays: z.number().nullable(),
+  withdrawalDays: z.number().nullable(),
+  notes: z.string().nullable(),
+  status: z.enum(['draft', 'validated', 'retired']),
+  validatedBy: z.string().nullable(),
+  reference: z.string().nullable(),
+});
+/** Situación reproductiva de un rodeo desde su último servicio. */
+export const reproStatusSchema = z.object({
+  herdId: z.uuid(),
+  serviceFrom: z.string().nullable(),
+  exposed: z.number(),
+  checked: z.number(),
+  pregnant: z.number(),
+  empty: z.number(),
+  born: z.number(),
+});
+export const personSchema = z.object({ userId: z.uuid(), name: z.string(), role: z.enum(ROLES) });
+/** Un hecho de la historia del campo, con la posibilidad de anularlo entero. */
+export const historySchema = z.object({
+  eventId: z.uuid(),
+  type: z.string(),
+  summary: z.string(),
+  actorName: z.string(),
+  channel: z.enum(CHANNELS),
+  createdAt: z.string(),
+  reversible: z.boolean(),
+  reversed: z.boolean(),
+});
+export const notificationSchema = z.object({
+  id: z.uuid(),
+  taskId: z.uuid(),
+  farmId: z.uuid(),
+  title: z.string(),
+  body: z.string(),
+  overdue: z.boolean(),
+  createdAt: z.string(),
+  read: z.boolean(),
 });
 export const movementSchema = z.object({
   id: z.uuid(),
   farmId: z.uuid(),
   warehouseId: z.uuid(),
   itemId: z.uuid(),
+  batchId: z.uuid().nullable(),
   quantity: z.string(),
   reason: z.enum(['receipt', 'consumption', 'reversal']),
   occurredOn: z.string(),
@@ -136,6 +220,16 @@ export const snapshotSchema = z.object({
   warehouses: z.array(warehouseSchema),
   items: z.array(itemSchema),
   stock: z.array(stockSchema),
+  batches: z.array(batchSchema),
+  herds: z.array(herdSchema),
+  cattle: z.array(cattleSchema),
+  animals: z.array(animalSchema),
+  weights: z.array(weightSchema),
+  protocols: z.array(protocolSchema),
+  reproduction: z.array(reproStatusSchema),
+  tasks: z.array(taskSchema),
+  people: z.array(personSchema),
+  planning: planningSettingsSchema,
 });
 export const syncResponseSchema = z.object({
   revision: z.string(),
@@ -143,12 +237,24 @@ export const syncResponseSchema = z.object({
 });
 export const commandResultSchema = z.object({
   commandId: z.uuid(),
-  movementId: z.uuid(),
-  balance: z.string(),
+  /** Lo creado o modificado. */
+  refId: z.uuid(),
+  /** Saldo resultante, si la operación mueve un insumo. */
+  balance: z.string().nullable(),
   summary: z.string(),
   replayed: z.boolean(),
 });
 
+export type Batch = z.infer<typeof batchSchema>;
+export type Herd = z.infer<typeof herdSchema>;
+export type Cattle = z.infer<typeof cattleSchema>;
+export type Animal = z.infer<typeof animalSchema>;
+export type Weight = z.infer<typeof weightSchema>;
+export type Protocol = z.infer<typeof protocolSchema>;
+export type ReproStatus = z.infer<typeof reproStatusSchema>;
+export type Person = z.infer<typeof personSchema>;
+export type HistoryEntry = z.infer<typeof historySchema>;
+export type Notification = z.infer<typeof notificationSchema>;
 export type Me = z.infer<typeof meSchema>;
 export type Company = z.infer<typeof companySchema>;
 export type Farm = z.infer<typeof farmSchema>;

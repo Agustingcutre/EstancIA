@@ -22,8 +22,16 @@ describe('permisos', () => {
   it('solo el propietario archiva campos', () => {
     expect(ROLES.filter((r) => can(r, 'farm.archive'))).toEqual(['owner']);
   });
+  it('validar un protocolo es solo del veterinario', () => {
+    expect(ROLES.filter((r) => can(r, 'protocol.validate'))).toEqual(['veterinarian']);
+  });
   it('solo lectura no escribe nada', () => {
-    expect(PERMISSIONS.filter((p) => can('readonly', p))).toEqual(['farm.read', 'stock.read']);
+    expect(PERMISSIONS.filter((p) => can('readonly', p))).toEqual([
+      'farm.read',
+      'stock.read',
+      'cattle.read',
+      'task.read',
+    ]);
   });
   it('administración no puede nombrar propietarios', () => {
     expect(canAssignRole('admin', 'owner')).toBe(false);

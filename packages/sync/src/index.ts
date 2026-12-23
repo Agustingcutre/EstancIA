@@ -7,6 +7,10 @@ import {
   type Snapshot,
 } from '@estancia/domain';
 
+import { project } from './project.ts';
+
+export { project };
+
 /** Lo mínimo que hace falta de SQLite. En el celular es expo-sqlite; en las pruebas, node:sqlite. */
 export interface SqlDriver {
   exec(sql: string): Promise<void>;
@@ -84,7 +88,13 @@ export class OfflineStore {
       'select data, saved_at from snapshot where user_id = ? and org_id = ?',
       this.#scope,
     );
-    return row ? { data: snapshotSchema.parse(JSON.parse(row.data)), savedAt: row.saved_at } : null;
+    if (!row) return null;
+    // Una copia guardada por una versión anterior de la aplicación se descarta y se baja de nuevo.
+    // La cola no se toca: ahí está lo que la persona cargó.
+    const parsed = snapshotSchema.safeParse(JSON.parse(row.data));
+    if (parsed.success) return { data: parsed.data, savedAt: row.saved_at };
+    await this.#db.run('delete from snapshot where user_id = ? and org_id = ?', this.#scope);
+    return null;
   }
 
   async queue(): Promise<QueuedCommand[]> {
@@ -196,7 +206,7 @@ export class OfflineStore {
   async stock(): Promise<StockLine[]> {
     const lines = new Map<string, StockLine>();
     const snapshot = await this.snapshot();
-    for (const s of snapshot?.data.stock ?? [])
+    for (const s of (snapshot?.data.stock ?? []).filter((x) => x.batchId === null))
       lines.set(`${s.warehouseId}:${s.itemId}`, {
         warehouseId: s.warehouseId,
         itemId: s.itemId,
@@ -205,7 +215,8 @@ export class OfflineStore {
         lastMovementOn: s.lastMovementOn,
       });
     for (const q of await this.queue()) {
-      if (q.status === 'rejected' || q.command.type === 'stock.reverse') continue;
+      if (q.status === 'rejected') continue;
+      if (q.command.type !== 'forage.receive' && q.command.type !== 'forage.consume') continue;
       const { warehouseId, itemId, quantity } = q.command.payload;
       const key = `${warehouseId}:${itemId}`;
       const line = lines.get(key) ?? {
@@ -219,6 +230,17 @@ export class OfflineStore {
       lines.set(key, line);
     }
     return [...lines.values()];
+  }
+
+  /** La copia local con lo pendiente ya aplicado: es lo que se muestra y lo que usa el asistente. */
+  async projected(): Promise<Snapshot | null> {
+    const snapshot = await this.snapshot();
+    if (!snapshot) return null;
+    const queue = await this.queue();
+    return project(
+      snapshot.data,
+      queue.filter((q) => q.status !== 'rejected'),
+    );
   }
 
   /** Al cerrar sesión. Quien llama avisa antes si queda algo sin enviar. */

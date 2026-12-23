@@ -1,0 +1,186 @@
+import {
+  addDays,
+  type Category,
+  type CommandBody,
+  type Snapshot,
+  type Stock,
+  type Task,
+} from '@estancia/domain';
+
+/**
+ * Aplica sobre la copia local lo que todavía no confirmó el servidor. Es una vista previa:
+ * no calcula lo que sigue (refuerzos, partos estimados), que lo decide el servidor al recibirlo.
+ */
+export function project(
+  base: Snapshot,
+  queue: readonly { commandId: string; command: CommandBody }[],
+): Snapshot {
+  const cattle = base.cattle.map((c) => ({ ...c }));
+  const stock = base.stock.map((s) => ({ ...s }));
+  let { tasks, animals, weights } = base;
+
+  const heads = (herdId: string, paddockId: string, category: Category, n: number) => {
+    const line = cattle.find(
+      (c) => c.herdId === herdId && c.paddockId === paddockId && c.category === category,
+    );
+    const farmId = base.herds.find((h) => h.id === herdId)?.farmId;
+    if (line) line.heads += n;
+    else if (farmId) cattle.push({ farmId, herdId, paddockId, category, heads: n });
+  };
+  const move = (key: Pick<Stock, 'warehouseId' | 'itemId' | 'batchId'>, n: number, on: string) => {
+    const line = stock.find(
+      (s) =>
+        s.warehouseId === key.warehouseId && s.itemId === key.itemId && s.batchId === key.batchId,
+    );
+    if (line) line.quantity = String(Number(line.quantity) + n);
+    else stock.push({ ...key, quantity: String(n), lastMovementOn: on });
+  };
+  const patch = (id: string | undefined, change: Partial<Task>) => {
+    if (id) tasks = tasks.map((t) => (t.id === id ? { ...t, ...change } : t));
+  };
+
+  for (const { commandId, command } of queue) {
+    switch (command.type) {
+      case 'forage.receive':
+      case 'forage.consume': {
+        const p = command.payload;
+        const n = Number(p.quantity) * (command.type === 'forage.receive' ? 1 : -1);
+        move({ ...p, batchId: null }, n, p.occurredOn);
+        break;
+      }
+      case 'cattle.enter':
+      case 'cattle.exit': {
+        const p = command.payload;
+        heads(
+          p.herdId,
+          p.paddockId,
+          p.category,
+          command.type === 'cattle.enter' ? p.heads : -p.heads,
+        );
+        if (command.type === 'cattle.exit')
+          animals = animals.filter((a) => a.id !== command.payload.animalId);
+        break;
+      }
+      case 'cattle.transfer': {
+        const p = command.payload;
+        heads(p.herdId, p.fromPaddockId, p.category, -p.heads);
+        heads(p.herdId, p.toPaddockId, p.category, p.heads);
+        break;
+      }
+      case 'cattle.recategorize': {
+        const p = command.payload;
+        heads(p.herdId, p.paddockId, p.from, -p.heads);
+        heads(p.herdId, p.paddockId, p.to, p.heads);
+        break;
+      }
+      case 'repro.calving': {
+        const p = command.payload;
+        if (p.males > 0) heads(p.herdId, p.paddockId, 'ternero', p.males);
+        if (p.females > 0) heads(p.herdId, p.paddockId, 'ternera', p.females);
+        break;
+      }
+      case 'repro.weaning': {
+        const p = command.payload;
+        for (const [category, n] of [
+          ['ternero', p.males],
+          ['ternera', p.females],
+        ] as const) {
+          if (n === 0) continue;
+          heads(p.herdId, p.paddockId, category, -n);
+          heads(p.toHerdId, p.toPaddockId, category, n);
+        }
+        break;
+      }
+      case 'health.apply': {
+        const p = command.payload;
+        const itemId = base.batches.find((b) => b.id === p.batchId)?.itemId;
+        if (itemId) move({ ...p, itemId }, -Number(p.quantity), p.occurredOn);
+        const total = cattle
+          .filter((c) => c.herdId === p.herdId && c.category === p.category)
+          .reduce((n, c) => n + c.heads, 0);
+        if (p.heads >= total) patch(p.taskId, { status: 'done', completedOn: p.occurredOn });
+        break;
+      }
+      case 'weight.record': {
+        const p = command.payload;
+        const animal = base.animals.find((a) => a.id === p.animalId);
+        const herdId = animal?.herdId ?? p.herdId;
+        const category = animal?.category ?? p.category;
+        const farmId = base.herds.find((h) => h.id === herdId)?.farmId;
+        if (herdId && category && farmId)
+          weights = [
+            {
+              id: commandId,
+              farmId,
+              animalId: animal?.id ?? null,
+              herdId,
+              category,
+              heads: p.heads ?? 1,
+              kilos: p.kilos,
+              occurredOn: p.occurredOn,
+            },
+            ...weights,
+          ];
+        break;
+      }
+      case 'weight.correct':
+        weights = weights.map((w) =>
+          w.id === command.payload.weightId ? { ...w, kilos: command.payload.kilos } : w,
+        );
+        break;
+      case 'task.complete': {
+        const p = command.payload;
+        patch(p.taskId, { status: 'done', completedOn: p.occurredOn });
+        break;
+      }
+      case 'task.update': {
+        const p = command.payload;
+        const old = tasks.find((t) => t.id === p.taskId);
+        if (!old) break;
+        const span = old.dueEndOn
+          ? (Date.parse(old.dueEndOn) - Date.parse(old.dueOn)) / 864e5
+          : null;
+        patch(p.taskId, {
+          ...(p.dueOn
+            ? { dueOn: p.dueOn, dueEndOn: span === null ? null : addDays(p.dueOn, span) }
+            : {}),
+          ...(p.assigneeId !== undefined ? { assigneeId: p.assigneeId } : {}),
+          ...(p.remindDays ? { remindDays: p.remindDays } : {}),
+          ...(p.status ? { status: p.status, statusReason: p.reason ?? null } : {}),
+        });
+        break;
+      }
+      case 'task.create': {
+        const p = command.payload;
+        tasks = [
+          ...tasks,
+          {
+            id: commandId,
+            farmId: p.farmId,
+            kind: p.kind,
+            title: p.title,
+            dueOn: p.dueOn,
+            dueEndOn: null,
+            status: 'open',
+            assigneeId: p.assigneeId ?? null,
+            herdId: p.herdId ?? null,
+            paddockId: p.paddockId ?? null,
+            category: null,
+            protocolId: null,
+            source: 'manual',
+            estimated: false,
+            remindDays: p.remindDays ?? base.planning.remindDays,
+            repeatDays: p.repeatDays ?? null,
+            statusReason: null,
+            completedOn: null,
+          },
+        ];
+        break;
+      }
+      default:
+        // Lo demás se ve en Pendientes y aparece acá cuando el servidor lo confirma.
+        break;
+    }
+  }
+  return { ...base, cattle: cattle.filter((c) => c.heads !== 0), stock, tasks, animals, weights };
+}

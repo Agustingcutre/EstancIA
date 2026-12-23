@@ -36,7 +36,7 @@ describe('taxonomía', () => {
       });
     await expect(attempt('forage')).rejects.toMatchObject({ cause: { code: '23503' } });
     await expect(attempt('veterinary')).rejects.toMatchObject({
-      cause: { constraint: 'only_forage_moves' },
+      cause: { constraint: 'kind_has_its_own_circuit' },
     });
   });
 
@@ -128,7 +128,7 @@ describe('repetición y concurrencia', () => {
 
 describe('correcciones', () => {
   it('anula con un movimiento inverso, con autor y motivo, una sola vez', async () => {
-    const { movementId } = (await w.send(w.boss, w.receive('20'))).body;
+    const { refId: movementId } = (await w.send(w.boss, w.receive('20'))).body;
     const undo = { type: 'stock.reverse', payload: { movementId, reason: 'eran 2, no 20' } };
     const both = await Promise.all([w.send(w.boss, undo), w.send(w.boss, undo)]);
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
@@ -149,7 +149,7 @@ describe('correcciones', () => {
   });
 
   it('no anula una entrada que ya se consumió', async () => {
-    const { movementId } = (await w.send(w.boss, w.receive('20'))).body;
+    const { refId: movementId } = (await w.send(w.boss, w.receive('20'))).body;
     await w.send(w.boss, w.consume('15'));
     const r = await w.send(w.boss, {
       type: 'stock.reverse',
@@ -160,7 +160,7 @@ describe('correcciones', () => {
   });
 
   it('un recorredor no corrige', async () => {
-    const { movementId } = (await w.send(w.boss, w.receive('20'))).body;
+    const { refId: movementId } = (await w.send(w.boss, w.receive('20'))).body;
     expect(
       (
         await w.send(await w.join('rider'), {
