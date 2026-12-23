@@ -5,6 +5,7 @@ import { answerStock, interpret, type AssistantContext } from '../src/index.ts';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ctx: AssistantContext = {
   today: '2026-12-23', // miércoles
+  newId: () => crypto.randomUUID(),
   farmName: 'Campo Demo',
   otherFarmNames: ['La Esperanza'],
   warehouses: [
@@ -25,6 +26,7 @@ const ctx: AssistantContext = {
     cattle: [],
     animals: [],
     weights: [],
+    chutes: [],
     protocols: [],
     reproduction: [],
     tasks: [],

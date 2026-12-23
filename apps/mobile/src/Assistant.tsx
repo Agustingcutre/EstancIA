@@ -15,6 +15,7 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
+import { randomUUID } from 'expo-crypto';
 import { answerStock, contextFrom, interpret, type Interpretation } from '@estancia/assistant';
 import {
   can,
@@ -85,7 +86,7 @@ export function Assistant() {
 
   const say = (message: string, from = source) => {
     const clean = message.trim();
-    const ctx = farm && contextFrom(data, farm.id);
+    const ctx = farm && contextFrom(data, farm.id, new Date(), randomUUID);
     if (!clean || !farm || !ctx) return;
     setText('');
     setSource('text');

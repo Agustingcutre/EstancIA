@@ -22,6 +22,11 @@ export const TOOLS = [
   'task.update',
   'task.complete',
   'task.query',
+  'chute.open',
+  'chute.record',
+  'chute.identify',
+  'chute.close',
+  'chute.query',
 ] as const;
 export type Tool = (typeof TOOLS)[number];
 

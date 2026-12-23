@@ -11,7 +11,8 @@ type Collections =
   | 'tasks'
   | 'people'
   | 'batches'
-  | 'stock';
+  | 'stock'
+  | 'chutes';
 /** Lo que el asistente conoce, ya recortado al campo elegido y a lo que el rol puede ver. */
 export type FarmData = Pick<Snapshot, Collections> & {
   farmId: string;
@@ -27,12 +28,15 @@ export interface AssistantContext {
   /** Solo forrajes: las cargas de forraje nunca ven un producto sanitario. */
   items: readonly Item[];
   data: FarmData;
+  /** Para lo que se crea sin esperar al servidor, como una manga. */
+  newId: () => string;
 }
 
 export function contextFrom(
   s: Snapshot,
   farmId: string,
   now = new Date(),
+  newId: () => string = () => crypto.randomUUID(),
 ): AssistantContext | null {
   const farm = s.farms.find((f) => f.id === farmId);
   if (!farm) return null;
@@ -45,6 +49,7 @@ export function contextFrom(
     today: todayIn(farm.timezone, now),
     farmName: farm.name,
     otherFarmNames: s.farms.filter((f) => f.id !== farmId).map((f) => f.name),
+    newId,
     warehouses,
     items: s.items.filter((i) => i.kind === 'forage'),
     data: {
@@ -55,6 +60,7 @@ export function contextFrom(
       cattle: local(s.cattle),
       animals: local(s.animals),
       weights: local(s.weights),
+      chutes: local(s.chutes),
       protocols: s.protocols,
       reproduction: s.reproduction.filter((r) => herds.some((h) => h.id === r.herdId)),
       tasks: local(s.tasks),
