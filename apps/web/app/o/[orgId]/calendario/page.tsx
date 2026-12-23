@@ -63,10 +63,7 @@ export default function Calendar() {
       <div className="head">
         <div>
           <h1>Calendario</h1>
-          <p>
-            Se arma solo con lo que se registra en sanidad, reproducción e inventario, más lo que
-            agende el equipo.
-          </p>
+          <p>Se arma solo con lo que se registra en cada módulo, más lo que agende el equipo.</p>
         </div>
         <div className="row">
           {allowed('planning.configure') && (

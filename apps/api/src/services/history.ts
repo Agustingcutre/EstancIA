@@ -14,6 +14,7 @@ import type { TenantContext } from '../db.ts';
 import { alias } from 'drizzle-orm/pg-core';
 import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
+import { syncRotation, undoPen } from './grazing.ts';
 import { activeFarm, headsIn, moveAnimals, standing } from './livestock.ts';
 import { syncPlans } from './machinery.ts';
 import { balance } from './stock.ts';
@@ -38,6 +39,9 @@ const REVERSIBLE: readonly CommandType[] = [
   'machine.meter',
   'machine.service',
   'work.record',
+  'feed.record',
+  'pen.open',
+  'pen.close',
 ];
 const SHOWN = [
   ...REVERSIBLE,
@@ -47,6 +51,7 @@ const SHOWN = [
   'machine.unplan',
   'crop.create',
   'work.plan',
+  'paddock.configure',
   'herd.create',
   'weight.correct',
   'record.reverse',
@@ -108,6 +113,8 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
         or(eq(t.task.status, 'done'), eq(t.task.status, 'in_progress')),
         // El fin de un retiro es un aviso: haberlo leído no ata nada.
         ne(t.task.kind, 'withdrawal_end'),
+        // La rotación se vuelve a calcular con los movimientos que queden en pie.
+        ne(t.task.source, 'grazing'),
       ),
     );
   if (later)
@@ -267,6 +274,12 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
       );
   await undoCalendar(ctx, event.id, reversalEventId);
   await undoMachine(ctx, event, reversalEventId);
+  if (event.type.startsWith('pen')) await undoPen(ctx, event);
+  await syncRotation(
+    ctx,
+    cattle.map((c) => c.paddockId),
+    reversalEventId,
+  );
   const [m] = stock;
   return {
     refId: event.id,

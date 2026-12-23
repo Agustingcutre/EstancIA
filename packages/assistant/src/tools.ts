@@ -54,6 +54,7 @@ import {
   kilosSaid,
   kg,
 } from './kit.ts';
+import { detectPens, PEN_TOOLS } from './pens.ts';
 import { contentTokens, digitize, normalize } from './text.ts';
 
 /** Decide qué herramienta corresponde. Null: no es de hacienda ni de calendario. */
@@ -147,6 +148,7 @@ export function interpretTool(
   const plain = normalize(raw);
   const fresh =
     detectChute(plain, raw, ctx) ??
+    detectPens(new Said(raw, plain, ctx), ctx) ??
     detectField(new Said(raw, plain, ctx), ctx) ??
     detect(plain, raw);
   const open = draft && isTool(draft.intent) ? draft : undefined;
@@ -1068,6 +1070,7 @@ const HOW: Partial<Record<TaskKind, string>> = {
   machinery: '"le hicimos el service al tractor con 3450 horas"',
   farm_work: '"sembramos 40 hectáreas en el lote 5"',
   weaning: '"destetamos todos los terneros"',
+  paddock_rotation: '"pasé los novillos del bajo al potrero 7"',
 };
 function completeTask(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   if (said.asking !== 'task') said.date(s, 'task.complete');
@@ -1258,4 +1261,5 @@ const TOOLS_BY_INTENT: Record<
   'task.query': queryTasks,
   ...CHUTE_TOOLS,
   ...FIELD_TOOLS,
+  ...PEN_TOOLS,
 };

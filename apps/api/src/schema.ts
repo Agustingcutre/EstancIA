@@ -19,6 +19,7 @@ import {
   type CommandBody,
   type Crop,
   type MachineKind,
+  type PaddockUse,
   type MachineStatus,
   type Meter,
   type WorkKind,
@@ -191,6 +192,10 @@ export const paddock = app.table('paddock', {
   orgId: orgId(),
   farmId: farmId(),
   name: text('name').notNull(),
+  use: text('use').$type<PaddockUse>().notNull().default('pasture'),
+  grazeDays: integer('graze_days'),
+  restDays: integer('rest_days'),
+  rotationOn: date('rotation_on'),
 });
 export const herd = app.table('herd', {
   id: id(),
@@ -288,7 +293,7 @@ export const task = app.table('task', {
   machinePlanId: uuid('machine_plan_id'),
   workPlanId: uuid('work_plan_id'),
   source: text('source', {
-    enum: ['manual', 'protocol', 'reproduction', 'health', 'machinery', 'farm_work'],
+    enum: ['manual', 'protocol', 'reproduction', 'health', 'machinery', 'farm_work', 'grazing'],
   }).notNull(),
   estimated: boolean('estimated').notNull().default(false),
   needsBooster: boolean('needs_booster').notNull().default(false),
@@ -504,5 +509,50 @@ export const farmWork = app.table('farm_work', {
   cost: numeric('cost'),
   currency: currency(),
   note: text('note'),
+  eventId: eventId(),
+});
+export const ration = app.table('ration', {
+  id: id(),
+  orgId: orgId(),
+  name: text('name').notNull(),
+  formulatedBy: text('formulated_by').notNull(),
+  active: boolean('active').notNull().default(true),
+  eventId: eventId(),
+});
+export const rationItem = app.table('ration_item', {
+  rationId: uuid('ration_id').notNull(),
+  orgId: orgId(),
+  itemId: uuid('item_id').notNull(),
+  percent: numeric('percent').notNull(),
+  dryMatter: numeric('dry_matter'),
+});
+export const feeding = app.table('feeding', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  paddockId: uuid('paddock_id').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  rationId: uuid('ration_id'),
+  itemId: uuid('item_id'),
+  quantity: numeric('quantity').notNull(),
+  kilos: numeric('kilos'),
+  dryKilos: numeric('dry_kilos'),
+  heads: integer('heads').notNull(),
+  note: text('note'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const penLot = app.table('pen_lot', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  paddockId: uuid('paddock_id').notNull(),
+  startedOn: date('started_on').notNull(),
+  entryKg: numeric('entry_kg').notNull(),
+  heads: integer('heads').notNull(),
+  endedOn: date('ended_on'),
+  exitKg: numeric('exit_kg'),
+  note: text('note'),
+  status: text('status').$type<'open' | 'closed' | 'void'>().notNull().default('open'),
   eventId: eventId(),
 });

@@ -46,34 +46,37 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 
 ## Fases 2 y 4: importador, manga, lluvias, maquinaria y labores
 
-| Requisito                                      | Entidad                  | Comando o herramienta de voz          | Pantalla          | Prueba                                              | Estado               |
-| ---------------------------------------------- | ------------------------ | ------------------------------------- | ----------------- | --------------------------------------------------- | -------------------- |
-| Importar hacienda y pesadas por CSV o XLSX     | Animal, Weighing         | importación (formulario)              | Importar planilla | `campo.spec.ts`                                     | probado              |
-| Sesión de manga: pesar, tactar, apartar        | ChuteSession             | `chute.*`                             | Manga             | `campo.spec.ts`, `app-movil.spec.ts`                | probado              |
-| Lluvias manuales                               | RainRecord               | `rain.*`                              | Lluvias           | `farming.test.ts`, `campo.spec.ts`                  | probado              |
-| Lluvias automáticas                            |                          |                                       |                   |                                                     | bloqueado: proveedor |
-| Máquinas, lecturas, combustible, mantenimiento | Machine                  | `machine.*`                           | Maquinaria        | `farming.test.ts`, `field.test.ts`, `campo.spec.ts` | probado              |
-| Campañas, cultivos y labores                   | Campaign, Crop, FarmWork | `campaign.create`, `crop.*`, `work.*` | Agricultura       | `farming.test.ts`, `field.test.ts`, `campo.spec.ts` | probado              |
-| Combustible, repuestos e insumos agrícolas     | StockMovement            | `supply.*`                            | Inventario        | `farming.test.ts`, `field.test.ts`                  | probado              |
+| Requisito                                               | Entidad                  | Comando o herramienta de voz           | Pantalla            | Prueba                                                                  | Estado               |
+| ------------------------------------------------------- | ------------------------ | -------------------------------------- | ------------------- | ----------------------------------------------------------------------- | -------------------- |
+| Importar hacienda y pesadas por CSV o XLSX              | Animal, Weighing         | importación (formulario)               | Importar planilla   | `campo.spec.ts`                                                         | probado              |
+| Sesión de manga: pesar, tactar, apartar                 | ChuteSession             | `chute.*`                              | Manga               | `campo.spec.ts`, `app-movil.spec.ts`                                    | probado              |
+| Lluvias manuales                                        | RainRecord               | `rain.*`                               | Lluvias             | `farming.test.ts`, `campo.spec.ts`                                      | probado              |
+| Lluvias automáticas                                     |                          |                                        |                     |                                                                         | bloqueado: proveedor |
+| Máquinas, lecturas, combustible, mantenimiento          | Machine                  | `machine.*`                            | Maquinaria          | `farming.test.ts`, `field.test.ts`, `campo.spec.ts`                     | probado              |
+| Campañas, cultivos y labores                            | Campaign, Crop, FarmWork | `campaign.create`, `crop.*`, `work.*`  | Agricultura         | `farming.test.ts`, `field.test.ts`, `campo.spec.ts`                     | probado              |
+| Combustible, repuestos e insumos agrícolas              | StockMovement            | `supply.*`                             | Inventario          | `farming.test.ts`, `field.test.ts`                                      | probado              |
+| Pastoreo rotativo: ocupación, descanso, carga, rotación | Paddock, Task            | `paddock.configure`, `paddock.query`   | Pastoreo y corrales | `grazing.test.ts`, `pens.test.ts`, `campo.spec.ts`, `app-movil.spec.ts` | probado              |
+| Raciones, entregas y consumo                            | Ration, Feeding          | `ration.create` (formulario), `feed.*` | Pastoreo y corrales | `grazing.test.ts`, `pens.test.ts`, `campo.spec.ts`                      | probado              |
+| Encierres: días, ganancia y conversión                  | PenLot                   | `pen.open`, `pen.close`                | Pastoreo y corrales | `grazing.test.ts`, `pens.test.ts`                                       | probado              |
 
 ## Fases 2 a 7
 
-| Sección | Requisito                                             | Fase | Dificultad | Estado                          |
-| ------- | ----------------------------------------------------- | :--: | :--------: | ------------------------------- |
-| 5.2     | Feedlot y pastoreo                                    |  2   |    3-4     | pendiente                       |
-| 6       | Intérprete con modelo de lenguaje                     |  2   |     4      | bloqueado: proveedor            |
-| 5.7     | Traslados entre depósitos, mínimos y recuento         |  2   |     3      | pendiente                       |
-| 5.6     | Órdenes, costos y margen por lote; stock de granos    |  4   |    3-4     | pendiente                       |
-| 5.8     | Infraestructura y cambio de horómetro                 |  4   |     3      | pendiente                       |
-| 5.5     | Misiones, carga de video y conteo                     |  3   |     4      | pendiente                       |
-| 5.5     | Estimación de peso                                    |  3   |     5+     | bloqueado: pesadas con imágenes |
-| 5.7     | Compras: orden, recepción, factura, pago              |  4   |     4      | pendiente                       |
-| 5.10    | Ventas y transporte                                   |  4   |    3-4     | pendiente                       |
-| 5.12    | Documentos, notificaciones, reportes                  |  4   |     2      | pendiente                       |
-| 6       | WhatsApp                                              |  4   |     3      | bloqueado: cuenta               |
-| 5.11    | Tesorería, contabilidad, costos                       |  5   |     5      | pendiente                       |
-| 5.10    | Marketplace y fletes                                  |  5   |    3-4     | pendiente                       |
-| 5.11    | ARCA y SENASA                                         |  5   |     5      | bloqueado: credenciales         |
-| 8       | Planes, prueba gratuita, cuotas, cobro                |  6   |    3-4     | pendiente                       |
-| 10      | Rendimiento, restauración, auditoría de accesibilidad |  6   |     3      | pendiente                       |
-| 9       | Validación con productores y encargados               |  7   |     5      | pendiente                       |
+| Sección | Requisito                                                | Fase | Dificultad | Estado                          |
+| ------- | -------------------------------------------------------- | :--: | :--------: | ------------------------------- |
+| 6       | Intérprete con modelo de lenguaje                        |  2   |     4      | bloqueado: proveedor            |
+| 5.7     | Traslados entre depósitos, mínimos y recuento            |  2   |     3      | pendiente                       |
+| 5.6     | Órdenes, costos y margen por lote; stock de granos       |  4   |    3-4     | pendiente                       |
+| 5.8     | Infraestructura y cambio de horómetro                    |  4   |     3      | pendiente                       |
+| 5.2     | Costo de alimentación por kilo y disponibilidad de pasto |  2   |     3      | pendiente                       |
+| 5.5     | Misiones, carga de video y conteo                        |  3   |     4      | pendiente                       |
+| 5.5     | Estimación de peso                                       |  3   |     5+     | bloqueado: pesadas con imágenes |
+| 5.7     | Compras: orden, recepción, factura, pago                 |  4   |     4      | pendiente                       |
+| 5.10    | Ventas y transporte                                      |  4   |    3-4     | pendiente                       |
+| 5.12    | Documentos, notificaciones, reportes                     |  4   |     2      | pendiente                       |
+| 6       | WhatsApp                                                 |  4   |     3      | bloqueado: cuenta               |
+| 5.11    | Tesorería, contabilidad, costos                          |  5   |     5      | pendiente                       |
+| 5.10    | Marketplace y fletes                                     |  5   |    3-4     | pendiente                       |
+| 5.11    | ARCA y SENASA                                            |  5   |     5      | bloqueado: credenciales         |
+| 8       | Planes, prueba gratuita, cuotas, cobro                   |  6   |    3-4     | pendiente                       |
+| 10      | Rendimiento, restauración, auditoría de accesibilidad    |  6   |     3      | pendiente                       |
+| 9       | Validación con productores y encargados                  |  7   |     5      | pendiente                       |

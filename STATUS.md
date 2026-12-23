@@ -1,13 +1,13 @@
 # Estado
 
-Última actualización: 23/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De la fase 4 ya están lluvias manuales, maquinaria, insumos y labores agrícolas, con voz. La importación de planillas es solo de la web.
+Última actualización: 23/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De la fase 4 ya están lluvias manuales, maquinaria, insumos y labores agrícolas, con voz. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                              | Resultado                                                        |
 | --------------------------------------------------------- | ---------------------------------------------------------------- |
-| `pnpm test`                                               | 312 de 312, con PostgreSQL 16 y PostGIS 3.4                      |
-| `pnpm test:e2e`                                           | 16 de 16 en Chromium: 11 de la web y 5 de la app en vista previa |
+| `pnpm test`                                               | 337 de 337, con PostgreSQL 16 y PostGIS 3.4                      |
+| `pnpm test:e2e`                                           | 18 de 18 en Chromium: 12 de la web y 6 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check`        | Sin errores                                                      |
 | Compilación de JavaScript de la app para Android y iPhone | Correcta                                                         |
 
@@ -25,6 +25,7 @@ No quedan fallas graves conocidas abiertas.
 - La importación carga caravanas y pesadas, no eventos sanitarios, ni completa la electrónica de una caravana ya registrada.
 - El tacto por caravana en la manga no actualiza solo el resumen del rodeo: la pantalla ofrece registrarlo.
 - El cambio de horómetro no está contemplado y los costos de labores no se cargan por voz.
+- El costo de alimentación por kilo todavía no se calcula: llega con compras. Las entregas en rollos o bolsones no tienen kilos, así que ese encierre queda sin consumo ni conversión.
 - Un rodeo creado sin señal se usa recién al sincronizar.
 
 ## Bloqueos
@@ -41,6 +42,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Feedlot y pastoreo. Después, compras, ventas y finanzas, que completan los costos por lote y los vencimientos del calendario.
+Compras, ventas y finanzas, que completan los costos por lote y por kilo y los vencimientos del calendario.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

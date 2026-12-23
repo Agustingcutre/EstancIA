@@ -14,6 +14,7 @@ import * as t from '../schema.ts';
 import * as calendar from './calendar.ts';
 import * as chute from './chute.ts';
 import * as farming from './farming.ts';
+import * as grazing from './grazing.ts';
 import * as health from './health.ts';
 import { reverseRecord } from './history.ts';
 import { importCattle } from './importing.ts';
@@ -77,6 +78,12 @@ const HANDLERS: Handlers = {
   'crop.create': farming.createCrop,
   'work.plan': farming.planWork,
   'work.record': farming.recordWork,
+  'paddock.configure': grazing.configurePaddock,
+  'ration.create': grazing.createRation,
+  'ration.retire': grazing.retireRation,
+  'feed.record': grazing.recordFeed,
+  'pen.open': grazing.openPen,
+  'pen.close': grazing.closePen,
 };
 
 function canonical(value: unknown): string {

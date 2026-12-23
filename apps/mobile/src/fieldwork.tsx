@@ -17,9 +17,11 @@ import {
   formatMeter,
   formatMm,
   formatQuantity,
+  grazingState,
   isOpen,
   isSupply,
   MACHINE_LABELS,
+  penResult,
   planRemaining,
   rainByDay,
   rainTotal,
@@ -534,6 +536,117 @@ export function SuppliesScreen({ act }: { act: Act }) {
           );
         })}
       </View>
+    </>
+  );
+}
+
+/** Pastoreo, corrales y alimento. */
+export function GrazingScreen({ act }: { act: Act }) {
+  const { data, farm, allowed, today } = useFarm();
+  if (!allowed('cattle.read')) return <Notice>Tu rol no incluye la hacienda.</Notice>;
+  const paddocks = data.paddocks.filter((p) => p.farmId === farm.id);
+  const heads = (id: string) =>
+    data.cattle.filter((c) => c.paddockId === id).reduce((n, c) => n + c.heads, 0);
+  const canFeed =
+    allowed('feed.write') &&
+    paddocks.some((p) => heads(p.id) > 0) &&
+    data.items.some((i) => i.kind === 'forage') &&
+    data.warehouses.some((w) => w.farmId === farm.id);
+  const days = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
+  return (
+    <>
+      <Title>Pastoreo y corrales</Title>
+      {canFeed && <Button primary title="Registrar alimento" onPress={() => act('feed')} />}
+      {paddocks.length === 0 && (
+        <Text style={s.body}>Todavía no hay potreros. Se agregan desde la web, en Mapa.</Text>
+      )}
+      {[...paddocks]
+        .sort((a, b) => Number(b.use === 'pen') - Number(a.use === 'pen'))
+        .map((p) => {
+          const lot = data.penLots.find((l) => l.paddockId === p.id && l.status === 'open');
+          const r = lot && penResult(lot, today);
+          const g = grazingState(p, today);
+          return (
+            <Section key={p.id}>
+              <View style={s.between}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.label}>{p.name}</Text>
+                  <Text style={s.soft}>
+                    {g.status === 'unknown'
+                      ? 'Sin movimientos de hacienda'
+                      : g.status === 'occupied'
+                        ? `Con hacienda hace ${days(g.days)}`
+                        : p.use === 'pen'
+                          ? 'Sin hacienda'
+                          : `Descansa hace ${days(g.days)}`}
+                  </Text>
+                </View>
+                {heads(p.id) > 0 && <Text style={s.heading}>{`${heads(p.id)}`}</Text>}
+              </View>
+              {g.status === 'occupied' && g.leaveOn && (
+                <View style={s.row}>
+                  <Tag tone={g.overdue ? 'error' : 'plain'}>
+                    {g.overdue ? 'Rotación atrasada' : `Rotar el ${formatDate(g.leaveOn)}`}
+                  </Tag>
+                </View>
+              )}
+              {g.status === 'resting' && g.readyOn && (
+                <View style={s.row}>
+                  <Tag>{g.ready ? 'Descanso cumplido' : `Listo el ${formatDate(g.readyOn)}`}</Tag>
+                </View>
+              )}
+              {lot && r && (
+                <Text style={s.body}>
+                  {`Encierre de ${days(r.days)}, entraron con ${kg(lot.entryKg)}${r.perHead === null ? '' : `. Comen ${kg(r.perHead)} por cabeza y día${r.dry ? ' de materia seca' : ''}`}`}
+                </Text>
+              )}
+              <View style={[s.row, { gap: 4, marginLeft: -8 }]}>
+                {heads(p.id) > 0 && p.use === 'pasture' && allowed('cattle.move') && (
+                  <Button
+                    plain
+                    title="Trasladar"
+                    onPress={() => {
+                      const line = data.cattle.find((c) => c.paddockId === p.id && c.heads > 0)!;
+                      act('transfer', {
+                        from: p.id,
+                        herd: line.herdId,
+                        category: line.category,
+                      });
+                    }}
+                  />
+                )}
+                {p.use === 'pen' && !lot && heads(p.id) > 0 && allowed('cattle.write') && (
+                  <Button
+                    plain
+                    title="Abrir encierre"
+                    onPress={() => act('penOpen', { paddock: p.id })}
+                  />
+                )}
+                {lot && allowed('cattle.write') && (
+                  <Button
+                    plain
+                    title="Cerrar encierre"
+                    onPress={() => act('penClose', { lot: lot.id })}
+                  />
+                )}
+                {allowed('paddock.write') && (
+                  <Button
+                    plain
+                    title="Configurar"
+                    onPress={() =>
+                      act('paddockUse', {
+                        paddock: p.id,
+                        use: p.use,
+                        graze: p.grazeDays ? String(p.grazeDays) : '',
+                        rest: p.restDays ? String(p.restDays) : '',
+                      })
+                    }
+                  />
+                )}
+              </View>
+            </Section>
+          );
+        })}
     </>
   );
 }

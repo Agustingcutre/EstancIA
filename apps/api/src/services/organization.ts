@@ -22,6 +22,7 @@ import * as t from '../schema.ts';
 import { getPlanning, listTasks } from './calendar.ts';
 import { listChutes } from './chute.ts';
 import { listFarming } from './farming.ts';
+import { listFeeding, occupancyByPaddock } from './grazing.ts';
 import { standing } from './livestock.ts';
 import { listMachines } from './machinery.ts';
 import { listRain } from './rain.ts';
@@ -221,11 +222,13 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
   const revision = String(org!.revision);
   if (since === revision) return { revision, snapshot: null };
   const paddocks = await tx.execute<Paddock & Record<string, unknown>>(sql`
-    select id, farm_id as "farmId", name, st_asgeojson(boundary)::json as boundary, area_ha::text as "areaHa"
+    select id, farm_id as "farmId", name, st_asgeojson(boundary)::json as boundary, area_ha::text as "areaHa", use,
+           graze_days as "grazeDays", rest_days as "restDays"
       from app.paddock order by name`);
   const seesStock = can(ctx.role, 'stock.read');
   const seesCattle = can(ctx.role, 'cattle.read');
   const seesTasks = can(ctx.role, 'task.read');
+  const occupied = seesCattle ? await occupancyByPaddock(ctx) : null;
   const newer = alias(t.weightRecord, 'newer');
   const vet = alias(t.appUser, 'vet');
   const data: Snapshot = {
@@ -234,7 +237,10 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     serverTime: new Date().toISOString(),
     companies: await tx.select().from(t.company).orderBy(asc(t.company.name)),
     farms: await tx.select().from(t.farm).orderBy(asc(t.farm.name)),
-    paddocks: paddocks.rows,
+    paddocks: paddocks.rows.map((p) => ({
+      ...p,
+      ...(occupied?.get(p.id) ?? { occupiedSince: null, emptySince: null }),
+    })),
     warehouses: await tx.select().from(t.warehouse).orderBy(asc(t.warehouse.name)),
     items: seesStock ? await tx.select().from(t.item).orderBy(asc(t.item.name)) : [],
     stock: seesStock ? await tx.select().from(t.stockBalance) : [],
@@ -285,6 +291,7 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     ...(can(ctx.role, 'crop.read')
       ? await listFarming(ctx)
       : { campaigns: [], crops: [], workPlans: [], works: [] }),
+    ...(seesCattle ? await listFeeding(ctx) : { rations: [], feedings: [], penLots: [] }),
     reproduction: seesCattle ? await reproStatus(ctx) : [],
     tasks: seesTasks ? await listTasks(ctx) : [],
     people: seesTasks

@@ -1,7 +1,9 @@
 import {
   addDays,
+  dryKilos,
   findByCode,
   isOpen,
+  mix,
   type Category,
   type CommandBody,
   type Snapshot,
@@ -20,6 +22,7 @@ export function project(
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
   let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops } = base;
+  let { paddocks, feedings, penLots } = base;
 
   const heads = (herdId: string, paddockId: string, category: Category, n: number) => {
     const line = cattle.find(
@@ -29,6 +32,8 @@ export function project(
     if (line) line.heads += n;
     else if (farmId) cattle.push({ farmId, herdId, paddockId, category, heads: n });
   };
+  const headsAt = (paddockId: string) =>
+    cattle.filter((c) => c.paddockId === paddockId).reduce((n, c) => n + c.heads, 0);
   const move = (key: Pick<Stock, 'warehouseId' | 'itemId' | 'batchId'>, n: number, on: string) => {
     const line = stock.find(
       (s) =>
@@ -42,6 +47,7 @@ export function project(
   };
 
   for (const { commandId, command } of queue) {
+    const before = new Map(paddocks.map((p) => [p.id, headsAt(p.id)]));
     switch (command.type) {
       case 'forage.receive':
       case 'forage.consume':
@@ -356,13 +362,83 @@ export function project(
         }
         break;
       }
+      case 'paddock.configure': {
+        const { paddockId, use, grazeDays, restDays } = command.payload;
+        paddocks = paddocks.map((p) =>
+          p.id === paddockId ? { ...p, use, grazeDays, restDays } : p,
+        );
+        break;
+      }
+      case 'feed.record': {
+        const p = command.payload;
+        const farmId = paddocks.find((x) => x.id === p.paddockId)?.farmId;
+        const ration = base.rations.find((r) => r.id === p.rationId);
+        if (!farmId) break;
+        const parts = ration
+          ? mix(ration, p.quantity)
+          : p.itemId
+            ? [{ itemId: p.itemId, quantity: p.quantity, dryMatter: null }]
+            : [];
+        for (const x of parts)
+          move(
+            { warehouseId: p.warehouseId, itemId: x.itemId, batchId: null },
+            -Number(x.quantity),
+            p.occurredOn,
+          );
+        const weighed = ration || base.items.find((i) => i.id === p.itemId)?.unit === 'kg';
+        feedings = [
+          {
+            id: commandId,
+            eventId: commandId,
+            farmId,
+            paddockId: p.paddockId,
+            occurredOn: p.occurredOn,
+            rationId: p.rationId ?? null,
+            itemId: p.itemId ?? null,
+            quantity: p.quantity,
+            kilos: weighed ? p.quantity : null,
+            dryKilos: ration ? dryKilos(parts) : null,
+            heads: headsAt(p.paddockId),
+          },
+          ...feedings,
+        ];
+        break;
+      }
+      case 'pen.close': {
+        const { lotId, endedOn, exitKg } = command.payload;
+        penLots = penLots.map((l) =>
+          l.id === lotId ? { ...l, status: 'closed', endedOn, exitKg } : l,
+        );
+        break;
+      }
       default:
         // Lo demás se ve en Pendientes y aparece acá cuando el servidor lo confirma.
         break;
     }
+    // Un potrero que se llena o se vacía empieza a contar desde ese día.
+    const on =
+      command.type.startsWith('cattle') && 'occurredOn' in command.payload
+        ? command.payload.occurredOn
+        : null;
+    if (on)
+      paddocks = paddocks.map((p) => {
+        const [was, now] = [before.get(p.id)!, headsAt(p.id)];
+        if (was <= 0 && now > 0) return { ...p, occupiedSince: on, emptySince: null };
+        if (was > 0 && now <= 0) {
+          patch(
+            tasks.find((t) => t.source === 'grazing' && t.paddockId === p.id && isOpen(t))?.id,
+            { status: 'done', completedOn: on },
+          );
+          return { ...p, occupiedSince: null, emptySince: on };
+        }
+        return p;
+      });
   }
   return {
     ...base,
+    paddocks,
+    feedings,
+    penLots,
     cattle: cattle.filter((c) => c.heads !== 0),
     stock,
     tasks,

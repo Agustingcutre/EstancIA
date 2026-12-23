@@ -1,3 +1,11 @@
+import {
+  feedRecordSchema,
+  paddockConfigureSchema,
+  penCloseSchema,
+  penOpenSchema,
+  rationCreateSchema,
+  rationRetireSchema,
+} from './grazing.ts';
 import { z } from 'zod';
 import {
   planningSettingsSchema,
@@ -146,6 +154,12 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('crop.create', cropCreateSchema),
   command('work.plan', workPlanSchema),
   command('work.record', workRecordSchema),
+  command('paddock.configure', paddockConfigureSchema),
+  command('ration.create', rationCreateSchema),
+  command('ration.retire', rationRetireSchema),
+  command('feed.record', feedRecordSchema),
+  command('pen.open', penOpenSchema),
+  command('pen.close', penCloseSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
@@ -198,6 +212,12 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'crop.create': 'crop.write',
   'work.plan': 'crop.write',
   'work.record': 'work.write',
+  'paddock.configure': 'paddock.write',
+  'ration.create': 'ration.write',
+  'ration.retire': 'ration.write',
+  'feed.record': 'feed.write',
+  'pen.open': 'cattle.write',
+  'pen.close': 'cattle.write',
 };
 
 export const commandEnvelopeSchema = z.strictObject({

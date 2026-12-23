@@ -11,6 +11,8 @@ import {
 } from '@estancia/domain';
 import type { AssistantContext } from './context.ts';
 import { extractDate } from './dates.ts';
+import { Said } from './kit.ts';
+import { detectPens, PEN_TOOLS } from './pens.ts';
 import { WORKED } from './field.ts';
 import { contentTokens, digitize, normalize, singular } from './text.ts';
 import { interpretTool } from './tools.ts';
@@ -38,7 +40,7 @@ const CONSUME =
   /\b(usamos|use|usaron|gastamos|gaste|consumi(mos|eron)?|saca(mos|r|ron|me)?|saque|dimos|repartimos|reparti|descont\w*|suministramos)\b/;
 const QUERY = /\b(cuant[oa]s?|que stock|cual es el stock|decime el stock|quedan?|tenemos|hay)\b/;
 const NEGATED =
-  /\b(no|nunca|tampoco)( (me|le|lo|los|las|la|se|te|nos))*( (hay que|vayas a|quiero que|quiero))? (agreg|carg|cargu|sum|entr|ingres|lleg|recib|guard|us|gast|consum|sac|saq|dimos|repart|descont|suministr|vacun|despar|aplic|tact|sangr|destet|pas|mov|traslad|llev|vend|mur|pes|agend|program|cancel|llov|sembr|cosech|pulver|fumig|fertil|arregl)\w*/;
+  /\b(no|nunca|tampoco)( (me|le|lo|los|las|la|se|te|nos))*( (hay que|vayas a|quiero que|quiero))? (agreg|carg|cargu|sum|entr|ingres|lleg|recib|guard|us|gast|consum|sac|saq|dimos|repart|encerr|descont|suministr|vacun|despar|aplic|tact|sangr|destet|pas|mov|traslad|llev|vend|mur|pes|agend|program|cancel|llov|sembr|cosech|pulver|fumig|fertil|arregl)\w*/;
 const DOUBT = /\bno se (si|cuant)/;
 const PLAN = /\b(hay que|(tengo|tenemos|tienen) que|(voy|vamos|van|va) a|falta|faltan)\b/;
 const CANCEL = /^(no )?(cancela\w*|olvidate|dejalo|deja|nada|no importa|para)( todo| eso)?$/;
@@ -143,7 +145,7 @@ const isForage = (intent: Draft['intent']) =>
 
 const declineTopic = (topic: string): Interpretation => ({
   kind: 'declined',
-  text: `Todavía no manejo ${topic}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, manga, calendario, lluvias, maquinaria, agricultura e insumos.`,
+  text: `Todavía no manejo ${topic}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, manga, calendario, lluvias, maquinaria, agricultura, insumos, pastoreo y corrales.`,
 });
 
 export function interpret(text: string, ctx: AssistantContext, draft?: Draft): Interpretation {
@@ -174,9 +176,13 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
     text: `Estás trabajando en ${ctx.farmName}. Para operar en ${elsewhere}, cambiá de campo primero. No guardé nada.`,
   });
   // Los forrajes tienen su propio circuito: nunca se cruzan con hacienda ni sanidad.
+  const penned =
+    (draft !== undefined && draft.intent in PEN_TOOLS && plain.split(' ').length <= 3) ||
+    detectPens(new Said(text, plain, ctx), ctx) !== null;
   const forage =
-    (FORAGE_WORD.test(plain) && !FARMED.test(plain)) ||
-    (draft !== undefined && isForage(draft.intent) && plain.split(' ').length <= 3);
+    !penned &&
+    ((FORAGE_WORD.test(plain) && !FARMED.test(plain)) ||
+      (draft !== undefined && isForage(draft.intent) && plain.split(' ').length <= 3));
   if (!forage) {
     const reply = interpretTool(text, ctx, draft && !isForage(draft.intent) ? draft : undefined);
     if (reply) return elsewhere ? away() : reply;

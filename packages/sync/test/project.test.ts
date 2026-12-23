@@ -31,6 +31,14 @@ const base = {
   crops: [],
   workPlans: [],
   works: [],
+  paddocks: [
+    { id: 'p1', farmId: 'f', name: 'Potrero 1' },
+    { id: 'p7', farmId: 'f', name: 'Potrero 7' },
+  ],
+  rations: [],
+  feedings: [],
+  penLots: [],
+  items: [],
   people: [],
 } as unknown as Snapshot;
 const run = (...commands: { type: CommandBody['type']; payload: object }[]) =>
@@ -101,6 +109,19 @@ describe('vista previa de lo cargado sin señal', () => {
     expect(Number(s.rain[0]!.mm)).toBe(12.5);
     expect(Number(s.stock[0]!.quantity)).toBe(15);
     expect(base.rain).toEqual([]);
+  });
+  it('vaciar un potrero sin señal lo deja descansando y cierra su rotación', () => {
+    const before = {
+      ...base,
+      tasks: [task({ source: 'grazing', kind: 'paddock_rotation', paddockId: 'p1' })],
+    };
+    const all = { ...move, payload: { ...move.payload, heads: 80 } };
+    const s = project(before, [{ commandId: 'c0', command: all as CommandBody }]);
+    expect(s.paddocks).toMatchObject([
+      { id: 'p1', occupiedSince: null, emptySince: '2026-12-23' },
+      { id: 'p7', occupiedSince: '2026-12-23', emptySince: null },
+    ]);
+    expect(s.tasks[0]).toMatchObject({ status: 'done', completedOn: '2026-12-23' });
   });
   it('descuenta forraje', () =>
     expect(

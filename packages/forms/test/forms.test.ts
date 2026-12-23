@@ -20,8 +20,8 @@ const data = {
   stock: [],
   batches: [],
   paddocks: [
-    { id: 'p1', farmId: 'f', name: 'Potrero 1' },
-    { id: 'p7', farmId: 'f', name: 'Potrero 7' },
+    { id: 'p1', farmId: 'f', name: 'Potrero 1', use: 'pasture' },
+    { id: 'p7', farmId: 'f', name: 'Potrero 7', use: 'pasture' },
   ],
   herds: [
     { id: 'cria', farmId: 'f', name: 'Cría' },
@@ -38,6 +38,9 @@ const data = {
   crops: [],
   campaigns: [],
   workPlans: [],
+  rations: [],
+  feedings: [],
+  penLots: [],
 } as unknown as Snapshot;
 const all = specs({ data, farm });
 const names = (fields: { options?: readonly { label: string }[] | undefined } | undefined) =>
@@ -114,5 +117,37 @@ group('formularios de campo', () => {
   it('lo planificado llega precargado con el total por superficie', () => {
     expect(fromPlan('w', ready)).toMatchObject({ crop: 'k', area: '40', item0: 's', qty0: '3200' });
     expect(fromPlan('otro', ready)).toEqual({});
+  });
+});
+
+group('alimento y corrales', () => {
+  const fed = {
+    ...data,
+    items: [...data.items, { id: 'm', kind: 'forage', name: 'Maíz molido', unit: 'kg' }],
+    rations: [
+      {
+        id: 'r',
+        name: 'Engorde',
+        formulatedBy: 'Nutricionista de prueba',
+        active: true,
+        ingredients: [{ itemId: 'm', percent: '100', dryMatter: '88' }],
+      },
+    ],
+  } as unknown as Snapshot;
+  const forms = specs({ data: fed, farm });
+  it('una entrega ofrece raciones y forrajes, nunca una vacuna', () => {
+    const { fields } = resolve(forms.feed(), { paddock: 'p7', food: 'r', quantity: '600' });
+    expect(names(fields.find((f) => f.name === 'food'))).toEqual([
+      'Ración Engorde',
+      'Rollo de alfalfa',
+      'Maíz molido',
+    ]);
+    expect(fields.find((f) => f.name === 'quantity')?.hint).toBe(
+      '10 kg por cabeza, 8,8 kg de materia seca',
+    );
+  });
+  it('una ración lleva solo alimentos que se cuentan en kilos', () => {
+    const { fields } = resolve(forms.ration(), {});
+    expect(names(fields.find((f) => f.name === 'item0'))).toEqual(['Maíz molido']);
   });
 });

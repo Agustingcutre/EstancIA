@@ -35,6 +35,8 @@ export const PERMISSIONS = [
   'crop.read',
   'crop.write',
   'work.write',
+  'feed.write',
+  'ration.write',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -70,6 +72,7 @@ const CATTLE_DAILY = [
   'weight.write',
   'health.write',
   'repro.write',
+  'feed.write',
 ] as const;
 const FIELD_DAILY = [
   'rain.write',
@@ -101,6 +104,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'planning.configure',
     'machine.write',
     'crop.write',
+    'ration.write',
     ...CATTLE_DAILY,
     ...FIELD_DAILY,
     ...CALENDAR,
@@ -126,6 +130,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'repro.write',
     'protocol.write',
     'protocol.validate',
+    'ration.write',
     'record.correct',
     'planning.configure',
     ...CALENDAR,

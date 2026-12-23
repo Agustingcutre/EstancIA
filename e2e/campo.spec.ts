@@ -157,3 +157,52 @@ test('lluvias, maquinaria y labores por formulario y hablando', async ({ page })
   await expect(page.getByText('No hay labores planificadas')).toBeVisible();
   await expect(page.getByRole('cell', { name: '2.900 kg de Semilla de soja' })).toBeVisible();
 });
+
+test('corral: ración, encierre con conversión y rotación en el calendario', async ({ page }) => {
+  await ranch(page);
+  await herd(page);
+  await page.getByRole('link', { name: 'Inventario' }).click();
+  await addItem(page, 'Alimento y forraje', 'Maíz molido', 'kg');
+  const form = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Entrada de rollos' }).click();
+  await form.getByLabel(/Cantidad/).fill('5000');
+  await form.getByRole('button', { name: 'Registrar entrada' }).click();
+  await expect(page.getByRole('status')).toContainText('5.000');
+
+  await page.getByRole('link', { name: 'Pastoreo y corrales' }).click();
+  await page.getByRole('button', { name: 'Configurar' }).click();
+  await form.getByLabel('Días de pastoreo').fill('15');
+  await form.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText(/^Rotar el/)).toBeVisible();
+  await page.getByRole('link', { name: 'Calendario' }).click();
+  await page.getByRole('button', { name: /Rotar Lote 5/ }).click();
+  await expect(page.getByRole('button', { name: 'Marcar como hecha' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Registrar traslado' })).toBeVisible();
+  await form.getByRole('button', { name: 'Cerrar' }).click();
+
+  await page.getByRole('link', { name: 'Pastoreo y corrales' }).click();
+  await page.getByRole('button', { name: 'Configurar' }).click();
+  await form.getByLabel('Uso').selectOption({ label: 'Corral' });
+  await form.getByRole('button', { name: 'Guardar' }).click();
+  await page.getByRole('button', { name: 'Abrir encierre' }).click();
+  await form.getByLabel(/Peso promedio/).fill('310');
+  await form.getByRole('button', { name: 'Abrir encierre' }).click();
+  await page.getByRole('button', { name: 'Cargar ración' }).click();
+  await form.getByLabel('Nombre').fill('Engorde');
+  await form.getByLabel('Formulada por').fill('Nutricionista de prueba');
+  await form.getByLabel('Ingrediente').selectOption({ label: 'Maíz molido' });
+  await form.getByLabel(/Porcentaje/).fill('100');
+  await form.getByRole('button', { name: 'Guardar ración' }).click();
+  await expect(page.getByText(/^100 % Maíz molido/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  await box.getByLabel('Mensaje').fill('Dimos 120 kilos de ración en el lote 5');
+  await box.getByRole('button', { name: 'Enviar' }).click();
+  await expect(box.getByText(/12 kg por cabeza/)).toBeVisible();
+  await box.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(box.getByText('Listo, quedó registrado')).toBeVisible();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(page.getByRole('cell', { name: 'Ración Engorde' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '120 kg' })).toBeVisible();
+});

@@ -54,6 +54,18 @@ export function recordFor(
       needs: 'work.write',
       preset: fromPlan(t.planId, data),
     };
+  if (t.source === 'grazing') {
+    const line = data.cattle.find((c) => c.paddockId === t.paddockId);
+    return {
+      action: 'transfer',
+      label: 'Registrar traslado',
+      needs: 'cattle.move',
+      preset: {
+        ...(t.paddockId ? { from: t.paddockId } : {}),
+        ...(line ? { herd: line.herdId, category: line.category } : {}),
+      },
+    };
+  }
   const record = RECORD[t.kind];
   if (!record) return null;
   const protocol = data.protocols.find((p) => p.id === t.protocolId);
@@ -75,6 +87,7 @@ const SOURCE: Record<Task['source'], string> = {
   health: 'Sale de una aplicación registrada',
   machinery: 'Sale de un mantenimiento programado',
   farm_work: 'Sale de una labor planificada',
+  grazing: 'Sale de los días de pastoreo del potrero',
   stock: 'Sale del vencimiento cargado en el inventario',
 };
 

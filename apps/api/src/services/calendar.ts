@@ -131,7 +131,13 @@ export async function updateTask(run: Run, p: Payload<'task.update'>): Promise<O
 export async function completeTask(run: Run, p: Payload<'task.complete'>): Promise<Outcome> {
   const { ctx } = run;
   const task = await getTask(ctx, p.taskId);
-  if (needsRecord({ kind: task.kind, planId: task.machinePlanId ?? task.workPlanId }))
+  if (
+    needsRecord({
+      kind: task.kind,
+      planId: task.machinePlanId ?? task.workPlanId,
+      source: task.source,
+    })
+  )
     throw new DomainError(
       'needs_record',
       `${TASK_LABELS[task.kind]} se cierra cargando lo que se hizo, así queda en la historia y se descuenta lo que se usó.`,

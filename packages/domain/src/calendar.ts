@@ -159,6 +159,7 @@ export const taskSchema = z.object({
     'stock',
     'machinery',
     'farm_work',
+    'grazing',
   ]),
   estimated: z.boolean(),
   remindDays: z.array(z.number()),
@@ -197,8 +198,8 @@ export interface Supply {
   text: string;
 }
 /** Una tarea que sale de un registro se cierra registrándolo, no tildándola. */
-export const needsRecord = (t: Pick<Task, 'kind' | 'planId'>) =>
-  CLOSED_BY_RECORD.includes(t.kind) || t.planId !== null;
+export const needsRecord = (t: Pick<Task, 'kind' | 'planId' | 'source'>) =>
+  CLOSED_BY_RECORD.includes(t.kind) || t.planId !== null || t.source === 'grazing';
 /** ¿Alcanza el insumo? Cuenta solo lotes del campo que no estén vencidos en la fecha prevista. */
 export function taskSupply(task: Task, d: SupplyInput, today: string): Supply | null {
   const work = isOpen(task) && d.workPlans.find((w) => w.id === task.planId);

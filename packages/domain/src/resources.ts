@@ -5,6 +5,7 @@ import { chuteSchema } from './chute.ts';
 import { CHANNELS, CURRENCIES } from './commands.ts';
 import { campaignSchema, cropSchema, workPlanStateSchema, workSchema } from './farming.ts';
 import { polygonSchema } from './geometry.ts';
+import { feedingSchema, PADDOCK_USES, penLotSchema, rationSchema } from './grazing.ts';
 import { CATEGORIES, HEALTH_KINDS } from './livestock.ts';
 import { machineSchema } from './machinery.ts';
 import { ROLES } from './permissions.ts';
@@ -82,6 +83,12 @@ export const paddockSchema = z.object({
   name: z.string(),
   boundary: polygonSchema.nullable(),
   areaHa: z.string().nullable(),
+  use: z.enum(PADDOCK_USES),
+  grazeDays: z.number().nullable(),
+  restDays: z.number().nullable(),
+  /** Desde cuándo tiene hacienda, o desde cuándo descansa. Null si nunca tuvo. */
+  occupiedSince: z.string().nullable(),
+  emptySince: z.string().nullable(),
 });
 export const warehouseSchema = z.object({ id: z.uuid(), farmId: z.uuid(), name: z.string() });
 export const itemSchema = z.object({
@@ -239,6 +246,9 @@ export const snapshotSchema = z.object({
   crops: z.array(cropSchema),
   workPlans: z.array(workPlanStateSchema),
   works: z.array(workSchema),
+  rations: z.array(rationSchema),
+  feedings: z.array(feedingSchema),
+  penLots: z.array(penLotSchema),
   reproduction: z.array(reproStatusSchema),
   tasks: z.array(taskSchema),
   people: z.array(personSchema),

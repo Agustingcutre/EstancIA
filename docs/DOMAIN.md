@@ -81,16 +81,25 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 22. Forraje, producto veterinario e insumo tienen servicios separados: ninguno acepta un artículo de otro tipo.
 23. EstancIA no recomienda productos ni dosis agrícolas: las indica quien planifica.
 
+### Pastoreo y corrales
+
+24. Ocupación y descanso se cuentan desde los movimientos en pie; no se cargan a mano. Los días de pastoreo y descanso los define el establecimiento.
+25. Una ración lleva solo alimentos en kilos, suma 100 % y dice quién la formuló. EstancIA no propone dietas.
+26. Una entrega descuenta todos sus ingredientes o ninguno, y exige hacienda en el lugar ese día.
+27. Los días-animal dejan de contar cuando un animal muere o sale. La conversión usa materia seca si todas las entregas la tienen; si falta un kilo, no se calcula.
+28. Hay un solo encierre abierto por corral. Se anula primero el cierre y después la apertura.
+
 ## De dónde salen las fechas del calendario
 
-| Fecha                                         | Origen                                                                                          |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Vacunación, desparasitación, refuerzo, retiro | Protocolo validado más la aplicación registrada                                                 |
-| Tacto, parición, destete                      | Servicio, tacto y nacimientos, con los días configurados. Son estimadas                         |
-| Vencimiento de productos                      | Lote cargado en el inventario                                                                   |
-| Mantenimiento de máquinas                     | Plan por uso, por días o lo que llegue antes. Por uso es estimada y sale de las lecturas reales |
-| Labores agrícolas                             | Labor planificada sobre un cultivo                                                              |
-| Pesadas, dron, rotación, vencimientos         | Las agenda una persona, con repetición opcional                                                 |
+| Fecha                                         | Origen                                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Vacunación, desparasitación, refuerzo, retiro | Protocolo validado más la aplicación registrada                                                  |
+| Tacto, parición, destete                      | Servicio, tacto y nacimientos, con los días configurados. Son estimadas                          |
+| Vencimiento de productos                      | Lote cargado en el inventario                                                                    |
+| Mantenimiento de máquinas                     | Plan por uso, por días o lo que llegue antes. Por uso es estimada y sale de las lecturas reales  |
+| Labores agrícolas                             | Labor planificada sobre un cultivo                                                               |
+| Rotación de potreros                          | Día de entrada de la hacienda más los días de pastoreo definidos. Se cumple al vaciar el potrero |
+| Pesadas, dron, vencimientos                   | Las agenda una persona, con repetición opcional                                                  |
 
 Las últimas pasarán a alimentarse solas cuando existan esos módulos.
 

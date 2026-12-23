@@ -314,6 +314,45 @@ if (me.organizations.some((o) => o.isDemo)) {
       code: `D${100 + i}`,
       kilos: String(395 + ((i * 17) % 61)),
     });
+
+  // Un corral con encierre abierto, y potreros con pastoreo y descanso definidos.
+  const yard = await paddock('Corral 1');
+  const finishing = await send('herd.create', { farmId, name: 'Terminación (demo)' });
+  await send('cattle.enter', {
+    herdId: finishing,
+    paddockId: yard,
+    category: 'novillo',
+    heads: 60,
+    reason: 'opening',
+    occurredOn: on(-45),
+  });
+  await send('paddock.configure', { paddockId: yard, use: 'pen', grazeDays: null, restDays: null });
+  await send('pen.open', { paddockId: yard, startedOn: on(-45), entryKg: '318' });
+  const grain = await item('forage', 'Maíz molido (demo)', 'kg');
+  const silage = await item('forage', 'Silo de maíz (demo)', 'kg');
+  for (const [itemId, quantity] of [
+    [grain, '30000'],
+    [silage, '25000'],
+  ] as const)
+    await send('forage.receive', { warehouseId: north, itemId, quantity, occurredOn: on(-46) });
+  const rationId = await send('ration.create', {
+    name: 'Terminación (demo)',
+    formulatedBy: 'Nutricionista ficticio de la demo',
+    ingredients: [
+      { itemId: grain, percent: '65', dryMatter: '88' },
+      { itemId: silage, percent: '35', dryMatter: '35' },
+    ],
+  });
+  for (let day = -45; day < 0; day++)
+    await send('feed.record', {
+      paddockId: yard,
+      warehouseId: north,
+      rationId,
+      quantity: String(720 + ((day + 45) % 5) * 15),
+      occurredOn: on(day),
+    });
+  for (const paddockId of [p1, p7, low])
+    await send('paddock.configure', { paddockId, use: 'pasture', grazeDays: 21, restDays: 40 });
   await db.raiseAlerts();
   const admin = new pg.Client({ connectionString: ownerUrl });
   await admin.connect();

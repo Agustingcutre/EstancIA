@@ -44,6 +44,13 @@ export const TOOLS = [
   'crop.query',
   'work.plan',
   'work.record',
+  'paddock.query',
+  'paddock.configure',
+  'feed.record',
+  'feed.query',
+  'ration.create',
+  'pen.open',
+  'pen.close',
 ] as const;
 export type Tool = (typeof TOOLS)[number];
 

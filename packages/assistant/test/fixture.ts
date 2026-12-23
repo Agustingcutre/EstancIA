@@ -44,6 +44,15 @@ export const protocol = {
   validatedBy: 'Dra. Demo',
   reference: 'MP 1',
 };
+const land = {
+  boundary: null,
+  areaHa: null,
+  use: 'pasture' as const,
+  grazeDays: null,
+  restDays: null,
+  occupiedSince: null,
+  emptySince: null,
+};
 export const ctx: AssistantContext = {
   today: '2026-12-23', // miércoles
   newId: () => id(999),
@@ -59,10 +68,10 @@ export const ctx: AssistantContext = {
       { id: id(42), kind: 'veterinary', name: 'Ivermectina', unit: 'ml' },
     ],
     paddocks: [
-      { id: P7, ...base, name: 'Potrero 7', boundary: null, areaHa: null },
-      { id: BAJO, ...base, name: 'El bajo', boundary: null, areaHa: null },
-      { id: L5, ...base, name: 'Lote 5', boundary: null, areaHa: null },
-      { id: P1, ...base, name: 'Potrero 1', boundary: null, areaHa: null },
+      { id: P7, ...base, name: 'Potrero 7', ...land },
+      { id: BAJO, ...base, name: 'El bajo', ...land },
+      { id: L5, ...base, name: 'Lote 5', ...land },
+      { id: P1, ...base, name: 'Potrero 1', ...land },
     ],
     herds: [
       { id: CRIA, ...base, name: 'Cría' },
@@ -125,6 +134,9 @@ export const ctx: AssistantContext = {
     crops: [],
     workPlans: [],
     works: [],
+    rations: [],
+    feedings: [],
+    penLots: [],
     protocols: [
       protocol,
       {

@@ -18,6 +18,7 @@ import {
   type Snapshot,
 } from '@estancia/domain';
 import { fieldSpecs } from './field.ts';
+import { penSpecs } from './pens.ts';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
 
 type Named = { id: string; name: string };
@@ -154,6 +155,7 @@ export function specs({
 
   return {
     ...fieldSpecs({ data, farm, newId }),
+    ...penSpecs({ data, farm }),
     receive: () => forage('forage.receive'),
     consume: () => forage('forage.consume'),
     vetReceive: () => ({

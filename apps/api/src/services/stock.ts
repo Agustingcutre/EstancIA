@@ -206,6 +206,11 @@ export async function reverse(run: Run, p: Payload<'stock.reverse'>): Promise<Ou
       'not_reversible',
       'Esa salida es de una labor: anulá la labor completa desde Agricultura',
     );
+  if (row.origin === 'feed.record')
+    throw new DomainError(
+      'not_reversible',
+      'Esa salida es de una entrega de alimento: anulá la entrega completa desde Pastoreo y corrales',
+    );
   if (farm.status === 'archived')
     throw new DomainError('farm_archived', 'El campo está archivado y no admite movimientos');
   if (m.reason === 'reversal')

@@ -22,6 +22,7 @@ import { Mark } from './brand';
 import {
   ChuteScreen,
   FarmingScreen,
+  GrazingScreen,
   MachineryScreen,
   RainScreen,
   SuppliesScreen,
@@ -176,6 +177,7 @@ function VoiceStatus() {
 /** Módulos que se abren desde Más, con el permiso que piden. */
 const MODULES = [
   ['Manga', 'cattle.read'],
+  ['Pastoreo y corrales', 'cattle.read'],
   ['Sanidad', 'cattle.read'],
   ['Agricultura', 'crop.read'],
   ['Maquinaria', 'machine.read'],
@@ -334,6 +336,7 @@ function Main() {
     if (screen === 'Manga') return <ChuteScreen act={act} />;
     if (screen === 'Lluvias') return <RainScreen act={act} />;
     if (screen === 'Maquinaria') return <MachineryScreen act={act} onOpen={open} />;
+    if (screen === 'Pastoreo y corrales') return <GrazingScreen act={act} />;
     if (screen === 'Agricultura') return <FarmingScreen act={act} onOpen={open} />;
     if (screen === 'Insumos') return <SuppliesScreen act={act} />;
     if (screen === 'Sanidad') return <Health act={act} onOpen={open} />;

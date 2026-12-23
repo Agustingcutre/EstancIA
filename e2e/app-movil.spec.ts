@@ -199,3 +199,20 @@ test('manga sin señal: pasan los animales y se registra una sola vez al volver'
   await expect(page.getByText('267 kg')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Identificar' })).toHaveCount(3);
 });
+
+test('pastoreo sin señal: el traslado deja descansando el potrero', async ({ page }) => {
+  await prepare(page);
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Pastoreo y corrales' }).click();
+  await expect(page.getByText(/^Con hacienda hace/)).toBeVisible();
+  await cut(page);
+  await page.getByRole('button', { name: 'Trasladar' }).click();
+  await page.getByLabel('Cabezas').fill('80');
+  await page.getByRole('button', { name: 'Registrar traslado' }).click();
+  await expect(page.getByText('Descansa hace 0 días')).toBeVisible();
+  await expect(page.getByText('Con hacienda hace 0 días')).toBeVisible();
+  await page.unroute('**/v1/**');
+  await pending(page);
+  await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
+  await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
+});

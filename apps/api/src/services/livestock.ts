@@ -12,6 +12,7 @@ import {
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
+import { syncRotation } from './grazing.ts';
 
 type Farm = typeof t.farm.$inferSelect;
 
@@ -51,7 +52,8 @@ export const standing = (
     | typeof t.machineReading.eventId
     | typeof t.machineService.eventId
     | typeof t.stockMovement.eventId
-    | typeof t.farmWork.eventId,
+    | typeof t.farmWork.eventId
+    | typeof t.feeding.eventId,
 ) =>
   notExists(
     ctx.tx
@@ -117,6 +119,11 @@ export async function moveCattle(
         .map((l) => ({ orgId: run.ctx.orgId, farmId, eventId, reason, occurredOn, ...l })),
     )
     .returning({ id: t.cattleMovement.id });
+  await syncRotation(
+    run.ctx,
+    lines.map((l) => l.paddockId),
+    eventId,
+  );
   return rows[0]!.id;
 }
 

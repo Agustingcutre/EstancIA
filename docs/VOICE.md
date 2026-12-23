@@ -31,6 +31,7 @@ Orden en la web: proveedor contratado si está configurado, y si no el navegador
 - **Lluvias:** registrar y consultar por período.
 - **Maquinaria:** altas, estado, lecturas, mantenimiento programado y hecho, consultas.
 - **Agricultura:** campañas, cultivos, labores planificadas y hechas, consultas.
+- **Pastoreo y corrales:** ocupación y descanso, días de pastoreo, entregas de alimento, abrir, cerrar y consultar encierres. La fórmula de una ración se carga en pantalla.
 - **Forraje e insumos:** entradas, salidas y saldo.
 
 Importar una planilla, validar un protocolo, anular un registro y configurar los cálculos no se hacen por voz: piden revisar datos en pantalla.
