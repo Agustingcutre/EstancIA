@@ -13,10 +13,13 @@ import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import * as calendar from './calendar.ts';
 import * as chute from './chute.ts';
+import * as farming from './farming.ts';
 import * as health from './health.ts';
 import { reverseRecord } from './history.ts';
 import { importCattle } from './importing.ts';
 import * as livestock from './livestock.ts';
+import * as machinery from './machinery.ts';
+import { recordRain } from './rain.ts';
 import * as reproduction from './reproduction.ts';
 import * as stock from './stock.ts';
 
@@ -29,8 +32,8 @@ export interface Run {
 type Handlers = { [T in CommandType]: (run: Run, payload: Payload<T>) => Promise<Outcome> };
 
 const HANDLERS: Handlers = {
-  'forage.receive': (run, p) => stock.moveForage(run, 'forage.receive', p),
-  'forage.consume': (run, p) => stock.moveForage(run, 'forage.consume', p),
+  'forage.receive': (run, p) => stock.moveStock(run, 'forage.receive', p),
+  'forage.consume': (run, p) => stock.moveStock(run, 'forage.consume', p),
   'stock.reverse': stock.reverse,
   'vet.receive': stock.receiveVeterinary,
   'herd.create': livestock.createHerd,
@@ -61,6 +64,19 @@ const HANDLERS: Handlers = {
   'chute.record': chute.record,
   'chute.identify': chute.identify,
   'chute.close': chute.close,
+  'rain.record': recordRain,
+  'supply.receive': (run, p) => stock.moveStock(run, 'supply.receive', p),
+  'supply.consume': (run, p) => stock.moveStock(run, 'supply.consume', p),
+  'machine.create': machinery.createMachine,
+  'machine.status': machinery.setStatus,
+  'machine.meter': machinery.recordMeter,
+  'machine.plan': machinery.createPlan,
+  'machine.unplan': machinery.stopPlan,
+  'machine.service': machinery.recordService,
+  'campaign.create': farming.createCampaign,
+  'crop.create': farming.createCrop,
+  'work.plan': farming.planWork,
+  'work.record': farming.recordWork,
 };
 
 function canonical(value: unknown): string {

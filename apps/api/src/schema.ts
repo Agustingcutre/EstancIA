@@ -17,6 +17,11 @@ import {
   ROLES,
   UNITS,
   type CommandBody,
+  type Crop,
+  type MachineKind,
+  type MachineStatus,
+  type Meter,
+  type WorkKind,
   type Category,
   type ChutePurpose,
   type CommandResult,
@@ -135,6 +140,7 @@ export const stockMovement = app.table('stock_movement', {
   currency: char('currency', { length: 3, enum: ['ARS', 'USD'] }),
   note: text('note'),
   reversesId: uuid('reverses_id'),
+  machineId: uuid('machine_id'),
   eventId: uuid('event_id').notNull(),
   createdAt: createdAt(),
 });
@@ -279,7 +285,11 @@ export const task = app.table('task', {
   paddockId: uuid('paddock_id'),
   category: category(),
   protocolId: uuid('protocol_id'),
-  source: text('source', { enum: ['manual', 'protocol', 'reproduction', 'health'] }).notNull(),
+  machinePlanId: uuid('machine_plan_id'),
+  workPlanId: uuid('work_plan_id'),
+  source: text('source', {
+    enum: ['manual', 'protocol', 'reproduction', 'health', 'machinery', 'farm_work'],
+  }).notNull(),
   estimated: boolean('estimated').notNull().default(false),
   needsBooster: boolean('needs_booster').notNull().default(false),
   remindDays: integer('remind_days').array().notNull(),
@@ -374,4 +384,125 @@ export const chuteEntry = app.table('chute_entry', {
   toHerdId: uuid('to_herd_id'),
   eventId: eventId(),
   createdAt: createdAt(),
+});
+
+const machineId = () => uuid('machine_id').notNull();
+const currency = () => char('currency', { length: 3, enum: ['ARS', 'USD'] });
+export const rainRecord = app.table('rain_record', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  paddockId: uuid('paddock_id'),
+  occurredOn: date('occurred_on').notNull(),
+  mm: numeric('mm').notNull(),
+  source: text('source', { enum: ['manual'] })
+    .notNull()
+    .default('manual'),
+  note: text('note'),
+  eventId: eventId(),
+});
+export const machine = app.table('machine', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  name: text('name').notNull(),
+  kind: text('kind').$type<MachineKind>().notNull(),
+  meter: text('meter').$type<Meter>().notNull(),
+  plate: text('plate'),
+  status: text('status').$type<MachineStatus>().notNull().default('active'),
+  statusReason: text('status_reason'),
+});
+export const machineReading = app.table('machine_reading', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  machineId: machineId(),
+  value: numeric('value').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const machinePlan = app.table('machine_plan', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  machineId: machineId(),
+  name: text('name').notNull(),
+  everyMeter: integer('every_meter'),
+  everyDays: integer('every_days'),
+  baseOn: date('base_on').notNull(),
+  baseValue: numeric('base_value'),
+  active: boolean('active').notNull().default(true),
+  computedOn: date('computed_on'),
+  eventId: eventId(),
+});
+export const machineService = app.table('machine_service', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  machineId: machineId(),
+  planId: uuid('plan_id'),
+  kind: text('kind', { enum: ['service', 'repair'] }).notNull(),
+  detail: text('detail').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  value: numeric('value'),
+  cost: numeric('cost'),
+  currency: currency(),
+  note: text('note'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const campaign = app.table('campaign', {
+  id: id(),
+  orgId: orgId(),
+  name: text('name').notNull(),
+  startsOn: date('starts_on').notNull(),
+  endsOn: date('ends_on').notNull(),
+});
+export const crop = app.table('crop', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  campaignId: uuid('campaign_id').notNull(),
+  paddockId: uuid('paddock_id').notNull(),
+  crop: text('crop').$type<Crop>().notNull(),
+  variety: text('variety'),
+  areaHa: numeric('area_ha').notNull(),
+});
+export const workPlan = app.table('work_plan', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  cropId: uuid('crop_id').notNull(),
+  kind: text('kind').$type<WorkKind>().notNull(),
+  areaHa: numeric('area_ha').notNull(),
+  machineId: uuid('machine_id'),
+  contractor: text('contractor'),
+  note: text('note'),
+  eventId: eventId(),
+});
+export const workPlanInput = app.table('work_plan_input', {
+  planId: uuid('plan_id').notNull(),
+  orgId: orgId(),
+  farmId: farmId(),
+  itemId: uuid('item_id').notNull(),
+  unit: unit('unit').notNull(),
+  perHa: numeric('per_ha').notNull(),
+});
+export const farmWork = app.table('farm_work', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  cropId: uuid('crop_id').notNull(),
+  planId: uuid('plan_id'),
+  kind: text('kind').$type<WorkKind>().notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  areaHa: numeric('area_ha').notNull(),
+  machineId: uuid('machine_id'),
+  contractor: text('contractor'),
+  yieldKg: numeric('yield_kg'),
+  cost: numeric('cost'),
+  currency: currency(),
+  note: text('note'),
+  eventId: eventId(),
 });

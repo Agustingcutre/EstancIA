@@ -19,6 +19,7 @@ export const task = (n: number, t: Partial<Task>): Task => ({
   paddockId: null,
   category: null,
   protocolId: null,
+  planId: null,
   source: 'manual',
   estimated: false,
   remindDays: [7, 1, 0],
@@ -52,6 +53,7 @@ export const ctx: AssistantContext = {
   items: [{ id: id(11), kind: 'forage', name: 'Rollo de alfalfa', unit: 'rollo' }],
   data: {
     farmId: FARM,
+    supplies: [],
     veterinary: [
       { id: id(41), kind: 'veterinary', name: 'Vacuna carbunclo', unit: 'dosis' },
       { id: id(42), kind: 'veterinary', name: 'Ivermectina', unit: 'ml' },
@@ -117,6 +119,12 @@ export const ctx: AssistantContext = {
       },
     ],
     chutes: [],
+    rain: [],
+    machines: [],
+    campaigns: [],
+    crops: [],
+    workPlans: [],
+    works: [],
     protocols: [
       protocol,
       {
@@ -148,6 +156,7 @@ export const ctx: AssistantContext = {
         herdId: CRIA,
         category: 'vaquillona',
         protocolId: id(61),
+        planId: null,
         source: 'protocol',
       }),
       task(82, {

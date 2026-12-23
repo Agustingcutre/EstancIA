@@ -1,4 +1,4 @@
-import { todayIn, type Item, type Snapshot, type Warehouse } from '@estancia/domain';
+import { isSupply, todayIn, type Item, type Snapshot, type Warehouse } from '@estancia/domain';
 
 type Collections =
   | 'paddocks'
@@ -12,11 +12,19 @@ type Collections =
   | 'people'
   | 'batches'
   | 'stock'
-  | 'chutes';
+  | 'chutes'
+  | 'rain'
+  | 'machines'
+  | 'campaigns'
+  | 'crops'
+  | 'workPlans'
+  | 'works';
 /** Lo que el asistente conoce, ya recortado al campo elegido y a lo que el rol puede ver. */
 export type FarmData = Pick<Snapshot, Collections> & {
   farmId: string;
   veterinary: Item[];
+  /** Combustibles, repuestos e insumos agrícolas. */
+  supplies: Item[];
 };
 export interface AssistantContext {
   /** Fecha de hoy en el huso horario del campo. */
@@ -45,6 +53,7 @@ export function contextFrom(
   const warehouses = local(s.warehouses);
   const places = new Set(warehouses.map((w) => w.id));
   const herds = local(s.herds);
+  const crops = local(s.crops);
   return {
     today: todayIn(farm.timezone, now),
     farmName: farm.name,
@@ -55,12 +64,19 @@ export function contextFrom(
     data: {
       farmId,
       veterinary: s.items.filter((i) => i.kind === 'veterinary'),
+      supplies: s.items.filter((i) => isSupply(i.kind)),
       paddocks: local(s.paddocks),
       herds,
       cattle: local(s.cattle),
       animals: local(s.animals),
       weights: local(s.weights),
       chutes: local(s.chutes),
+      rain: local(s.rain),
+      machines: local(s.machines),
+      campaigns: s.campaigns,
+      crops,
+      workPlans: s.workPlans.filter((w) => crops.some((c) => c.id === w.cropId)),
+      works: local(s.works),
       protocols: s.protocols,
       reproduction: s.reproduction.filter((r) => herds.some((h) => h.id === r.herdId)),
       tasks: local(s.tasks),

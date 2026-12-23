@@ -1,6 +1,7 @@
 import {
   addDays,
   findByCode,
+  isOpen,
   type Category,
   type CommandBody,
   type Snapshot,
@@ -18,7 +19,7 @@ export function project(
 ): Snapshot {
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
-  let { tasks, animals, weights, chutes } = base;
+  let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops } = base;
 
   const heads = (herdId: string, paddockId: string, category: Category, n: number) => {
     const line = cattle.find(
@@ -43,9 +44,11 @@ export function project(
   for (const { commandId, command } of queue) {
     switch (command.type) {
       case 'forage.receive':
-      case 'forage.consume': {
+      case 'forage.consume':
+      case 'supply.receive':
+      case 'supply.consume': {
         const p = command.payload;
-        const n = Number(p.quantity) * (command.type === 'forage.receive' ? 1 : -1);
+        const n = Number(p.quantity) * (command.type.endsWith('.receive') ? 1 : -1);
         move({ ...p, batchId: null }, n, p.occurredOn);
         break;
       }
@@ -249,6 +252,7 @@ export function project(
             paddockId: p.paddockId ?? null,
             category: null,
             protocolId: null,
+            planId: null,
             source: 'manual',
             estimated: false,
             remindDays: p.remindDays ?? base.planning.remindDays,
@@ -257,6 +261,99 @@ export function project(
             completedOn: null,
           },
         ];
+        break;
+      }
+      case 'rain.record': {
+        const p = command.payload;
+        rain = [
+          {
+            id: commandId,
+            eventId: commandId,
+            farmId: p.farmId,
+            paddockId: p.paddockId ?? null,
+            occurredOn: p.occurredOn,
+            mm: p.mm,
+            source: 'manual',
+            note: p.note ?? null,
+          },
+          ...rain,
+        ];
+        break;
+      }
+      case 'machine.meter':
+      case 'machine.status':
+      case 'machine.service': {
+        const c = command;
+        machines = machines.map((m) => {
+          if (m.id !== c.payload.machineId) return m;
+          if (c.type === 'machine.status')
+            return {
+              ...m,
+              status: c.payload.status,
+              statusReason: c.payload.status === 'active' ? null : c.payload.reason,
+            };
+          const { value, occurredOn } = c.payload;
+          const newer = value && (!m.reading || occurredOn >= m.reading.occurredOn);
+          return {
+            ...m,
+            ...(newer ? { reading: { value, occurredOn } } : {}),
+            ...(c.type === 'machine.service' && c.payload.works
+              ? { status: 'active' as const, statusReason: null }
+              : {}),
+          };
+        });
+        if (c.type === 'machine.service' && c.payload.planId) {
+          const { planId, occurredOn } = c.payload;
+          patch(tasks.find((t) => t.planId === planId && isOpen(t))?.id, {
+            status: 'done',
+            completedOn: occurredOn,
+          });
+        }
+        break;
+      }
+      case 'work.record': {
+        const p = command.payload;
+        const lot = crops.find((c) => c.id === p.cropId);
+        if (!lot) break;
+        for (const x of p.inputs) move({ ...x, batchId: null }, -Number(x.quantity), p.occurredOn);
+        works = [
+          {
+            id: commandId,
+            eventId: commandId,
+            farmId: lot.farmId,
+            cropId: lot.id,
+            kind: p.kind,
+            occurredOn: p.occurredOn,
+            areaHa: p.areaHa,
+            machineId: p.machineId ?? null,
+            contractor: p.contractor ?? null,
+            yieldKg: p.yieldKg ?? null,
+            cost: p.cost ?? null,
+            currency: p.currency ?? null,
+            note: p.note ?? null,
+            inputs: p.inputs.map(({ itemId, quantity }) => ({ itemId, quantity })),
+          },
+          ...works,
+        ];
+        const plus = (a: string, b: string) => String(Math.round((+a + +b) * 100) / 100);
+        crops = crops.map((c) =>
+          c !== lot
+            ? c
+            : p.kind === 'sowing'
+              ? { ...c, sownHa: plus(c.sownHa, p.areaHa), sownOn: c.sownOn ?? p.occurredOn }
+              : p.kind === 'harvest'
+                ? {
+                    ...c,
+                    harvestedHa: plus(c.harvestedHa, p.areaHa),
+                    yieldKg: plus(c.yieldKg, p.yieldKg ?? '0'),
+                  }
+                : c,
+        );
+        const plan = workPlans.find((w) => w.id === p.planId);
+        if (plan) {
+          patch(plan.taskId, { status: 'done', completedOn: p.occurredOn });
+          workPlans = workPlans.filter((w) => w !== plan);
+        }
         break;
       }
       default:
@@ -272,5 +369,10 @@ export function project(
     animals,
     weights,
     chutes,
+    rain,
+    machines,
+    works,
+    workPlans,
+    crops,
   };
 }

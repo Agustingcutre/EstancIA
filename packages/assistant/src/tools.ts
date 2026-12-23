@@ -3,7 +3,7 @@ import {
   BREEDING,
   CATEGORIES,
   CATEGORY_LABELS,
-  CLOSED_BY_RECORD,
+  needsRecord,
   dailyGain,
   formatDate,
   formatHeads,
@@ -1066,7 +1066,7 @@ const HOW: Partial<Record<TaskKind, string>> = {
 function completeTask(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   if (said.asking !== 'task') said.date(s, 'task.complete');
   const task = findTask(said, s, ctx, '¿Cuál se hizo?');
-  if (CLOSED_BY_RECORD.includes(task.kind))
+  if (needsRecord(task))
     throw decline(
       `"${task.title}" se cierra registrando lo que se hizo, así queda en la historia. Decime por ejemplo ${HOW[task.kind]}.`,
     );
@@ -1126,7 +1126,8 @@ function queryTasks(said: Said, _s: Slots, ctx: AssistantContext): Interpretatio
       {
         farms: [],
         warehouses: ctx.warehouses,
-        items: data.veterinary,
+        items: [...data.veterinary, ...data.supplies],
+        workPlans: data.workPlans,
         stock: data.stock,
         batches: data.batches,
         cattle: data.cattle,

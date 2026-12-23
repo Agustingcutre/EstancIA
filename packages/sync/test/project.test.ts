@@ -25,6 +25,12 @@ const base = {
   animals: [],
   weights: [],
   chutes: [],
+  rain: [],
+  machines: [],
+  campaigns: [],
+  crops: [],
+  workPlans: [],
+  works: [],
   people: [],
 } as unknown as Snapshot;
 const run = (...commands: { type: CommandBody['type']; payload: object }[]) =>

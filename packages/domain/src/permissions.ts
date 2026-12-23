@@ -28,6 +28,13 @@ export const PERMISSIONS = [
   'task.write',
   'task.complete',
   'planning.configure',
+  'rain.write',
+  'machine.read',
+  'machine.write',
+  'machine.log',
+  'crop.read',
+  'crop.write',
+  'work.write',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -64,6 +71,13 @@ const CATTLE_DAILY = [
   'health.write',
   'repro.write',
 ] as const;
+const FIELD_DAILY = [
+  'rain.write',
+  'machine.read',
+  'machine.log',
+  'crop.read',
+  'work.write',
+] as const;
 const CALENDAR = ['task.read', 'task.write', 'task.complete'] as const;
 /** Validar un protocolo sanitario es un acto profesional: ni el propietario lo reemplaza. */
 const NOT_VET = PERMISSIONS.filter((p) => p !== 'protocol.validate');
@@ -85,7 +99,10 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'protocol.write',
     'record.correct',
     'planning.configure',
+    'machine.write',
+    'crop.write',
     ...CATTLE_DAILY,
+    ...FIELD_DAILY,
     ...CALENDAR,
   ],
   rider: [
@@ -96,6 +113,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'task.read',
     'task.complete',
     ...CATTLE_DAILY,
+    ...FIELD_DAILY,
   ],
   veterinarian: [
     'farm.read',
@@ -112,7 +130,18 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'planning.configure',
     ...CALENDAR,
   ],
-  agronomist: ['farm.read', 'paddock.write', 'stock.read', 'cattle.read', ...CALENDAR],
+  agronomist: [
+    'farm.read',
+    'paddock.write',
+    'stock.read',
+    'stock.receive',
+    'item.write',
+    'cattle.read',
+    'crop.write',
+    'record.correct',
+    ...FIELD_DAILY,
+    ...CALENDAR,
+  ],
   contractor: ['farm.read', 'task.read', 'task.complete'],
   accountant: [
     'farm.read',
@@ -120,10 +149,12 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'cost.read',
     'audit.read',
     'cattle.read',
+    'machine.read',
+    'crop.read',
     'task.read',
     'task.write',
   ],
-  readonly: ['farm.read', 'stock.read', 'cattle.read', 'task.read'],
+  readonly: ['farm.read', 'stock.read', 'cattle.read', 'machine.read', 'crop.read', 'task.read'],
 };
 
 export function can(role: Role, permission: Permission): boolean {

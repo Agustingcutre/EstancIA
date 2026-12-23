@@ -149,7 +149,17 @@ export const taskSchema = z.object({
   paddockId: z.uuid().nullable(),
   category: z.enum(CATEGORIES).nullable(),
   protocolId: z.uuid().nullable(),
-  source: z.enum(['manual', 'protocol', 'reproduction', 'health', 'stock']),
+  /** Sale de un plan de mantenimiento o de una labor planificada. */
+  planId: z.uuid().nullable(),
+  source: z.enum([
+    'manual',
+    'protocol',
+    'reproduction',
+    'health',
+    'stock',
+    'machinery',
+    'farm_work',
+  ]),
   estimated: z.boolean(),
   remindDays: z.array(z.number()),
   repeatDays: z.number().nullable(),
@@ -176,16 +186,44 @@ export interface SupplyInput {
   batches: readonly { id: string; itemId: string; code: string; expiresOn: string }[];
   cattle: readonly { herdId: string; category: Category; heads: number }[];
   protocols: readonly { id: string; itemId: string; dosePerHead: string }[];
+  workPlans: readonly {
+    id: string;
+    areaHa: string;
+    inputs: readonly { itemId: string; perHa: string }[];
+  }[];
 }
 export interface Supply {
-  itemId: string;
-  needed: number;
-  available: number;
   enough: boolean;
   text: string;
 }
+/** Una tarea que sale de un registro se cierra registrándolo, no tildándola. */
+export const needsRecord = (t: Pick<Task, 'kind' | 'planId'>) =>
+  CLOSED_BY_RECORD.includes(t.kind) || t.planId !== null;
 /** ¿Alcanza el insumo? Cuenta solo lotes del campo que no estén vencidos en la fecha prevista. */
 export function taskSupply(task: Task, d: SupplyInput, today: string): Supply | null {
+  const work = isOpen(task) && d.workPlans.find((w) => w.id === task.planId);
+  if (work && work.inputs.length > 0) {
+    const places = new Set(d.warehouses.filter((w) => w.farmId === task.farmId).map((w) => w.id));
+    const lines = work.inputs.flatMap(({ itemId, perHa }) => {
+      const item = d.items.find((i) => i.id === itemId);
+      if (!item) return [];
+      const needed = Math.round(Number(perHa) * Number(work.areaHa) * 1000) / 1000;
+      const available = d.stock
+        .filter((s) => s.itemId === itemId && places.has(s.warehouseId))
+        .reduce((n, s) => n + Number(s.quantity), 0);
+      return [
+        {
+          ok: available >= needed,
+          text: `${item.name}: hacen falta ${formatQuantity(needed, item.unit)} y hay ${formatQuantity(available, item.unit)}`,
+        },
+      ];
+    });
+    const enough = lines.every((l) => l.ok);
+    return {
+      enough,
+      text: `${enough ? 'Alcanza' : 'No alcanza'}. ${lines.map((l) => l.text).join('; ')}.`,
+    };
+  }
   const protocol = d.protocols.find((p) => p.id === task.protocolId);
   const item = d.items.find((i) => i.id === protocol?.itemId);
   if (!protocol || !item || !isOpen(task)) return null;
@@ -203,9 +241,6 @@ export function taskSupply(task: Task, d: SupplyInput, today: string): Supply | 
     .reduce((n, s) => n + Number(s.quantity), 0);
   const enough = available >= needed;
   return {
-    itemId: item.id,
-    needed,
-    available,
     enough,
     text: enough
       ? `Alcanza: hacen falta ${formatQuantity(needed, item.unit)} de ${item.name} y hay ${formatQuantity(available, item.unit)}.`
@@ -234,6 +269,7 @@ export function expiryTasks(d: SupplyInput): Task[] {
         paddockId: null,
         category: null,
         protocolId: null,
+        planId: null,
         source: 'stock',
         estimated: false,
         remindDays: [30, 7],

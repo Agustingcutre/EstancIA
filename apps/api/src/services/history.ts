@@ -1,5 +1,7 @@
 import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import {
+  can,
+  COMMAND_PERMISSION,
   DomainError,
   formatHeads,
   formatQuantity,
@@ -13,6 +15,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
 import { activeFarm, headsIn, moveAnimals, standing } from './livestock.ts';
+import { syncPlans } from './machinery.ts';
 import { balance } from './stock.ts';
 
 const REVERSIBLE: readonly CommandType[] = [
@@ -31,17 +34,41 @@ const REVERSIBLE: readonly CommandType[] = [
   'weight.record',
   'cattle.import',
   'chute.record',
+  'rain.record',
+  'machine.meter',
+  'machine.service',
+  'work.record',
 ];
-const SHOWN = [...REVERSIBLE, 'herd.create', 'weight.correct', 'record.reverse', 'chute.close'];
+const SHOWN = [
+  ...REVERSIBLE,
+  'machine.create',
+  'machine.status',
+  'machine.plan',
+  'machine.unplan',
+  'crop.create',
+  'work.plan',
+  'herd.create',
+  'weight.correct',
+  'record.reverse',
+  'chute.close',
+];
 
 export async function listHistory(ctx: TenantContext, farmId: string): Promise<HistoryEntry[]> {
-  ctx.require('cattle.read');
+  // Cada quien ve la historia de los módulos que puede ver.
+  const sees = (type: string) =>
+    type.startsWith('rain') || type.startsWith('record')
+      ? true
+      : type.startsWith('machine')
+        ? can(ctx.role, 'machine.read')
+        : type.startsWith('crop') || type.startsWith('work')
+          ? can(ctx.role, 'crop.read')
+          : can(ctx.role, 'cattle.read');
   const rows = await ctx.tx
     .select({ e: t.domainEvent, actorName: t.appUser.name, undone: t.eventReversal.eventId })
     .from(t.domainEvent)
     .innerJoin(t.appUser, eq(t.appUser.id, t.domainEvent.actorId))
     .leftJoin(t.eventReversal, eq(t.eventReversal.eventId, t.domainEvent.id))
-    .where(and(eq(t.domainEvent.farmId, farmId), inArray(t.domainEvent.type, SHOWN)))
+    .where(and(eq(t.domainEvent.farmId, farmId), inArray(t.domainEvent.type, SHOWN.filter(sees))))
     .orderBy(desc(t.domainEvent.revision))
     .limit(100);
   return rows.map(({ e, actorName, undone }) => ({
@@ -63,6 +90,8 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
   if (!event?.farmId) throw new DomainError('not_found', 'No encontré ese registro');
   if (!(REVERSIBLE as readonly string[]).includes(event.type))
     throw new DomainError('not_reversible', 'Ese registro no se anula desde acá');
+  // Anula quien podría haberlo cargado: corregir hacienda no habilita a tocar una labor.
+  ctx.require(COMMAND_PERMISSION[event.type as CommandType]);
   await activeFarm(ctx, event.farmId);
   const [undone] = await ctx.tx
     .select()
@@ -135,6 +164,26 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
   if (fixed)
     throw new DomainError('not_reversible', 'Esa pesada ya se corrigió: corregila otra vez');
 
+  const { kind, cropId } = event.payload as { kind?: string; cropId?: string };
+  if (event.type === 'work.record' && kind === 'sowing') {
+    const [harvest] = await ctx.tx
+      .select({ id: t.farmWork.id })
+      .from(t.farmWork)
+      .where(
+        and(
+          eq(t.farmWork.cropId, cropId!),
+          eq(t.farmWork.kind, 'harvest'),
+          standing(ctx, t.farmWork.eventId),
+        ),
+      )
+      .limit(1);
+    if (harvest)
+      throw new DomainError(
+        'not_reversible',
+        'Ese cultivo ya tiene cosecha registrada. Anulá primero la cosecha.',
+      );
+  }
+
   const cattle = await ctx.tx
     .select()
     .from(t.cattleMovement)
@@ -179,6 +228,7 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
       warehouseId: m.warehouseId,
       itemId: m.itemId,
       batchId: m.batchId,
+      machineId: m.machineId,
       itemKind: m.itemKind,
       unit: m.unit,
       quantity: m.quantity.startsWith('-') ? m.quantity.slice(1) : `-${m.quantity}`,
@@ -199,13 +249,45 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
   ).animals;
   for (const a of moved ?? [])
     await moveAnimals(ctx, [a.id], { herdId: a.herdId, category: a.category });
+  const { planId } = event.payload as { planId?: string };
+  if (event.type === 'machine.service' && planId)
+    // Lo agendado después cuenta desde este registro: deja su lugar a la fecha que estaba pendiente.
+    await ctx.tx
+      .update(t.task)
+      .set({
+        status: 'cancelled',
+        statusReason: 'Se anuló el registro que la había agendado',
+        closedEventId: reversalEventId,
+      })
+      .where(
+        and(
+          eq(t.task.machinePlanId, planId),
+          inArray(t.task.status, ['open', 'in_progress', 'blocked']),
+        ),
+      );
   await undoCalendar(ctx, event.id, reversalEventId);
+  await undoMachine(ctx, event, reversalEventId);
   const [m] = stock;
   return {
     refId: event.id,
     balance: m ? await balance(ctx, m.warehouseId, m.itemId, m.batchId) : null,
     summary,
   };
+}
+
+/** La próxima fecha de cada mantenimiento se vuelve a calcular con lo que quedó en pie. */
+async function undoMachine(
+  ctx: TenantContext,
+  event: typeof t.domainEvent.$inferSelect,
+  reversalEventId: string,
+) {
+  if (event.type !== 'machine.meter' && event.type !== 'machine.service') return;
+  const { machineId, before } = event.payload as {
+    machineId: string;
+    before?: { status: 'broken'; statusReason: string | null };
+  };
+  if (before) await ctx.tx.update(t.machine).set(before).where(eq(t.machine.id, machineId));
+  await syncPlans(ctx, machineId, reversalEventId);
 }
 
 async function undoCalendar(ctx: TenantContext, eventId: string, reversalEventId: string) {

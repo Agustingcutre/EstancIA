@@ -5,6 +5,7 @@ import {
   DomainError,
   formatDate,
   formatQuantity,
+  isSupply,
   isWholeUnit,
   todayIn,
   type Movement,
@@ -51,25 +52,34 @@ export async function getItem(ctx: TenantContext, id: string) {
   return item;
 }
 
-export async function moveForage(
-  run: Run,
-  type: 'forage.receive' | 'forage.consume',
-  p: Payload<'forage.receive'> | Payload<'forage.consume'>,
-): Promise<Outcome> {
+type Move = 'forage.receive' | 'forage.consume' | 'supply.receive' | 'supply.consume';
+/** Forrajes e insumos por cantidad. Cada circuito acepta solo sus tipos de artículo. */
+export async function moveStock(run: Run, type: Move, p: Payload<Move>): Promise<Outcome> {
   const { ctx } = run;
   const place = await getWarehouse(ctx, p.warehouseId);
   const item = await getItem(ctx, p.itemId);
-  if (item.kind !== 'forage')
+  if (type.startsWith('forage') ? item.kind !== 'forage' : !isSupply(item.kind))
     throw new DomainError(
       'wrong_item_kind',
-      `${item.name} no es un forraje: no se carga desde acá`,
+      type.startsWith('forage')
+        ? `${item.name} no es un forraje: no se carga desde acá`
+        : `${item.name} no es combustible, repuesto ni insumo agrícola: no se carga desde acá`,
     );
+  let machine: { id: string; name: string } | null = null;
+  if ('machineId' in p && p.machineId) {
+    if (item.kind === 'agro_input')
+      throw new DomainError('wrong_item_kind', `${item.name} no se carga en una máquina`);
+    const [m] = await ctx.tx.select().from(t.machine).where(eq(t.machine.id, p.machineId));
+    if (!m || m.farmId !== place.farm.id || m.status === 'retired')
+      throw new DomainError('not_found', 'No encontré esa máquina en este campo');
+    machine = m;
+  }
   if (isWholeUnit(item.unit) && Number(p.quantity) % 1 !== 0)
     throw new DomainError('validation', `${item.name} se cuenta en unidades enteras`);
   if (p.occurredOn > todayIn(place.farm.timezone))
     throw new DomainError('validation', 'La fecha no puede ser futura');
 
-  const entry = type === 'forage.receive';
+  const entry = type.endsWith('.receive');
   if (!entry) {
     const available = await balance(ctx, p.warehouseId, p.itemId);
     if (Number(available) < Number(p.quantity))
@@ -79,7 +89,7 @@ export async function moveForage(
         { available },
       );
   }
-  const summary = `${entry ? 'Entrada' : 'Salida'} de ${formatQuantity(p.quantity, item.unit)} (${item.name}) ${entry ? 'en' : 'de'} ${place.warehouse.name}, ${formatDate(p.occurredOn)}`;
+  const summary = `${entry ? 'Entrada' : 'Salida'} de ${formatQuantity(p.quantity, item.unit)} (${item.name}) ${entry ? 'en' : 'de'} ${place.warehouse.name}${machine ? ` para ${machine.name}` : ''}, ${formatDate(p.occurredOn)}`;
   const eventId = await run.record(place.farm.id, summary);
   const [movement] = await ctx.tx
     .insert(t.stockMovement)
@@ -88,7 +98,8 @@ export async function moveForage(
       farmId: place.farm.id,
       warehouseId: p.warehouseId,
       itemId: item.id,
-      itemKind: 'forage',
+      machineId: machine?.id ?? null,
+      itemKind: item.kind,
       unit: item.unit,
       quantity: entry ? p.quantity : `-${p.quantity}`,
       reason: entry ? 'receipt' : 'consumption',
@@ -190,6 +201,11 @@ export async function reverse(run: Run, p: Payload<'stock.reverse'>): Promise<Ou
       'not_reversible',
       'Esa salida es de una aplicación sanitaria: anulá la aplicación completa desde Sanidad',
     );
+  if (row.origin === 'work.record')
+    throw new DomainError(
+      'not_reversible',
+      'Esa salida es de una labor: anulá la labor completa desde Agricultura',
+    );
   if (farm.status === 'archived')
     throw new DomainError('farm_archived', 'El campo está archivado y no admite movimientos');
   if (m.reason === 'reversal')
@@ -222,6 +238,7 @@ export async function reverse(run: Run, p: Payload<'stock.reverse'>): Promise<Ou
       warehouseId: m.warehouseId,
       itemId: m.itemId,
       batchId: m.batchId,
+      machineId: m.machineId,
       itemKind: m.itemKind,
       unit: m.unit,
       quantity: m.quantity.startsWith('-') ? m.quantity.slice(1) : `-${m.quantity}`,

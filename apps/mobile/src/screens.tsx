@@ -8,7 +8,7 @@ import {
   can,
   CATEGORIES,
   CATEGORY_LABELS,
-  CLOSED_BY_RECORD,
+  needsRecord,
   formatDate,
   formatHeads,
   formatQuantity,
@@ -148,7 +148,7 @@ export function TaskDetail({
         {open && record && allowed(record.needs) && (
           <Button primary title={record.label} onPress={() => act(record.action, record.preset)} />
         )}
-        {open && allowed('task.complete') && !CLOSED_BY_RECORD.includes(t.kind) && (
+        {open && allowed('task.complete') && !needsRecord(t) && (
           <Button
             primary={!record}
             title="Marcar como hecha"

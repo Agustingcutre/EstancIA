@@ -31,6 +31,8 @@ describe('permisos', () => {
       'stock.read',
       'cattle.read',
       'task.read',
+      'machine.read',
+      'crop.read',
     ]);
   });
   it('administración no puede nombrar propietarios', () => {

@@ -33,7 +33,23 @@ import {
   chuteOpenSchema,
   chuteRecordSchema,
 } from './chute.ts';
+import {
+  campaignCreateSchema,
+  cropCreateSchema,
+  workPlanSchema,
+  workRecordSchema,
+} from './farming.ts';
 import { cattleImportSchema } from './importing.ts';
+import {
+  machineCreateSchema,
+  machineMeterSchema,
+  machinePlanSchema,
+  machineServiceSchema,
+  machineStatusSchema,
+  machineUnplanSchema,
+} from './machinery.ts';
+import { rainRecordSchema } from './rain.ts';
+import { supplyConsumeSchema, supplyReceiveSchema } from './supplies.ts';
 import type { Permission } from './permissions.ts';
 
 /** Decimales como texto: nunca pasan por coma flotante antes de llegar a la base. */
@@ -117,6 +133,19 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('chute.record', chuteRecordSchema),
   command('chute.identify', chuteIdentifySchema),
   command('chute.close', chuteCloseSchema),
+  command('rain.record', rainRecordSchema),
+  command('supply.receive', supplyReceiveSchema),
+  command('supply.consume', supplyConsumeSchema),
+  command('machine.create', machineCreateSchema),
+  command('machine.status', machineStatusSchema),
+  command('machine.meter', machineMeterSchema),
+  command('machine.plan', machinePlanSchema),
+  command('machine.unplan', machineUnplanSchema),
+  command('machine.service', machineServiceSchema),
+  command('campaign.create', campaignCreateSchema),
+  command('crop.create', cropCreateSchema),
+  command('work.plan', workPlanSchema),
+  command('work.record', workRecordSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
@@ -156,6 +185,19 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'chute.record': 'weight.write',
   'chute.identify': 'weight.write',
   'chute.close': 'weight.write',
+  'rain.record': 'rain.write',
+  'supply.receive': 'stock.receive',
+  'supply.consume': 'stock.consume',
+  'machine.create': 'machine.write',
+  'machine.status': 'machine.log',
+  'machine.meter': 'machine.log',
+  'machine.plan': 'machine.write',
+  'machine.unplan': 'machine.write',
+  'machine.service': 'machine.log',
+  'campaign.create': 'crop.write',
+  'crop.create': 'crop.write',
+  'work.plan': 'crop.write',
+  'work.record': 'work.write',
 };
 
 export const commandEnvelopeSchema = z.strictObject({

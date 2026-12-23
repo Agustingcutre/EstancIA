@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AREA_LABELS,
-  CLOSED_BY_RECORD,
+  needsRecord,
   formatDate,
   isOpen,
   isOverdue,
@@ -111,7 +111,7 @@ export function TaskDetail({ task: t, onClose }: { task: Task; onClose: () => vo
               {record.label}
             </button>
           )}
-          {open && !fixed && allowed('task.complete') && !CLOSED_BY_RECORD.includes(t.kind) && (
+          {open && !fixed && allowed('task.complete') && !needsRecord(t) && (
             <button className={record ? '' : 'primary'} onClick={() => go('completeTask')}>
               Marcar como hecha
             </button>

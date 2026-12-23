@@ -1,10 +1,10 @@
 import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import {
   addDays,
-  CLOSED_BY_RECORD,
   DEFAULT_PLANNING,
   DomainError,
   formatDate,
+  needsRecord,
   relativeDay,
   TASK_LABELS,
   TASK_STATUS_LABELS,
@@ -131,10 +131,10 @@ export async function updateTask(run: Run, p: Payload<'task.update'>): Promise<O
 export async function completeTask(run: Run, p: Payload<'task.complete'>): Promise<Outcome> {
   const { ctx } = run;
   const task = await getTask(ctx, p.taskId);
-  if (CLOSED_BY_RECORD.includes(task.kind))
+  if (needsRecord({ kind: task.kind, planId: task.machinePlanId ?? task.workPlanId }))
     throw new DomainError(
       'needs_record',
-      `${TASK_LABELS[task.kind]} se cierra cargando lo que se hizo, así queda en la historia del rodeo y se descuenta el insumo.`,
+      `${TASK_LABELS[task.kind]} se cierra cargando lo que se hizo, así queda en la historia y se descuenta lo que se usó.`,
     );
   notFuture(p.occurredOn, task.farm);
   const next = task.repeatDays ? addDays(p.occurredOn, task.repeatDays) : null;
@@ -189,7 +189,7 @@ export async function listTasks(ctx: TenantContext): Promise<Task[]> {
       ),
     )
     .orderBy(t.task.dueOn);
-  return rows;
+  return rows.map((r) => ({ ...r, planId: r.machinePlanId ?? r.workPlanId }));
 }
 
 /** Avisos de tareas que siguen abiertas. Los asignados a otra persona no se muestran. */

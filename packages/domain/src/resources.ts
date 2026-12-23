@@ -3,9 +3,12 @@ import { planningSettingsSchema, taskSchema } from './calendar.ts';
 import { ITEM_KINDS, UNITS } from './catalog.ts';
 import { chuteSchema } from './chute.ts';
 import { CHANNELS, CURRENCIES } from './commands.ts';
+import { campaignSchema, cropSchema, workPlanStateSchema, workSchema } from './farming.ts';
 import { polygonSchema } from './geometry.ts';
 import { CATEGORIES, HEALTH_KINDS } from './livestock.ts';
+import { machineSchema } from './machinery.ts';
 import { ROLES } from './permissions.ts';
+import { rainSchema } from './rain.ts';
 
 const name = (what: string) => z.string().trim().min(2, `Escribí el nombre ${what}`).max(80);
 
@@ -229,6 +232,13 @@ export const snapshotSchema = z.object({
   protocols: z.array(protocolSchema),
   /** Mangas abiertas y las últimas cerradas. */
   chutes: z.array(chuteSchema),
+  /** Lluvias de los últimos dos años. */
+  rain: z.array(rainSchema),
+  machines: z.array(machineSchema),
+  campaigns: z.array(campaignSchema),
+  crops: z.array(cropSchema),
+  workPlans: z.array(workPlanStateSchema),
+  works: z.array(workSchema),
   reproduction: z.array(reproStatusSchema),
   tasks: z.array(taskSchema),
   people: z.array(personSchema),

@@ -21,7 +21,10 @@ import { alias } from 'drizzle-orm/pg-core';
 import * as t from '../schema.ts';
 import { getPlanning, listTasks } from './calendar.ts';
 import { listChutes } from './chute.ts';
+import { listFarming } from './farming.ts';
 import { standing } from './livestock.ts';
+import { listMachines } from './machinery.ts';
+import { listRain } from './rain.ts';
 import { status as reproStatus } from './reproduction.ts';
 
 export const me = (db: Database, userId: string): Promise<Me> =>
@@ -277,6 +280,11 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
         ).map(({ p, validatedBy }) => ({ ...p, validatedBy }))
       : [],
     chutes: seesCattle ? await listChutes(ctx) : [],
+    rain: await listRain(ctx),
+    machines: can(ctx.role, 'machine.read') ? await listMachines(ctx) : [],
+    ...(can(ctx.role, 'crop.read')
+      ? await listFarming(ctx)
+      : { campaigns: [], crops: [], workPlans: [], works: [] }),
     reproduction: seesCattle ? await reproStatus(ctx) : [],
     tasks: seesTasks ? await listTasks(ctx) : [],
     people: seesTasks

@@ -46,7 +46,12 @@ export const standing = (
     | typeof t.healthEvent.eventId
     | typeof t.reproEvent.eventId
     | typeof t.weightRecord.eventId
-    | typeof t.chuteEntry.eventId,
+    | typeof t.chuteEntry.eventId
+    | typeof t.rainRecord.eventId
+    | typeof t.machineReading.eventId
+    | typeof t.machineService.eventId
+    | typeof t.stockMovement.eventId
+    | typeof t.farmWork.eventId,
 ) =>
   notExists(
     ctx.tx
