@@ -28,6 +28,7 @@ import {
   type CommandResult,
   type Finding,
   type HealthKind,
+  type LedgerAccount,
   type TaskKind,
 } from '@estancia/domain';
 
@@ -142,6 +143,7 @@ export const stockMovement = app.table('stock_movement', {
   note: text('note'),
   reversesId: uuid('reverses_id'),
   machineId: uuid('machine_id'),
+  orderLineId: uuid('order_line_id'),
   eventId: uuid('event_id').notNull(),
   createdAt: createdAt(),
 });
@@ -292,8 +294,18 @@ export const task = app.table('task', {
   protocolId: uuid('protocol_id'),
   machinePlanId: uuid('machine_plan_id'),
   workPlanId: uuid('work_plan_id'),
+  billId: uuid('bill_id'),
   source: text('source', {
-    enum: ['manual', 'protocol', 'reproduction', 'health', 'machinery', 'farm_work', 'grazing'],
+    enum: [
+      'manual',
+      'protocol',
+      'reproduction',
+      'health',
+      'machinery',
+      'farm_work',
+      'grazing',
+      'finance',
+    ],
   }).notNull(),
   estimated: boolean('estimated').notNull().default(false),
   needsBooster: boolean('needs_booster').notNull().default(false),
@@ -555,4 +567,119 @@ export const penLot = app.table('pen_lot', {
   note: text('note'),
   status: text('status').$type<'open' | 'closed' | 'void'>().notNull().default('open'),
   eventId: eventId(),
+});
+
+const money = (name: string) => numeric(name, { precision: 16, scale: 2 });
+const currencyOf = () => currency().notNull();
+export const partner = app.table('partner', {
+  id: id(),
+  orgId: orgId(),
+  name: text('name').notNull(),
+  taxId: text('tax_id'),
+  eventId: eventId(),
+});
+export const purchaseOrder = app.table('purchase_order', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  partnerId: uuid('partner_id').notNull(),
+  orderedOn: date('ordered_on').notNull(),
+  expectedOn: date('expected_on'),
+  currency: currencyOf(),
+  note: text('note'),
+  closedReason: text('closed_reason'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const purchaseOrderLine = app.table('purchase_order_line', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  orderId: uuid('order_id').notNull(),
+  itemId: uuid('item_id').notNull(),
+  itemKind: itemKind('item_kind').notNull(),
+  unit: unit('unit').notNull(),
+  quantity: numeric('quantity').notNull(),
+  unitPrice: numeric('unit_price'),
+});
+export const moneyAccount = app.table('money_account', {
+  id: id(),
+  orgId: orgId(),
+  name: text('name').notNull(),
+  kind: text('kind', { enum: ['cash', 'bank'] }).notNull(),
+  currency: currencyOf(),
+  active: boolean('active').notNull().default(true),
+  eventId: eventId(),
+});
+export const bill = app.table('bill', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  direction: text('direction', { enum: ['purchase', 'sale'] }).notNull(),
+  partnerId: uuid('partner_id').notNull(),
+  number: text('number'),
+  issuedOn: date('issued_on').notNull(),
+  dueOn: date('due_on'),
+  currency: currencyOf(),
+  net: money('net').notNull(),
+  vat: money('vat').notNull(),
+  other: money('other').notNull(),
+  total: money('total').notNull(),
+  exitEventId: uuid('exit_event_id'),
+  note: text('note'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const billLine = app.table('bill_line', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  billId: uuid('bill_id').notNull(),
+  seq: integer('seq').notNull(),
+  account: text('account').$type<LedgerAccount>().notNull(),
+  description: text('description'),
+  net: money('net').notNull(),
+  vatRate: numeric('vat_rate').notNull(),
+  orderLineId: uuid('order_line_id'),
+  itemId: uuid('item_id'),
+  quantity: numeric('quantity'),
+  heads: integer('heads'),
+  kilos: numeric('kilos'),
+  herdId: uuid('herd_id'),
+  cropId: uuid('crop_id'),
+});
+export const payment = app.table('payment', {
+  id: id(),
+  orgId: orgId(),
+  billId: uuid('bill_id').notNull(),
+  accountId: uuid('account_id').notNull(),
+  currency: currencyOf(),
+  amount: money('amount').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  note: text('note'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const fxRate = app.table('fx_rate', {
+  id: id(),
+  orgId: orgId(),
+  on: date('rate_on').notNull(),
+  arsPerUsd: numeric('ars_per_usd').notNull(),
+  source: text('source').notNull(),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const journalLine = app.table('journal_line', {
+  id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
+  orgId: orgId(),
+  eventId: eventId(),
+  occurredOn: date('occurred_on').notNull(),
+  account: text('account').$type<LedgerAccount>().notNull(),
+  amount: money('amount').notNull(),
+  currency: currencyOf(),
+  moneyAccountId: uuid('money_account_id'),
+  partnerId: uuid('partner_id'),
+  farmId: uuid('farm_id'),
+  herdId: uuid('herd_id'),
+  cropId: uuid('crop_id'),
 });

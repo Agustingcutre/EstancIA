@@ -231,11 +231,19 @@ if (me.organizations.some((o) => o.isDemo)) {
   const fuel = await item('fuel', 'Gasoil', 'litro');
   const seed = await item('agro_input', 'Semilla de maíz (demo)', 'kg');
   const urea = await item('agro_input', 'Fertilizante (demo)', 'kg');
-  const stockIn = (itemId: string, quantity: string) =>
-    send('supply.receive', { warehouseId: north, itemId, quantity, occurredOn: on(-90) });
-  await stockIn(fuel, '3000');
-  await stockIn(seed, '1500');
-  await stockIn(urea, '2000');
+  const stockIn = (itemId: string, quantity: string, totalCost: string) =>
+    send('supply.receive', {
+      warehouseId: north,
+      itemId,
+      quantity,
+      occurredOn: on(-90),
+      totalCost,
+      currency: 'ARS',
+    });
+  // Precios inventados: no son una referencia de mercado.
+  await stockIn(fuel, '3000', '3300000');
+  await stockIn(seed, '1500', '1800000');
+  await stockIn(urea, '2000', '1500000');
   const machine = (name: string, kind: string, meter: string, value?: string) =>
     send('machine.create', {
       farmId,
@@ -330,11 +338,18 @@ if (me.organizations.some((o) => o.isDemo)) {
   await send('pen.open', { paddockId: yard, startedOn: on(-45), entryKg: '318' });
   const grain = await item('forage', 'Maíz molido (demo)', 'kg');
   const silage = await item('forage', 'Silo de maíz (demo)', 'kg');
-  for (const [itemId, quantity] of [
-    [grain, '30000'],
-    [silage, '25000'],
+  for (const [itemId, quantity, totalCost] of [
+    [grain, '30000', '6000000'],
+    [silage, '25000', '1500000'],
   ] as const)
-    await send('forage.receive', { warehouseId: north, itemId, quantity, occurredOn: on(-46) });
+    await send('forage.receive', {
+      warehouseId: north,
+      itemId,
+      quantity,
+      occurredOn: on(-46),
+      totalCost,
+      currency: 'ARS',
+    });
   const rationId = await send('ration.create', {
     name: 'Terminación (demo)',
     formulatedBy: 'Nutricionista ficticio de la demo',
@@ -353,6 +368,106 @@ if (me.organizations.some((o) => o.isDemo)) {
     });
   for (const paddockId of [p1, p7, low])
     await send('paddock.configure', { paddockId, use: 'pasture', grazeDays: 21, restDays: 40 });
+
+  // Empresas, importes y precios inventados.
+  const supplier = await send('partner.create', { name: 'Agro Demo del Sur' });
+  const buyer = await send('partner.create', { name: 'Frigorífico Demo' });
+  const bank = await send('account.open', {
+    name: 'Banco demo',
+    kind: 'bank',
+    currency: 'ARS',
+    openedOn: on(-60),
+    openingBalance: '18500000',
+  });
+  const cash = await send('account.open', {
+    name: 'Caja del campo (demo)',
+    kind: 'cash',
+    currency: 'ARS',
+    openedOn: on(-60),
+    openingBalance: '450000',
+  });
+  await send('account.open', {
+    name: 'Dólares demo',
+    kind: 'cash',
+    currency: 'USD',
+    openedOn: on(-60),
+    openingBalance: '3200',
+  });
+  const order = (itemId: string, quantity: string, unitPrice: string, days: number, due: number) =>
+    send('purchase.order', {
+      farmId,
+      partnerId: supplier,
+      orderedOn: on(days),
+      expectedOn: on(due),
+      currency: 'ARS',
+      lines: [{ itemId, quantity, unitPrice }],
+    });
+  const rolls = await order(alfalfa, '100', '32000', -6, 4);
+  await order(fuel, '2000', '1150', -2, 2);
+  const { orders } = (
+    await call<{ snapshot: { orders: { id: string; lines: Id[] }[] } }>('GET', `${o}/sync`)
+  ).snapshot;
+  const orderLineId = orders.find((x) => x.id === rolls)!.lines[0]!.id;
+  await send('purchase.receive', {
+    orderLineId,
+    warehouseId: north,
+    quantity: '40',
+    occurredOn: on(-1),
+  });
+  await send('bill.record', {
+    farmId,
+    direction: 'purchase',
+    partnerId: supplier,
+    number: 'DEMO-0001',
+    issuedOn: on(-1),
+    dueOn: on(12),
+    currency: 'ARS',
+    lines: [{ account: 'supplies', net: '1280000', vatRate: '10.5', orderLineId, quantity: '40' }],
+  });
+  const freight = await send('bill.record', {
+    farmId,
+    direction: 'purchase',
+    partnerId: supplier,
+    number: 'DEMO-0002',
+    issuedOn: on(-20),
+    dueOn: on(-3),
+    currency: 'ARS',
+    lines: [{ account: 'freight', net: '600000', vatRate: '21' }],
+  });
+  await send('payment.record', {
+    billId: freight,
+    accountId: bank,
+    amount: '300000',
+    occurredOn: on(-5),
+  });
+  const sale = await send('bill.record', {
+    farmId,
+    direction: 'sale',
+    partnerId: buyer,
+    number: 'DEMO-V-01',
+    issuedOn: on(-8),
+    dueOn: on(22),
+    currency: 'ARS',
+    lines: [{ account: 'cattle_sale', net: '24000000', vatRate: '10.5' }],
+  });
+  await send('payment.record', {
+    billId: sale,
+    accountId: bank,
+    amount: '12000000',
+    occurredOn: on(-2),
+  });
+  for (const [category, amount, description, days] of [
+    ['machinery', '85000', 'Correas y filtros', -4],
+    ['labor', '120000', 'Jornales de alambrado', -2],
+  ] as const)
+    await send('expense.record', {
+      farmId,
+      accountId: cash,
+      category,
+      amount,
+      occurredOn: on(days),
+      description,
+    });
   await db.raiseAlerts();
   const admin = new pg.Client({ connectionString: ownerUrl });
   await admin.connect();

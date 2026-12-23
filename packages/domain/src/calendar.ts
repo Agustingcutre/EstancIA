@@ -160,7 +160,10 @@ export const taskSchema = z.object({
     'machinery',
     'farm_work',
     'grazing',
+    'finance',
   ]),
+  /** El comprobante que vence. */
+  billId: z.uuid().nullable(),
   estimated: z.boolean(),
   remindDays: z.array(z.number()),
   repeatDays: z.number().nullable(),
@@ -199,7 +202,10 @@ export interface Supply {
 }
 /** Una tarea que sale de un registro se cierra registrándolo, no tildándola. */
 export const needsRecord = (t: Pick<Task, 'kind' | 'planId' | 'source'>) =>
-  CLOSED_BY_RECORD.includes(t.kind) || t.planId !== null || t.source === 'grazing';
+  CLOSED_BY_RECORD.includes(t.kind) ||
+  t.planId !== null ||
+  t.source === 'grazing' ||
+  t.source === 'finance';
 /** ¿Alcanza el insumo? Cuenta solo lotes del campo que no estén vencidos en la fecha prevista. */
 export function taskSupply(task: Task, d: SupplyInput, today: string): Supply | null {
   const work = isOpen(task) && d.workPlans.find((w) => w.id === task.planId);
@@ -271,6 +277,7 @@ export function expiryTasks(d: SupplyInput): Task[] {
         category: null,
         protocolId: null,
         planId: null,
+        billId: null,
         source: 'stock',
         estimated: false,
         remindDays: [30, 7],

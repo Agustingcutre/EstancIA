@@ -45,6 +45,13 @@ erDiagram
   PADDOCK ||--o{ CROP : "un cultivo por lote y ciclo"
   CROP ||--o{ WORK_PLAN : ""
   CROP ||--o{ FARM_WORK : ""
+  PARTNER ||--o{ PURCHASE_ORDER : ""
+  PURCHASE_ORDER ||--o{ ORDER_LINE : ""
+  ORDER_LINE ||--o{ STOCK_MOVEMENT : "se recibe en"
+  PARTNER ||--o{ BILL : "compra o venta"
+  BILL ||--o{ PAYMENT : ""
+  ACCOUNT ||--o{ PAYMENT : "caja o banco"
+  DOMAIN_EVENT ||--o{ JOURNAL_ENTRY : asienta
 ```
 
 ## Invariantes
@@ -89,6 +96,17 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 27. Los días-animal dejan de contar cuando un animal muere o sale. La conversión usa materia seca si todas las entregas la tienen; si falta un kilo, no se calcula.
 28. Hay un solo encierre abierto por corral. Se anula primero el cierre y después la apertura.
 
+### Compras, ventas y finanzas
+
+29. Pedir, recibir, facturar y pagar son cuatro hechos. Pedir no suma stock ni deuda; recibir suma stock; facturar genera deuda; pagar baja la deuda y no toca el stock.
+30. No se recibe más de lo pedido ni se paga más de lo que se debe.
+31. Todo asiento cierra en cero en cada moneda. Se anula con el asiento inverso, y una factura con pagos exige anularlos antes.
+32. Una caja no queda en negativo; un banco puede.
+33. Pesos y dólares no se suman. Se convierten solo con una cotización cargada, que dice su fecha y su origen; sin ella el costo se muestra parcial.
+34. Una entrada sin precio no vale cero: el costo queda parcial y se avisa.
+35. La alícuota de IVA la elige la persona; nunca viene puesta.
+36. EstancIA registra comprobantes. No emite facturas ante ARCA, no mueve dinero y no consulta bancos. El resultado del período no incluye el cambio de existencias, así que no se presenta como ganancia contable.
+
 ## De dónde salen las fechas del calendario
 
 | Fecha                                         | Origen                                                                                           |
@@ -99,9 +117,10 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 | Mantenimiento de máquinas                     | Plan por uso, por días o lo que llegue antes. Por uso es estimada y sale de las lecturas reales  |
 | Labores agrícolas                             | Labor planificada sobre un cultivo                                                               |
 | Rotación de potreros                          | Día de entrada de la hacienda más los días de pastoreo definidos. Se cumple al vaciar el potrero |
-| Pesadas, dron, vencimientos                   | Las agenda una persona, con repetición opcional                                                  |
+| Pagos y cobros                                | Vencimiento de la factura. Se cumple al quedar saldada                                           |
+| Pesadas, dron, vencimientos administrativos   | Las agenda una persona, con repetición opcional                                                  |
 
-Las últimas pasarán a alimentarse solas cuando existan esos módulos.
+Los controles con dron se alimentarán solos cuando exista ese módulo.
 
 ## Estados
 
@@ -135,6 +154,9 @@ Las últimas pasarán a alimentarse solas cuando existan esos módulos.
 | Agendar y asignar               |   ✓   |   ✓    |    ✓    |         |  ✓   |   ✓    |          |    ✓     |         |
 | Cumplir tareas                  |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |          |         |
 | Configurar cálculos             |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
-| Anular registros                |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
+| Anular registros                |   ✓   |   ✓    |    ✓    |         |  ✓   |   ✓    |          |    ✓     |         |
+| Proveedores y compradores       |   ✓   |   ✓    |    ✓    |         |      |        |          |    ✓     |         |
+| Pedidos y recepción             |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
+| Ver y cargar finanzas           |   ✓   |   ✓    |         |         |      |        |          |    ✓     |         |
 
-Además, cada persona puede quedar limitada a algunos campos.
+Además, cada persona puede quedar limitada a algunos campos. En ese caso no ve finanzas, y los importes no aparecen en la historia ni en la auditoría. Anular exige también el permiso del módulo que cargó el registro.

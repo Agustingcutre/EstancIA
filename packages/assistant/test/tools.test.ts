@@ -89,7 +89,7 @@ describe('frases obligatorias de la especificación', () => {
       type: 'cattle.exit',
       payload: { reason: 'sale', heads: 40 },
     });
-    expect(r.notices[0]).toContain('no los cargo');
+    expect(r.notices[0]).toContain('van en la factura');
   });
   it('dron y gastos: no finge', () => {
     expect(text('Cargá el video de dron de la recorrida de esta mañana')).toContain('Vision');
@@ -289,15 +289,12 @@ describe('los forrajes siguen aparte', () => {
   });
 });
 
-describe('consultas de módulos que no existen', () => {
-  it.each([['¿Cuánto ganamos con la soja?', 'ventas y finanzas']])(
-    '%s no se responde con el stock de rollos',
-    (said, topic) => {
-      const r = interpret(said, ctx);
-      expect(r.kind).toBe('declined');
-      expect(r.kind === 'declined' && r.text).toContain(`Todavía no manejo ${topic}`);
-    },
-  );
+describe('consultas que no hablan de rollos', () => {
+  it('¿Cuánto ganamos con la soja? no se responde con el stock', () => {
+    const r = interpret('¿Cuánto ganamos con la soja?', ctx);
+    expect(r).toMatchObject({ kind: 'declined' });
+    expect(r.kind === 'declined' && r.text).toContain('finanzas');
+  });
 });
 
 describe('maneras de decirlo', () => {

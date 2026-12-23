@@ -45,6 +45,11 @@ export const standing = (
   ctx: TenantContext,
   eventId:
     | typeof t.healthEvent.eventId
+    | typeof t.bill.eventId
+    | typeof t.payment.eventId
+    | typeof t.fxRate.eventId
+    | typeof t.purchaseOrder.eventId
+    | typeof t.cattleMovement.eventId
     | typeof t.reproEvent.eventId
     | typeof t.weightRecord.eventId
     | typeof t.chuteEntry.eventId

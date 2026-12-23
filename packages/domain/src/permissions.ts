@@ -37,6 +37,10 @@ export const PERMISSIONS = [
   'work.write',
   'feed.write',
   'ration.write',
+  'partner.write',
+  'purchase.write',
+  'finance.read',
+  'finance.write',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -105,6 +109,8 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'machine.write',
     'crop.write',
     'ration.write',
+    'partner.write',
+    'purchase.write',
     ...CATTLE_DAILY,
     ...FIELD_DAILY,
     ...CALENDAR,
@@ -153,6 +159,11 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'stock.read',
     'cost.read',
     'audit.read',
+    'partner.write',
+    'finance.read',
+    'finance.write',
+    // Solo alcanza a lo que este rol puede cargar: comprobantes, pagos y gastos.
+    'record.correct',
     'cattle.read',
     'machine.read',
     'crop.read',

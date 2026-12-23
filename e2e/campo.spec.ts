@@ -206,3 +206,57 @@ test('corral: ración, encierre con conversión y rotación en el calendario', a
   await expect(page.getByRole('cell', { name: 'Ración Engorde' })).toBeVisible();
   await expect(page.getByRole('cell', { name: '120 kg' })).toBeVisible();
 });
+
+test('compras: pedido, recepción, factura, pago y libro diario', async ({ page }) => {
+  await onboard(page);
+  const form = page.getByRole('dialog');
+  await page.getByRole('link', { name: 'Compras y ventas' }).click();
+  await page.getByRole('button', { name: 'Agregar proveedor o comprador' }).click();
+  await form.getByLabel('Nombre o razón social').fill('Agro de prueba');
+  await form.getByRole('button', { name: 'Agregar' }).click();
+  await page.getByRole('button', { name: 'Cargar pedido' }).click();
+  await form.getByRole('combobox', { name: 'Artículo', exact: true }).selectOption({ index: 1 });
+  await form.getByLabel(/^Cantidad/).fill('100');
+  await form.getByLabel(/^Precio por rollo/).fill('30.000');
+  await expect(form.getByText('Son $ 3.000.000')).toBeVisible();
+  await form.getByRole('button', { name: 'Guardar pedido' }).click();
+  await expect(page.getByText('Esperando entrega')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  await box.getByLabel('Mensaje').fill('Llegaron 40 rollos del pedido al galpón norte');
+  await box.getByRole('button', { name: 'Enviar' }).click();
+  await expect(box.getByText(/Del pedido quedan 60 rollos/)).toBeVisible();
+  await box.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(box.getByText('Listo, quedó registrado')).toBeVisible();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(page.getByText('faltan 60 rollos')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Cargar su factura' }).click();
+  await form.getByLabel('Neto, sin IVA').fill('3.000.000');
+  await form.getByRole('button', { name: 'Guardar factura' }).click();
+  await expect(form.getByText('Elegí la alícuota de IVA')).toBeVisible();
+  await form.getByRole('combobox', { name: 'IVA', exact: true }).selectOption('10.5');
+  await expect(form.getByText(/Total \$\s3\.315\.000/)).toBeVisible();
+  await form.getByRole('button', { name: 'Guardar factura' }).click();
+  await expect(form).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Finanzas' }).click();
+  await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+  await form.getByLabel('Nombre').fill('Banco de prueba');
+  await form.getByLabel('Tipo').selectOption({ label: 'Banco' });
+  await form.getByLabel('Saldo inicial').fill('5.000.000');
+  await form.getByRole('button', { name: 'Agregar cuenta' }).click();
+  await expect(figure(page, 'Banco de prueba')).toHaveText('$ 5.000.000');
+  await page.getByRole('button', { name: 'Registrar pago' }).click();
+  await form.getByLabel('Importe').fill('3.315.000,00');
+  await form.getByRole('button', { name: 'Registrar pago' }).click();
+  await expect(figure(page, 'Banco de prueba')).toHaveText('$ 1.685.000');
+  await expect(page.getByText('No hay facturas pendientes')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar libro diario' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^libro-diario-.*\.csv$/);
+  // Pagar no toca el stock: siguen los 40 que llegaron.
+  await page.getByRole('link', { name: 'Inventario' }).click();
+  await expect(page.locator('.stock').first()).toContainText('40');
+});

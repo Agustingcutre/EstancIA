@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import {
   can,
   COMMAND_PERMISSION,
@@ -14,9 +14,11 @@ import type { TenantContext } from '../db.ts';
 import { alias } from 'drizzle-orm/pg-core';
 import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
+import { checkFinanceUndo, seesFinance, undoFinance } from './finance.ts';
 import { syncRotation, undoPen } from './grazing.ts';
 import { activeFarm, headsIn, moveAnimals, standing } from './livestock.ts';
 import { syncPlans } from './machinery.ts';
+import { wholeOrg } from './organization.ts';
 import { balance } from './stock.ts';
 
 const REVERSIBLE: readonly CommandType[] = [
@@ -42,6 +44,14 @@ const REVERSIBLE: readonly CommandType[] = [
   'feed.record',
   'pen.open',
   'pen.close',
+  'purchase.order',
+  'purchase.receive',
+  'bill.record',
+  'payment.record',
+  'expense.record',
+  'money.transfer',
+  'account.open',
+  'fx.record',
 ];
 const SHOWN = [
   ...REVERSIBLE,
@@ -56,24 +66,75 @@ const SHOWN = [
   'weight.correct',
   'record.reverse',
   'chute.close',
+  'purchase.close',
+  'partner.create',
 ];
+
+/** Lo que solo ve quien accede a las finanzas de toda la organización. */
+export const MONEY_EVENTS: CommandType[] = [
+  'bill.record',
+  'payment.record',
+  'expense.record',
+  'money.transfer',
+  'account.open',
+  'fx.record',
+];
+const ORG_WIDE = [
+  'money.transfer',
+  'account.open',
+  'fx.record',
+  'partner.create',
+  'record.reverse',
+];
+
+/** Deja afuera los hechos económicos y también sus anulaciones, que repiten el importe. */
+export function hidesMoney(ctx: TenantContext) {
+  const undone = alias(t.domainEvent, 'undone_event');
+  const undoing = alias(t.eventReversal, 'undoing');
+  return and(
+    notInArray(t.domainEvent.type, MONEY_EVENTS),
+    notExists(
+      ctx.tx
+        .select({ one: sql`1` })
+        .from(undoing)
+        .innerJoin(undone, eq(undone.id, undoing.eventId))
+        .where(
+          and(eq(undoing.reversalEventId, t.domainEvent.id), inArray(undone.type, MONEY_EVENTS)),
+        ),
+    ),
+  );
+}
 
 export async function listHistory(ctx: TenantContext, farmId: string): Promise<HistoryEntry[]> {
   // Cada quien ve la historia de los módulos que puede ver.
   const sees = (type: string) =>
-    type.startsWith('rain') || type.startsWith('record')
+    type.startsWith('rain')
       ? true
-      : type.startsWith('machine')
-        ? can(ctx.role, 'machine.read')
-        : type.startsWith('crop') || type.startsWith('work')
-          ? can(ctx.role, 'crop.read')
-          : can(ctx.role, 'cattle.read');
+      : type.startsWith('purchase') || type.startsWith('partner')
+        ? can(ctx.role, 'stock.read')
+        : (MONEY_EVENTS as readonly string[]).includes(type)
+          ? seesFinance(ctx)
+          : type.startsWith('machine')
+            ? can(ctx.role, 'machine.read')
+            : type.startsWith('crop') || type.startsWith('work')
+              ? can(ctx.role, 'crop.read')
+              : can(ctx.role, 'cattle.read');
   const rows = await ctx.tx
     .select({ e: t.domainEvent, actorName: t.appUser.name, undone: t.eventReversal.eventId })
     .from(t.domainEvent)
     .innerJoin(t.appUser, eq(t.appUser.id, t.domainEvent.actorId))
     .leftJoin(t.eventReversal, eq(t.eventReversal.eventId, t.domainEvent.id))
-    .where(and(eq(t.domainEvent.farmId, farmId), inArray(t.domainEvent.type, SHOWN.filter(sees))))
+    .where(
+      and(
+        // Una cuenta o una cotización no son de un campo: se ven desde cualquiera.
+        or(
+          eq(t.domainEvent.farmId, farmId),
+          and(isNull(t.domainEvent.farmId), inArray(t.domainEvent.type, [...ORG_WIDE])),
+        ),
+        inArray(t.domainEvent.type, SHOWN.filter(sees)),
+        seesFinance(ctx) ? undefined : hidesMoney(ctx),
+      ),
+    )
     .orderBy(desc(t.domainEvent.revision))
     .limit(100);
   return rows.map(({ e, actorName, undone }) => ({
@@ -83,7 +144,10 @@ export async function listHistory(ctx: TenantContext, farmId: string): Promise<H
     actorName,
     channel: e.channel,
     createdAt: e.createdAt.toISOString(),
-    reversible: (REVERSIBLE as readonly string[]).includes(e.type) && undone === null,
+    reversible:
+      (REVERSIBLE as readonly string[]).includes(e.type) &&
+      undone === null &&
+      can(ctx.role, COMMAND_PERMISSION[e.type as CommandType]),
     reversed: undone !== null,
   }));
 }
@@ -92,12 +156,14 @@ export async function listHistory(ctx: TenantContext, farmId: string): Promise<H
 export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Promise<Outcome> {
   const { ctx } = run;
   const [event] = await ctx.tx.select().from(t.domainEvent).where(eq(t.domainEvent.id, p.eventId));
-  if (!event?.farmId) throw new DomainError('not_found', 'No encontré ese registro');
+  if (!event || (!event.farmId && !ORG_WIDE.includes(event.type)))
+    throw new DomainError('not_found', 'No encontré ese registro');
   if (!(REVERSIBLE as readonly string[]).includes(event.type))
     throw new DomainError('not_reversible', 'Ese registro no se anula desde acá');
   // Anula quien podría haberlo cargado: corregir hacienda no habilita a tocar una labor.
   ctx.require(COMMAND_PERMISSION[event.type as CommandType]);
-  await activeFarm(ctx, event.farmId);
+  if ((MONEY_EVENTS as readonly string[]).includes(event.type)) wholeOrg(ctx);
+  if (event.farmId) await activeFarm(ctx, event.farmId);
   const [undone] = await ctx.tx
     .select()
     .from(t.eventReversal)
@@ -115,6 +181,8 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
         ne(t.task.kind, 'withdrawal_end'),
         // La rotación se vuelve a calcular con los movimientos que queden en pie.
         ne(t.task.source, 'grazing'),
+        // Un vencimiento cumplido es una factura pagada: lo frena su propio control.
+        ne(t.task.source, 'finance'),
       ),
     );
   if (later)
@@ -171,6 +239,8 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
   if (fixed)
     throw new DomainError('not_reversible', 'Esa pesada ya se corrigió: corregila otra vez');
 
+  await checkFinanceUndo(ctx, event);
+
   const { kind, cropId } = event.payload as { kind?: string; cropId?: string };
   if (event.type === 'work.record' && kind === 'sowing') {
     const [harvest] = await ctx.tx
@@ -208,7 +278,21 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
     .from(t.stockMovement)
     .where(eq(t.stockMovement.eventId, event.id));
 
-  const back = stock.map((m) => formatQuantity(m.quantity.replace('-', ''), m.unit)).join(', ');
+  for (const m of stock)
+    if (Number(m.quantity) > 0) {
+      const now = await balance(ctx, m.warehouseId, m.itemId, m.batchId);
+      if (Number(now) < Number(m.quantity))
+        throw new DomainError(
+          'insufficient_stock',
+          `No se puede anular: de esos ${formatQuantity(m.quantity, m.unit)} quedan ${formatQuantity(now, m.unit)}. Corregí primero las salidas.`,
+          { available: now },
+        );
+    }
+
+  const back = stock
+    .filter((m) => Number(m.quantity) < 0)
+    .map((m) => formatQuantity(m.quantity.replace('-', ''), m.unit))
+    .join(', ');
   const summary = `Anulado: ${event.summary}. Motivo: ${p.reason}${back ? `. Vuelven al stock ${back}` : ''}`;
   const reversalEventId = await run.record(event.farmId, summary);
   await ctx.tx
@@ -236,6 +320,7 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
       itemId: m.itemId,
       batchId: m.batchId,
       machineId: m.machineId,
+      orderLineId: m.orderLineId,
       itemKind: m.itemKind,
       unit: m.unit,
       quantity: m.quantity.startsWith('-') ? m.quantity.slice(1) : `-${m.quantity}`,
@@ -274,6 +359,7 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
       );
   await undoCalendar(ctx, event.id, reversalEventId);
   await undoMachine(ctx, event, reversalEventId);
+  await undoFinance(ctx, event, reversalEventId);
   if (event.type.startsWith('pen')) await undoPen(ctx, event);
   await syncRotation(
     ctx,

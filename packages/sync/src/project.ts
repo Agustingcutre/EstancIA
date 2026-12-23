@@ -1,9 +1,13 @@
 import {
   addDays,
+  addMoney,
   dryKilos,
   findByCode,
   isOpen,
+  isPaid,
   mix,
+  negate,
+  pendingOf,
   type Category,
   type CommandBody,
   type Snapshot,
@@ -22,7 +26,11 @@ export function project(
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
   let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops } = base;
-  let { paddocks, feedings, penLots } = base;
+  let { paddocks, feedings, penLots, orders, finance } = base;
+  const cash = (id: string, amount: string) =>
+    (finance?.accounts ?? []).map((a) =>
+      a.id === id ? { ...a, balance: addMoney(a.balance, amount) } : a,
+    );
 
   const heads = (herdId: string, paddockId: string, category: Category, n: number) => {
     const line = cattle.find(
@@ -259,6 +267,7 @@ export function project(
             category: null,
             protocolId: null,
             planId: null,
+            billId: null,
             source: 'manual',
             estimated: false,
             remindDays: p.remindDays ?? base.planning.remindDays,
@@ -404,6 +413,52 @@ export function project(
         ];
         break;
       }
+      case 'purchase.receive': {
+        const p = command.payload;
+        const itemId = orders.flatMap((o) => o.lines).find((l) => l.id === p.orderLineId)?.itemId;
+        // Un lote nuevo recién existe cuando lo confirma el servidor.
+        if (itemId && !p.batch)
+          move(
+            { warehouseId: p.warehouseId, itemId, batchId: null },
+            Number(p.quantity),
+            p.occurredOn,
+          );
+        orders = orders.map((o) => {
+          if (!o.lines.some((l) => l.id === p.orderLineId)) return o;
+          const lines = o.lines.map((l) =>
+            l.id === p.orderLineId
+              ? { ...l, received: String(Number(l.received) + Number(p.quantity)) }
+              : l,
+          );
+          const done = lines.every((l) => pendingOf(l) === '0');
+          return { ...o, lines, status: done ? 'received' : o.status };
+        });
+        break;
+      }
+      case 'payment.record': {
+        const { billId, accountId, amount, occurredOn } = command.payload;
+        const bill = finance?.bills.find((b) => b.id === billId);
+        if (!finance || !bill) break;
+        const paid = addMoney(bill.paid, amount);
+        finance = {
+          ...finance,
+          bills: finance.bills.map((b) => (b.id === billId ? { ...b, paid } : b)),
+          accounts: cash(accountId, bill.direction === 'sale' ? amount : negate(amount)),
+        };
+        if (isPaid({ total: bill.total, paid }))
+          patch(tasks.find((t) => t.billId === billId && isOpen(t))?.id, {
+            status: 'done',
+            completedOn: occurredOn,
+          });
+        break;
+      }
+      case 'expense.record':
+        if (finance)
+          finance = {
+            ...finance,
+            accounts: cash(command.payload.accountId, negate(command.payload.amount)),
+          };
+        break;
       case 'pen.close': {
         const { lotId, endedOn, exitKg } = command.payload;
         penLots = penLots.map((l) =>
@@ -439,6 +494,8 @@ export function project(
     paddocks,
     feedings,
     penLots,
+    orders,
+    finance,
     cattle: cattle.filter((c) => c.heads !== 0),
     stock,
     tasks,

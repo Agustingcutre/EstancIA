@@ -47,7 +47,7 @@ export function FormDialog({
   };
   return (
     <dialog ref={ref} aria-labelledby={id} onCancel={onClose}>
-      <form onSubmit={(e) => void send(e)}>
+      <form onSubmit={(e) => void send(e)} onChange={() => setError(null)}>
         <h2 id={id}>{title}</h2>
         {children}
         {error && (

@@ -16,6 +16,7 @@ export default function Audit() {
   const when = new Intl.DateTimeFormat('es-AR', {
     dateStyle: 'short',
     timeStyle: 'short',
+    hourCycle: 'h23',
     ...(farm ? { timeZone: farm.timezone } : {}),
   });
   return (

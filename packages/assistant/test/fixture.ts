@@ -20,6 +20,7 @@ export const task = (n: number, t: Partial<Task>): Task => ({
   category: null,
   protocolId: null,
   planId: null,
+  billId: null,
   source: 'manual',
   estimated: false,
   remindDays: [7, 1, 0],
@@ -137,6 +138,9 @@ export const ctx: AssistantContext = {
     rations: [],
     feedings: [],
     penLots: [],
+    partners: [],
+    orders: [],
+    finance: null,
     protocols: [
       protocol,
       {

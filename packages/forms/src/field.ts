@@ -696,6 +696,9 @@ export function fieldSpecs({
   } satisfies Record<string, () => FormSpec>;
 }
 
+/** Un número del sistema como lo escribiría una persona: "12,345" no se confunde con doce mil. */
+const typed = (n: string) => n.replace('.', ',');
+
 /** Lo planificado, ya cargado en el formulario: se corrige lo que haya sido distinto. */
 export function fromPlan(planId: string, data: Snapshot): Values {
   const plan = data.workPlans.find((p) => p.id === planId);
@@ -704,13 +707,13 @@ export function fromPlan(planId: string, data: Snapshot): Values {
     plan: plan.id,
     crop: plan.cropId,
     kind: plan.kind,
-    area: String(Number(plan.areaHa)),
+    area: typed(String(Number(plan.areaHa))),
     ...(plan.machineId ? { machine: plan.machineId } : {}),
     ...(plan.contractor ? { contractor: plan.contractor } : {}),
     ...Object.fromEntries(
       plan.inputs.flatMap((x, i) => [
         [`item${i}`, x.itemId],
-        [`qty${i}`, times(x.perHa, plan.areaHa)],
+        [`qty${i}`, typed(times(x.perHa, plan.areaHa))],
       ]),
     ),
   };

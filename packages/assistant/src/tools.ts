@@ -54,6 +54,7 @@ import {
   kilosSaid,
   kg,
 } from './kit.ts';
+import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
 import { contentTokens, digitize, normalize } from './text.ts';
 
@@ -148,6 +149,7 @@ export function interpretTool(
   const plain = normalize(raw);
   const fresh =
     detectChute(plain, raw, ctx) ??
+    detectMoney(new Said(raw, plain, ctx), ctx) ??
     detectPens(new Said(raw, plain, ctx), ctx) ??
     detectField(new Said(raw, plain, ctx), ctx) ??
     detect(plain, raw);
@@ -156,7 +158,10 @@ export function interpretTool(
   let intent = fresh ?? (open ? (open.intent as Tool) : null);
   if (open?.asking && fresh && plain.split(' ').length <= 3) intent = open.intent as Tool;
   // Con una opción elegida tal cual, el texto puede parecer otra orden.
-  if (open?.asking === 'task' || open?.asking === 'protocol') intent = open.intent as Tool;
+  if (
+    ['task', 'protocol', 'line', 'bill', 'concept', 'vat', 'account'].includes(open?.asking ?? '')
+  )
+    intent = open!.intent as Tool;
   if (!intent) return null;
   const continuing =
     open !== undefined && intent === open.intent && (!fresh || open.asking !== undefined);
@@ -274,9 +279,7 @@ function enter(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
       },
     },
     `${s.reason === 'purchase' ? 'Compra recibida' : 'Existencia inicial'}: ${formatHeads(heads, category)} en ${paddockName(ctx, s.paddock)} (${herdName(ctx, s.herd)}), ${formatDate(occurredOn)}`,
-    s.reason === 'purchase'
-      ? ['El precio y el pago no los cargo: ese módulo todavía no está.']
-      : [],
+    s.reason === 'purchase' ? ['El precio y el pago van aparte, con la factura.'] : [],
   );
 }
 
@@ -313,7 +316,7 @@ function exit(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
     `${reason === 'sale' ? 'Venta' : 'Muerte'}: ${formatHeads(heads, category)}${animal ? `, caravana ${animal.visualTag ?? animal.eid}` : ''} de ${paddockName(ctx, s.paddock!)} (${herdName(ctx, s.herd!)}), ${formatDate(occurredOn)}`,
     reason === 'sale'
       ? [
-          'Registro la salida de la hacienda. Comprador, kilos, precio y cobro no los cargo: ese módulo todavía no está.',
+          'Registro la salida de la hacienda. El comprador, los kilos y el precio van en la factura, desde Compras y ventas.',
         ]
       : [],
   );
@@ -1262,4 +1265,5 @@ const TOOLS_BY_INTENT: Record<
   ...CHUTE_TOOLS,
   ...FIELD_TOOLS,
   ...PEN_TOOLS,
+  ...MONEY_TOOLS,
 };

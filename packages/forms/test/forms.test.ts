@@ -1,6 +1,15 @@
 import { describe as group, expect, it } from 'vitest';
 import type { Farm, Snapshot } from '@estancia/domain';
-import { decimal, describe, fromPlan, integer, resolve, specs } from '../src/index.ts';
+import {
+  decimal,
+  describe,
+  fromPlan,
+  integer,
+  resolve,
+  specs,
+  type FormSpec,
+  type Values,
+} from '../src/index.ts';
 
 const farm = {
   id: 'f',
@@ -41,6 +50,9 @@ const data = {
   rations: [],
   feedings: [],
   penLots: [],
+  partners: [],
+  orders: [],
+  finance: null,
 } as unknown as Snapshot;
 const all = specs({ data, farm });
 const names = (fields: { options?: readonly { label: string }[] | undefined } | undefined) =>
@@ -68,6 +80,10 @@ group('formularios compartidos', () => {
   it('lee números como se escriben acá', () => {
     expect(decimal('1.234,50')).toBe('1234.50');
     expect(decimal('2.5')).toBe('2.5');
+    expect(decimal('30.000')).toBe('30000');
+    expect(decimal('1.250.000')).toBe('1250000');
+    expect(decimal('0.250')).toBe('0.250');
+    expect(decimal('1234.567')).toBe('1234.567');
     expect(integer('1.200')).toBe(1200);
     expect(integer('')).toBeNaN();
   });
@@ -117,6 +133,101 @@ group('formularios de campo', () => {
   it('lo planificado llega precargado con el total por superficie', () => {
     expect(fromPlan('w', ready)).toMatchObject({ crop: 'k', area: '40', item0: 's', qty0: '3200' });
     expect(fromPlan('otro', ready)).toEqual({});
+  });
+});
+
+group('compras y finanzas', () => {
+  const [line, exit] = ['l', 'e'];
+  const money = {
+    ...data,
+    crops: [],
+    partners: [
+      { id: 'sur', name: 'Agro del Sur' },
+      { id: 'otro', name: 'Otro' },
+    ],
+    orders: [
+      {
+        id: 'o',
+        farmId: 'f',
+        partnerId: 'sur',
+        orderedOn: '2026-12-01',
+        currency: 'ARS',
+        status: 'open',
+        lines: [
+          {
+            id: line,
+            itemId: 'r',
+            quantity: '100',
+            unitPrice: '30000',
+            received: '40',
+            billed: '0',
+          },
+        ],
+      },
+    ],
+    items: [{ id: 'r', kind: 'forage', name: 'Rollo de alfalfa', unit: 'rollo' }],
+    finance: {
+      accounts: [
+        { id: 'ars', name: 'Banco', kind: 'bank', currency: 'ARS', balance: '100.00' },
+        { id: 'usd', name: 'Dólares', kind: 'cash', currency: 'USD', balance: '5.00' },
+      ],
+      bills: [
+        {
+          id: 'b',
+          direction: 'purchase',
+          partnerId: 'sur',
+          issuedOn: '2026-12-01',
+          currency: 'USD',
+          total: '50.00',
+          paid: '20.00',
+        },
+      ],
+      unbilled: [
+        { eventId: exit, farmId: 'f', occurredOn: '2026-12-02', category: 'novillo', heads: 40 },
+      ],
+      results: [],
+    },
+  } as unknown as Snapshot;
+  const forms = specs({ data: money, farm });
+  const build = (spec: FormSpec, values: Values) =>
+    spec.build(resolve(spec, { ...spec.initial, ...values }).current).payload as {
+      lines: object[];
+      [k: string]: unknown;
+    };
+  it('la factura de un pedido completa la cantidad y deja el IVA sin elegir', () => {
+    const spec = forms.bill({ direction: 'purchase' });
+    const p = build(spec, { partner: 'sur', order: 'o', net0: '3.000.000,00' });
+    expect(p.lines).toEqual([
+      { account: 'supplies', net: '3000000.00', vatRate: '', orderLineId: line, quantity: '100' },
+    ]);
+  });
+  it('al cambiar de proveedor deja de facturar el pedido del anterior', () => {
+    const p = build(forms.bill({ direction: 'purchase' }), {
+      partner: 'otro',
+      order: 'o',
+      net0: '10',
+      vat0: '21',
+    });
+    expect(p.lines).toMatchObject([{ net: '10', vatRate: '21' }]);
+    expect(p.lines[0]).not.toHaveProperty('orderLineId');
+  });
+  it('una venta de hacienda calcula el neto con kilos y precio', () => {
+    const p = build(forms.bill({ direction: 'sale' }), {
+      exit,
+      kilos: '16000',
+      price: '2500,50',
+      vat0: '10.5',
+    });
+    expect(p).toMatchObject({
+      direction: 'sale',
+      exitEventId: exit,
+      lines: [{ account: 'cattle_sale', net: '40008000.00', heads: 40, kilos: '16000' }],
+    });
+  });
+  it('un pago solo ofrece cuentas en la moneda de la factura', () => {
+    const { fields } = resolve(forms.payment({ direction: 'purchase' }), {});
+    expect(names(fields.find((f) => f.name === 'account'))).toEqual(['Dólares, US$\u00a05']);
+    expect(fields.find((f) => f.name === 'amount')?.hint).toBe('Quedan US$\u00a030');
   });
 });
 

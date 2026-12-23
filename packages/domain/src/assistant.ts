@@ -51,6 +51,16 @@ export const TOOLS = [
   'ration.create',
   'pen.open',
   'pen.close',
+  'partner.create',
+  'purchase.order',
+  'purchase.receive',
+  'purchase.query',
+  'bill.record',
+  'payment.record',
+  'expense.record',
+  'money.transfer',
+  'fx.record',
+  'finance.query',
 ] as const;
 export type Tool = (typeof TOOLS)[number];
 

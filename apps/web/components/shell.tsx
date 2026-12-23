@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   Bell,
+  Coins,
   CalendarDots,
   ClockCounterClockwise,
   CloudRain,
@@ -13,6 +14,7 @@ import {
   MapTrifold,
   Microphone,
   Plant,
+  Receipt,
   SunHorizon,
   Syringe,
   Tractor,
@@ -100,6 +102,20 @@ export function useSections() {
       { href: `${base}/mapa`, label: 'Mapa', icon: MapTrifold, show: true, count: 0 },
     ].filter((l) => l.show),
     admin: [
+      {
+        href: `${base}/compras`,
+        label: 'Compras y ventas',
+        icon: Receipt,
+        show: allowed('stock.read'),
+        count: 0,
+      },
+      {
+        href: `${base}/finanzas`,
+        label: 'Finanzas',
+        icon: Coins,
+        show: data.finance !== null,
+        count: 0,
+      },
       {
         href: `${base}/equipo`,
         label: 'Equipo',

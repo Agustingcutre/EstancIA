@@ -1,13 +1,13 @@
 # Estado
 
-Última actualización: 23/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De la fase 4 ya están lluvias manuales, maquinaria, insumos y labores agrícolas, con voz. La importación de planillas es solo de la web.
+Última actualización: 23/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De la fase 4 ya están lluvias manuales, maquinaria, insumos y labores agrícolas, con voz. De las fases 4 y 5, compras, ventas y finanzas: del pedido al pago, con libro diario, vencimientos en el calendario y costo por cultivo y por encierre. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                              | Resultado                                                        |
 | --------------------------------------------------------- | ---------------------------------------------------------------- |
-| `pnpm test`                                               | 337 de 337, con PostgreSQL 16 y PostGIS 3.4                      |
-| `pnpm test:e2e`                                           | 18 de 18 en Chromium: 12 de la web y 6 de la app en vista previa |
+| `pnpm test`                                               | 401 de 401, con PostgreSQL 16 y PostGIS 3.4                      |
+| `pnpm test:e2e`                                           | 20 de 20 en Chromium: 13 de la web y 7 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check`        | Sin errores                                                      |
 | Compilación de JavaScript de la app para Android y iPhone | Correcta                                                         |
 
@@ -15,8 +15,10 @@ No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supa
 
 ## Fallas encontradas y corregidas en esta etapa
 
-- Un insumo dicho por voz que no existía en el catálogo se descartaba en silencio. Ahora se rechaza y se explica.
-- Anular un registro no exigía el permiso del módulo que lo había cargado.
+- "30.000" escrito sin coma se leía como treinta. Ahora es treinta mil en todos los formularios.
+- Anular una factura o un pago dejaba ver importes en la historia a quien no tiene acceso a finanzas.
+- Preguntar por la ganancia de un cultivo no cargado respondía con el total del campo.
+- El aviso de error de un formulario quedaba a la vista después de corregir el dato.
 
 No quedan fallas graves conocidas abiertas.
 
@@ -25,7 +27,10 @@ No quedan fallas graves conocidas abiertas.
 - La importación carga caravanas y pesadas, no eventos sanitarios, ni completa la electrónica de una caravana ya registrada.
 - El tacto por caravana en la manga no actualiza solo el resumen del rodeo: la pantalla ofrece registrarlo.
 - El cambio de horómetro no está contemplado y los costos de labores no se cargan por voz.
-- El costo de alimentación por kilo todavía no se calcula: llega con compras. Las entregas en rollos o bolsones no tienen kilos, así que ese encierre queda sin consumo ni conversión.
+- **El costo por promedio ponderado está por confirmar con Agustín y su contador antes de usar datos reales** (decisión 23).
+- Finanzas no tiene notas de crédito, anticipos sin factura, cheques, conciliación bancaria, cierre de períodos, presupuesto ni plan de cuentas propio. Una factura se paga desde una cuenta de su misma moneda.
+- Imputar a un cultivo la factura de una labor que ya tenía costo lo cuenta dos veces: el formulario lo advierte.
+- Las entregas en rollos o bolsones no tienen kilos, así que ese encierre queda sin consumo ni conversión.
 - Un rodeo creado sin señal se usa recién al sincronizar.
 
 ## Bloqueos
@@ -42,6 +47,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Compras, ventas y finanzas, que completan los costos por lote y por kilo y los vencimientos del calendario.
+Traslados entre depósitos, stock mínimo y recuento; después, documentos y reportes.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

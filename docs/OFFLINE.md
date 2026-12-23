@@ -23,6 +23,8 @@ La app muestra el estado previsto: hacienda, tareas y stock ya incluyen lo carga
 
 Los avisos del calendario se programan en el teléfono, hasta 50 a la vez, a las 7 de la mañana. Incluyen lo propio y lo que nadie tomó.
 
+Recibir un pedido, pagar y registrar un gasto funcionan sin señal y mueven los saldos previstos. Pedidos y facturas nuevos se ven cuando el servidor los registra.
+
 La importación de planillas se hace solo en la web.
 
 **Falta:** mapas sin conexión y prueba en teléfonos reales.

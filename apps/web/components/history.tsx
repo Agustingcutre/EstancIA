@@ -27,6 +27,7 @@ export function History({ only }: { only: readonly string[] }) {
     day: '2-digit',
     month: '2-digit',
     hour: '2-digit',
+    hourCycle: 'h23',
     minute: '2-digit',
     timeZone: farm!.timezone,
   });

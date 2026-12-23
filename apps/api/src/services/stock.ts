@@ -118,25 +118,22 @@ export async function moveStock(run: Run, type: Move, p: Payload<Move>): Promise
   };
 }
 
-/** Un producto veterinario entra con lote y vencimiento, o no entra. */
-export async function receiveVeterinary(run: Run, p: Payload<'vet.receive'>): Promise<Outcome> {
-  const { ctx } = run;
-  const place = await getWarehouse(ctx, p.warehouseId);
-  const item = await getItem(ctx, p.itemId);
-  if (item.kind !== 'veterinary')
-    throw new DomainError('wrong_item_kind', `${item.name} no es un producto veterinario`);
-  if (isWholeUnit(item.unit) && Number(p.quantity) % 1 !== 0)
-    throw new DomainError('validation', `${item.name} se cuenta en unidades enteras`);
-  const today = todayIn(place.farm.timezone);
-  if (p.occurredOn > today) throw new DomainError('validation', 'La fecha no puede ser futura');
-  if (p.expiresOn < p.occurredOn)
-    throw new DomainError('batch_expired', `Ese lote venció el ${formatDate(p.expiresOn)}`);
-  const code = p.batch.toUpperCase();
+/** El lote de un producto veterinario, nuevo o ya conocido con el mismo vencimiento. */
+export async function ensureBatch(
+  ctx: TenantContext,
+  item: typeof t.item.$inferSelect,
+  said: string,
+  expiresOn: string,
+  occurredOn: string,
+) {
+  if (expiresOn < occurredOn)
+    throw new DomainError('batch_expired', `Ese lote venció el ${formatDate(expiresOn)}`);
+  const code = said.toUpperCase();
   let [batch] = await ctx.tx
     .select()
     .from(t.itemBatch)
     .where(and(eq(t.itemBatch.itemId, item.id), eq(t.itemBatch.code, code)));
-  if (batch && batch.expiresOn !== p.expiresOn)
+  if (batch && batch.expiresOn !== expiresOn)
     throw new DomainError(
       'validation',
       `El lote ${code} ya está cargado con vencimiento ${formatDate(batch.expiresOn)}. Revisá el envase.`,
@@ -149,10 +146,25 @@ export async function receiveVeterinary(run: Run, p: Payload<'vet.receive'>): Pr
         itemId: item.id,
         unit: item.unit,
         code,
-        expiresOn: p.expiresOn,
+        expiresOn,
       })
       .returning();
-  const summary = `Entrada de ${formatQuantity(p.quantity, item.unit)} (${item.name}, lote ${code}, vence ${formatDate(p.expiresOn)}) en ${place.warehouse.name}, ${formatDate(p.occurredOn)}`;
+  return batch!;
+}
+
+/** Un producto veterinario entra con lote y vencimiento, o no entra. */
+export async function receiveVeterinary(run: Run, p: Payload<'vet.receive'>): Promise<Outcome> {
+  const { ctx } = run;
+  const place = await getWarehouse(ctx, p.warehouseId);
+  const item = await getItem(ctx, p.itemId);
+  if (item.kind !== 'veterinary')
+    throw new DomainError('wrong_item_kind', `${item.name} no es un producto veterinario`);
+  if (isWholeUnit(item.unit) && Number(p.quantity) % 1 !== 0)
+    throw new DomainError('validation', `${item.name} se cuenta en unidades enteras`);
+  const today = todayIn(place.farm.timezone);
+  if (p.occurredOn > today) throw new DomainError('validation', 'La fecha no puede ser futura');
+  const batch = await ensureBatch(ctx, item, p.batch, p.expiresOn, p.occurredOn);
+  const summary = `Entrada de ${formatQuantity(p.quantity, item.unit)} (${item.name}, lote ${batch.code}, vence ${formatDate(p.expiresOn)}) en ${place.warehouse.name}, ${formatDate(p.occurredOn)}`;
   const eventId = await run.record(place.farm.id, summary);
   const [movement] = await ctx.tx
     .insert(t.stockMovement)
@@ -161,7 +173,7 @@ export async function receiveVeterinary(run: Run, p: Payload<'vet.receive'>): Pr
       farmId: place.farm.id,
       warehouseId: p.warehouseId,
       itemId: item.id,
-      batchId: batch!.id,
+      batchId: batch.id,
       itemKind: 'veterinary',
       unit: item.unit,
       quantity: p.quantity,
@@ -173,7 +185,7 @@ export async function receiveVeterinary(run: Run, p: Payload<'vet.receive'>): Pr
     .returning({ id: t.stockMovement.id });
   return {
     refId: movement!.id,
-    balance: await balance(ctx, p.warehouseId, item.id, batch!.id),
+    balance: await balance(ctx, p.warehouseId, item.id, batch.id),
     summary,
   };
 }
@@ -210,6 +222,11 @@ export async function reverse(run: Run, p: Payload<'stock.reverse'>): Promise<Ou
     throw new DomainError(
       'not_reversible',
       'Esa salida es de una entrega de alimento: anulá la entrega completa desde Pastoreo y corrales',
+    );
+  if (row.origin === 'purchase.receive')
+    throw new DomainError(
+      'not_reversible',
+      'Esa entrada es de un pedido: anulá la recepción desde Compras y ventas',
     );
   if (farm.status === 'archived')
     throw new DomainError('farm_archived', 'El campo está archivado y no admite movimientos');

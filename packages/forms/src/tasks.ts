@@ -66,6 +66,16 @@ export function recordFor(
       },
     };
   }
+  if (t.source === 'finance') {
+    const bill = data.finance?.bills.find((b) => b.id === t.billId);
+    if (!bill) return null;
+    return {
+      action: 'payment',
+      label: bill.direction === 'sale' ? 'Registrar cobro' : 'Registrar pago',
+      needs: 'finance.write',
+      preset: { direction: bill.direction, bill: bill.id },
+    };
+  }
   const record = RECORD[t.kind];
   if (!record) return null;
   const protocol = data.protocols.find((p) => p.id === t.protocolId);
@@ -88,6 +98,7 @@ const SOURCE: Record<Task['source'], string> = {
   machinery: 'Sale de un mantenimiento programado',
   farm_work: 'Sale de una labor planificada',
   grazing: 'Sale de los días de pastoreo del potrero',
+  finance: 'Sale del vencimiento de una factura',
   stock: 'Sale del vencimiento cargado en el inventario',
 };
 

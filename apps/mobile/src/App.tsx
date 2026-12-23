@@ -27,6 +27,7 @@ import {
   RainScreen,
   SuppliesScreen,
 } from './fieldwork';
+import { MoneyScreen, OrdersScreen } from './money';
 import { Form } from './Form';
 import { Icon } from './icons';
 import { Calendar, Health, Livestock, TaskDetail, Today, type Act } from './screens';
@@ -183,6 +184,8 @@ const MODULES = [
   ['Maquinaria', 'machine.read'],
   ['Lluvias', 'farm.read'],
   ['Insumos', 'stock.read'],
+  ['Pedidos', 'stock.read'],
+  ['Finanzas', 'finance.read'],
 ] as const;
 type Inner = (typeof MODULES)[number][0] | 'Pendientes';
 
@@ -339,6 +342,8 @@ function Main() {
     if (screen === 'Pastoreo y corrales') return <GrazingScreen act={act} />;
     if (screen === 'Agricultura') return <FarmingScreen act={act} onOpen={open} />;
     if (screen === 'Insumos') return <SuppliesScreen act={act} />;
+    if (screen === 'Pedidos') return <OrdersScreen act={act} />;
+    if (screen === 'Finanzas') return <MoneyScreen act={act} />;
     if (screen === 'Sanidad') return <Health act={act} onOpen={open} />;
     return <Today act={act} onOpen={open} onTalk={() => go('Asistente')} />;
   };

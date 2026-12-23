@@ -35,9 +35,15 @@ export interface FormSpec {
   recover?: (code: string) => Values | null;
 }
 
-/** "1.234,50" y "1234.50" llegan igual a la API. */
-export const decimal = (v = '') =>
-  v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v.trim();
+/**
+ * "1.234,50" y "1234.50" llegan igual a la API. "30.000" son treinta mil: un punto seguido de
+ * grupos de tres cifras separa miles, salvo que el número empiece en cero ("0.250").
+ */
+export const decimal = (v = '') => {
+  const n = v.trim();
+  if (n.includes(',')) return n.replace(/\./g, '').replace(',', '.');
+  return /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(n) ? n.replace(/\./g, '') : n;
+};
 export const integer = (v = '') => Number(v.replace(/\./g, '') || NaN);
 
 /** Los campos visibles y sus valores: si una elección cambia las opciones de otra, vale la primera. */

@@ -22,6 +22,8 @@ import * as t from '../schema.ts';
 import { getPlanning, listTasks } from './calendar.ts';
 import { listChutes } from './chute.ts';
 import { listFarming } from './farming.ts';
+import { hidesMoney } from './history.ts';
+import { getFinance, listOrders, listPartners } from './finance.ts';
 import { listFeeding, occupancyByPaddock } from './grazing.ts';
 import { standing } from './livestock.ts';
 import { listMachines } from './machinery.ts';
@@ -57,7 +59,7 @@ export const createOrganization = (
     return { id: r.rows[0]!.id };
   });
 
-const wholeOrg = (ctx: TenantContext) => {
+export const wholeOrg = (ctx: TenantContext) => {
   if (ctx.farmIds !== null)
     throw new DomainError(
       'forbidden',
@@ -292,6 +294,9 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
       ? await listFarming(ctx)
       : { campaigns: [], crops: [], workPlans: [], works: [] }),
     ...(seesCattle ? await listFeeding(ctx) : { rations: [], feedings: [], penLots: [] }),
+    partners: can(ctx.role, 'partner.write') || seesStock ? await listPartners(ctx) : [],
+    orders: seesStock ? await listOrders(ctx) : [],
+    finance: await getFinance(ctx),
     reproduction: seesCattle ? await reproStatus(ctx) : [],
     tasks: seesTasks ? await listTasks(ctx) : [],
     people: seesTasks
@@ -313,6 +318,7 @@ export async function listAudit(ctx: TenantContext): Promise<AuditEntry[]> {
     .select({ e: t.domainEvent, actorName: t.appUser.name })
     .from(t.domainEvent)
     .innerJoin(t.appUser, eq(t.appUser.id, t.domainEvent.actorId))
+    .where(ctx.farmIds === null ? undefined : hidesMoney(ctx))
     .orderBy(desc(t.domainEvent.revision))
     .limit(200);
   return rows.map(({ e, actorName }) => ({

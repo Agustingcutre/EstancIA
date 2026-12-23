@@ -17,6 +17,7 @@ import {
   createWarehouseSchema,
   DomainError,
   historySchema,
+  journalSchema,
   inviteSchema,
   memberSchema,
   meSchema,
@@ -33,6 +34,7 @@ import * as assistant from './services/assistant.ts';
 import * as org from './services/organization.ts';
 import { listNotifications, markRead } from './services/calendar.ts';
 import { executeCommand } from './services/commands.ts';
+import { listJournal } from './services/finance.ts';
 import { listHistory } from './services/history.ts';
 import { listMovements } from './services/stock.ts';
 import { createTranscriber, MAX_AUDIO_BYTES, sniffAudio, type Transcriber } from './speech.ts';
@@ -306,6 +308,9 @@ export function createApp({
     `${o}/farms/{farmId}/history`,
     { summary: 'Historia de hacienda, sanidad y reproducción', response: z.array(historySchema) },
     (c) => member(c, (ctx) => listHistory(ctx, uuidParam(c, 'farmId'))),
+  );
+  route('get', `${o}/journal`, { summary: 'Libro diario', response: z.array(journalSchema) }, (c) =>
+    member(c, listJournal),
   );
   route(
     'get',

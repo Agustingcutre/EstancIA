@@ -102,7 +102,10 @@ export function Form({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { fields, current } = resolve(spec, values);
-  const set = (key: string, value: string) => setValues((v) => ({ ...v, [key]: value }));
+  const set = (key: string, value: string) => {
+    setError(null);
+    setValues((v) => ({ ...v, [key]: value }));
+  };
   const firstEmpty = fields.find(
     (f) => !current[f.name] && !f.more && !f.optional && f.type !== 'select' && f.type !== 'checks',
   );

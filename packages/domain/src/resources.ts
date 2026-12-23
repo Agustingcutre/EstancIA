@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { planningSettingsSchema, taskSchema } from './calendar.ts';
 import { ITEM_KINDS, UNITS } from './catalog.ts';
 import { chuteSchema } from './chute.ts';
-import { CHANNELS, CURRENCIES } from './commands.ts';
+import { CHANNELS } from './commands.ts';
+import { financeSchema, orderSchema, partnerSchema } from './finance.ts';
+import { CURRENCIES } from './money.ts';
 import { campaignSchema, cropSchema, workPlanStateSchema, workSchema } from './farming.ts';
 import { polygonSchema } from './geometry.ts';
 import { feedingSchema, PADDOCK_USES, penLotSchema, rationSchema } from './grazing.ts';
@@ -249,6 +251,10 @@ export const snapshotSchema = z.object({
   rations: z.array(rationSchema),
   feedings: z.array(feedingSchema),
   penLots: z.array(penLotSchema),
+  partners: z.array(partnerSchema),
+  orders: z.array(orderSchema),
+  /** Null si el rol o el alcance no incluyen las finanzas. */
+  finance: financeSchema.nullable(),
   reproduction: z.array(reproStatusSchema),
   tasks: z.array(taskSchema),
   people: z.array(personSchema),

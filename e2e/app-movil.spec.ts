@@ -51,6 +51,7 @@ async function prepare(page: Page) {
   await page.getByLabel('Correo').fill(email);
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await expect(page.getByRole('heading', { name: 'Campo de prueba' })).toBeVisible();
+  return email;
 }
 const cut = (page: Page) => page.route('**/v1/**', (r) => r.abort());
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).click();
@@ -211,6 +212,74 @@ test('pastoreo sin señal: el traslado deja descansando el potrero', async ({ pa
   await page.getByRole('button', { name: 'Registrar traslado' }).click();
   await expect(page.getByText('Descansa hace 0 días')).toBeVisible();
   await expect(page.getByText('Con hacienda hace 0 días')).toBeVisible();
+  await page.unroute('**/v1/**');
+  await pending(page);
+  await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
+  await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
+});
+
+test('finanzas sin señal: pago y gasto bajan el saldo y se registran al volver', async ({
+  page,
+}) => {
+  const email = await prepare(page);
+  await page.evaluate(async (who) => {
+    const token = await fetch('/v1/auth/dev-login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: who }),
+    }).then((r) => r.json());
+    const call = async (path: string, body?: object) => {
+      const r = await fetch(`/v1${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token.token}` },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      if (!r.ok) throw new Error(`${path} ${r.status} ${await r.text()}`);
+      return r.json();
+    };
+    const { organizations } = await call('/me');
+    const o = `/organizations/${organizations[0].id}`;
+    const farmId = (await call(`${o}/sync`)).snapshot.farms[0].id;
+    const send = async (type: string, payload: object) =>
+      (
+        await call(`${o}/commands`, {
+          commandId: crypto.randomUUID(),
+          channel: 'web',
+          command: { type, payload },
+        })
+      ).refId;
+    const partnerId = await send('partner.create', { name: 'Agro de prueba' });
+    await send('account.open', {
+      name: 'Caja chica',
+      kind: 'cash',
+      currency: 'ARS',
+      openedOn: '2026-01-01',
+      openingBalance: '100000',
+    });
+    await send('bill.record', {
+      farmId,
+      direction: 'purchase',
+      partnerId,
+      issuedOn: '2026-01-10',
+      dueOn: '2026-01-20',
+      currency: 'ARS',
+      lines: [{ account: 'freight', net: '50000', vatRate: '21' }],
+    });
+  }, email);
+  await page.reload();
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Finanzas' }).click();
+  await expect(page.getByText('$ 100.000')).toBeVisible();
+  await cut(page);
+  await page.getByRole('button', { name: 'Registrar pago' }).click();
+  await page.getByLabel('Importe').fill('60.500');
+  await page.getByRole('button', { name: 'Registrar pago' }).click();
+  await expect(page.getByText('$ 39.500')).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar gasto' }).click();
+  await page.getByLabel('Importe').fill('9.500');
+  await page.getByLabel('¿En qué?').fill('Jornal');
+  await page.getByRole('button', { name: 'Registrar gasto' }).click();
+  await expect(page.getByText('$ 30.000')).toBeVisible();
   await page.unroute('**/v1/**');
   await pending(page);
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click();

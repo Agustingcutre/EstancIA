@@ -12,6 +12,7 @@ import {
 import type { AssistantContext } from './context.ts';
 import { extractDate } from './dates.ts';
 import { Said } from './kit.ts';
+import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
 import { WORKED } from './field.ts';
 import { contentTokens, digitize, normalize, singular } from './text.ts';
@@ -54,10 +55,6 @@ const FARMED = new RegExp(`${WORKED.source}|\\b(hectareas?|siembra|sembrar|culti
 
 const OTHER_TOPICS: readonly (readonly [RegExp, string])[] = [
   [/\b(dron|drone|video)\b/, 'EstancIA Vision'],
-  [
-    /\b(vendimos|venta|factura\w*|pagamos|cobramos|gastamos en|gastos?|gan(amos|ancias?)|margen|rentabilidad|deudas?|plata)\b/,
-    'ventas y finanzas',
-  ],
   [/\b(soja|maiz|trigo|girasol|sorgo|cebada)\b/, 'el stock de granos'],
   [
     /\b(vacun\w*|carbunclo|aftosa|brucelosis|antiparasit\w*|ivermectina)\b/,
@@ -145,7 +142,7 @@ const isForage = (intent: Draft['intent']) =>
 
 const declineTopic = (topic: string): Interpretation => ({
   kind: 'declined',
-  text: `Todavía no manejo ${topic}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, manga, calendario, lluvias, maquinaria, agricultura, insumos, pastoreo y corrales.`,
+  text: `Todavía no manejo ${topic}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, manga, calendario, lluvias, maquinaria, agricultura, insumos, pastoreo, corrales, compras y finanzas.`,
 });
 
 export function interpret(text: string, ctx: AssistantContext, draft?: Draft): Interpretation {
@@ -177,7 +174,10 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
   });
   // Los forrajes tienen su propio circuito: nunca se cruzan con hacienda ni sanidad.
   const penned =
-    (draft !== undefined && draft.intent in PEN_TOOLS && plain.split(' ').length <= 3) ||
+    (draft !== undefined &&
+      ((draft.intent in PEN_TOOLS && plain.split(' ').length <= 3) ||
+        draft.intent in MONEY_TOOLS)) ||
+    detectMoney(new Said(text, plain, ctx), ctx) !== null ||
     detectPens(new Said(text, plain, ctx), ctx) !== null;
   const forage =
     !penned &&

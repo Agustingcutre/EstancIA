@@ -18,6 +18,7 @@ import {
   type Snapshot,
 } from '@estancia/domain';
 import { fieldSpecs } from './field.ts';
+import { moneySpecs } from './money.ts';
 import { penSpecs } from './pens.ts';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
 
@@ -156,6 +157,7 @@ export function specs({
   return {
     ...fieldSpecs({ data, farm, newId }),
     ...penSpecs({ data, farm }),
+    ...moneySpecs({ data, farm }),
     receive: () => forage('forage.receive'),
     consume: () => forage('forage.consume'),
     vetReceive: () => ({
@@ -1045,7 +1047,7 @@ export function specs({
       submit: 'Anular registro',
       danger: true,
       intro:
-        'Hacienda, insumos y calendario vuelven atrás juntos. El registro original queda en la historia.',
+        'Hacienda, insumos, cuentas y calendario vuelven atrás juntos. El registro original queda en la historia.',
       initial: {},
       fields: () => [{ name: 'reason', label: '¿Qué pasó?' }],
       build: (v) => ({ type: 'record.reverse', payload: { eventId: v.event, reason: v.reason } }),

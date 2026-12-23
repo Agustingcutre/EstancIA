@@ -6,6 +6,19 @@ import {
   rationCreateSchema,
   rationRetireSchema,
 } from './grazing.ts';
+import {
+  accountOpenSchema,
+  billRecordSchema,
+  expenseRecordSchema,
+  fxRecordSchema,
+  moneyTransferSchema,
+  partnerCreateSchema,
+  paymentRecordSchema,
+  purchaseCloseSchema,
+  purchaseOrderSchema,
+  purchaseReceiveSchema,
+} from './finance.ts';
+import { CURRENCIES, moneySchema } from './money.ts';
 import { z } from 'zod';
 import {
   planningSettingsSchema,
@@ -69,9 +82,7 @@ const decimal = (intDigits: number, scale: number, message: string) =>
     .refine((v) => Number(v) > 0, 'Tiene que ser mayor que cero');
 
 export const quantitySchema = decimal(9, 3, 'Escribí una cantidad, por ejemplo 20 o 12.5');
-export const moneySchema = decimal(12, 2, 'Escribí un importe, por ejemplo 150000.50');
 export const dateSchema = z.iso.date('Escribí una fecha válida');
-export const CURRENCIES = ['ARS', 'USD'] as const;
 
 export const forageReceiveSchema = z
   .strictObject({
@@ -160,6 +171,16 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('feed.record', feedRecordSchema),
   command('pen.open', penOpenSchema),
   command('pen.close', penCloseSchema),
+  command('partner.create', partnerCreateSchema),
+  command('account.open', accountOpenSchema),
+  command('purchase.order', purchaseOrderSchema),
+  command('purchase.receive', purchaseReceiveSchema),
+  command('purchase.close', purchaseCloseSchema),
+  command('bill.record', billRecordSchema),
+  command('payment.record', paymentRecordSchema),
+  command('expense.record', expenseRecordSchema),
+  command('money.transfer', moneyTransferSchema),
+  command('fx.record', fxRecordSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
@@ -218,6 +239,16 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'feed.record': 'feed.write',
   'pen.open': 'cattle.write',
   'pen.close': 'cattle.write',
+  'partner.create': 'partner.write',
+  'account.open': 'finance.write',
+  'purchase.order': 'purchase.write',
+  'purchase.receive': 'stock.receive',
+  'purchase.close': 'purchase.write',
+  'bill.record': 'finance.write',
+  'payment.record': 'finance.write',
+  'expense.record': 'finance.write',
+  'money.transfer': 'finance.write',
+  'fx.record': 'finance.write',
 };
 
 export const commandEnvelopeSchema = z.strictObject({

@@ -1,0 +1,267 @@
+'use client';
+import {
+  formatDate,
+  formatHeads,
+  formatMoney,
+  formatQuantity,
+  isPaid,
+  LEDGER,
+  owed,
+  pendingOf,
+  todayIn,
+  type Bill,
+} from '@estancia/domain';
+import { useState } from 'react';
+import { useAct } from '@/components/actions';
+import { History } from '@/components/history';
+import { useOrg } from '@/lib/org';
+
+type Tab = 'orders' | 'purchase' | 'sale';
+
+export default function Trade() {
+  const { data, farm, allowed } = useOrg();
+  const act = useAct();
+  const [tab, setTab] = useState<Tab>('orders');
+  if (!farm) return <p className="notice">Primero agregá un campo desde Hoy.</p>;
+  if (!allowed('stock.read')) return <p className="notice">Tu rol no incluye compras ni ventas.</p>;
+  const today = todayIn(farm.timezone);
+  const { finance } = data;
+  const orders = data.orders.filter((o) => o.farmId === farm.id);
+  const partner = (id: string) => data.partners.find((p) => p.id === id)?.name ?? '';
+  const item = (id: string) => data.items.find((i) => i.id === id);
+  const canOrder = allowed('purchase.write') && data.items.length > 0;
+  const canBill = allowed('finance.write') && finance !== null;
+  const unbilled = finance?.unbilled.filter((x) => x.farmId === farm.id) ?? [];
+  const tabs: [Tab, string][] = [
+    ['orders', 'Pedidos'],
+    ...(finance
+      ? ([
+          ['purchase', 'Facturas de compra'],
+          ['sale', 'Facturas de venta'],
+        ] as [Tab, string][])
+      : []),
+  ];
+  const state = (b: Bill) => {
+    if (isPaid(b))
+      return <span className="tag good">{b.direction === 'sale' ? 'Cobrada' : 'Pagada'}</span>;
+    if (b.dueOn && b.dueOn < today) return <span className="tag bad">Vencida</span>;
+    return b.dueOn ? <span className="tag">Vence el {formatDate(b.dueOn)}</span> : null;
+  };
+  const primary =
+    data.partners.length === 0
+      ? allowed('partner.write') && (
+          <button className="primary" onClick={() => act('partner')}>
+            Agregar proveedor o comprador
+          </button>
+        )
+      : tab === 'orders'
+        ? canOrder && (
+            <button className="primary" onClick={() => act('order')}>
+              Cargar pedido
+            </button>
+          )
+        : canBill && (
+            <button className="primary" onClick={() => act('bill', { direction: tab })}>
+              Cargar factura
+            </button>
+          );
+  const list = (direction: 'purchase' | 'sale') => {
+    const bills = (finance?.bills ?? []).filter((b) => b.direction === direction);
+    if (bills.length === 0)
+      return (
+        <div className="empty">
+          <p>
+            {direction === 'purchase'
+              ? 'Acá van las facturas de tus proveedores, con su vencimiento y lo que falta pagar.'
+              : 'Acá van las facturas que emitís, con su vencimiento y lo que falta cobrar.'}
+          </p>
+        </div>
+      );
+    return (
+      <ul className="log wide">
+        {bills.map((b) => (
+          <li key={b.id}>
+            <div>
+              <h3>{partner(b.partnerId)}</h3>
+              <p className="small soft">
+                {b.number ? `${b.number}, ` : ''}
+                {formatDate(b.issuedOn)}. {b.lines.map((l) => LEDGER[l.account].name).join(', ')}
+              </p>
+              <p className="num">
+                <strong>{formatMoney(b.total, b.currency)}</strong>
+                {!isPaid(b) && Number(b.paid) > 0 && (
+                  <span className="soft small"> · quedan {formatMoney(owed(b), b.currency)}</span>
+                )}
+              </p>
+              {state(b)}
+            </div>
+            {canBill && !isPaid(b) && (
+              <div className="row act">
+                <button className="plain" onClick={() => act('payment', { direction, bill: b.id })}>
+                  {direction === 'sale' ? 'Registrar cobro' : 'Registrar pago'}
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+  return (
+    <>
+      <div className="head">
+        <div>
+          <h1>Compras y ventas</h1>
+          <p>Pedir, recibir, facturar y pagar son pasos separados.</p>
+        </div>
+        <div className="row">
+          {data.partners.length > 0 && allowed('partner.write') && (
+            <button onClick={() => act('partner')}>Agregar a la agenda</button>
+          )}
+          {primary}
+        </div>
+      </div>
+      {tabs.length > 1 && (
+        <div className="filters" role="group" aria-label="Qué mostrar">
+          {tabs.map(([id, label]) => (
+            <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === 'orders' &&
+        (orders.length === 0 ? (
+          <div className="empty">
+            <p>
+              Cargá lo que pediste y, cuando llegue, lo recibís desde acá. También podés decirle al
+              asistente «pedimos 100 rollos de alfalfa».
+            </p>
+          </div>
+        ) : (
+          <ul className="log wide">
+            {orders.map((o) => (
+              <li key={o.id}>
+                <div className="stack" style={{ gap: 6 }}>
+                  <div>
+                    <h3>{partner(o.partnerId)}</h3>
+                    <p className="small soft">
+                      Pedido el {formatDate(o.orderedOn)}
+                      {o.expectedOn && o.status === 'open'
+                        ? `, llega el ${formatDate(o.expectedOn)}`
+                        : ''}
+                    </p>
+                  </div>
+                  {o.lines.map((l) => {
+                    const i = item(l.itemId);
+                    if (!i) return null;
+                    const left = pendingOf(l);
+                    return (
+                      <div key={l.id} className="row">
+                        <p className="num">
+                          <strong>{formatQuantity(l.quantity, i.unit)}</strong> {i.name}
+                          {l.unitPrice && (
+                            <span className="soft"> a {formatMoney(l.unitPrice, o.currency)}</span>
+                          )}
+                          {left !== '0' && Number(l.received) > 0 && (
+                            <span className="soft small">
+                              {' '}
+                              · faltan {formatQuantity(left, i.unit)}
+                            </span>
+                          )}
+                        </p>
+                        {o.status === 'open' && left !== '0' && allowed('stock.receive') && (
+                          <button
+                            className="plain"
+                            onClick={() => act('orderReceive', { line: l.id })}
+                          >
+                            Recibir
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="row">
+                    <span
+                      className={
+                        o.status === 'received'
+                          ? 'tag good'
+                          : o.status === 'open' && o.expectedOn && o.expectedOn < today
+                            ? 'tag bad'
+                            : 'tag'
+                      }
+                    >
+                      {o.status === 'received'
+                        ? 'Recibido'
+                        : o.status === 'closed'
+                          ? 'Cerrado sin completar'
+                          : o.expectedOn && o.expectedOn < today
+                            ? 'Entrega atrasada'
+                            : 'Esperando entrega'}
+                    </span>
+                  </div>
+                </div>
+                <div className="row act">
+                  {canBill && o.lines.some((l) => Number(l.billed) < Number(l.quantity)) && (
+                    <button
+                      className="plain"
+                      onClick={() =>
+                        act('bill', {
+                          direction: 'purchase',
+                          partner: o.partnerId,
+                          order: o.id,
+                          currency: o.currency,
+                        })
+                      }
+                    >
+                      Cargar su factura
+                    </button>
+                  )}
+                  {o.status === 'open' && allowed('purchase.write') && (
+                    <button className="plain" onClick={() => act('orderClose', { order: o.id })}>
+                      Cerrar
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ))}
+      {tab === 'purchase' && list('purchase')}
+      {tab === 'sale' && (
+        <>
+          {unbilled.length > 0 && (
+            <section className="stack">
+              <h2>Salieron y falta la factura</h2>
+              <ul className="log wide">
+                {unbilled.map((x) => (
+                  <li key={x.eventId}>
+                    <div>
+                      <h3>{formatHeads(x.heads, x.category)}</h3>
+                      <p className="small soft">Salieron el {formatDate(x.occurredOn)}</p>
+                    </div>
+                    {canBill && data.partners.length > 0 && (
+                      <div className="row act">
+                        <button
+                          className="plain"
+                          onClick={() => act('bill', { direction: 'sale', exit: x.eventId })}
+                        >
+                          Cargar su factura
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {list('sale')}
+        </>
+      )}
+      <section className="stack">
+        <h2>Historia</h2>
+        <History only={['purchase', 'bill', 'payment', 'partner']} />
+      </section>
+    </>
+  );
+}

@@ -59,24 +59,37 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 | Raciones, entregas y consumo                            | Ration, Feeding          | `ration.create` (formulario), `feed.*` | Pastoreo y corrales | `grazing.test.ts`, `pens.test.ts`, `campo.spec.ts`                      | probado              |
 | Encierres: días, ganancia y conversión                  | PenLot                   | `pen.open`, `pen.close`                | Pastoreo y corrales | `grazing.test.ts`, `pens.test.ts`                                       | probado              |
 
+## Fases 4 y 5: compras, ventas y finanzas
+
+| Requisito                                     | Entidad       | Comando o herramienta de voz                                    | Pantalla              | Prueba                                                  | Estado                                        |
+| --------------------------------------------- | ------------- | --------------------------------------------------------------- | --------------------- | ------------------------------------------------------- | --------------------------------------------- |
+| Proveedores y compradores                     | Partner       | `partner.create`                                                | Compras y ventas      | `finance.test.ts`, `campo.spec.ts`                      | probado                                       |
+| Pedido, recepción parcial y cierre            | PurchaseOrder | `purchase.*`                                                    | Compras y ventas, app | `finance.test.ts`, `money.test.ts`, `campo.spec.ts`     | probado                                       |
+| Facturas de compra y venta                    | Bill          | `bill.record`                                                   | Compras y ventas      | `finance.test.ts`, `money.test.ts`, `campo.spec.ts`     | probado                                       |
+| Pagos, cobros y vencimientos en el calendario | Payment, Task | `payment.record`, consulta                                      | Finanzas, Calendario  | `finance.test.ts`, `campo.spec.ts`, `app-movil.spec.ts` | probado                                       |
+| Cajas, bancos, gastos y pases                 | Account       | `account.open` (formulario), `expense.record`, `money.transfer` | Finanzas              | `finance.test.ts`, `app-movil.spec.ts`                  | probado                                       |
+| Libro diario por partida doble                | JournalEntry  | `journal`                                                       | Finanzas, CSV         | `finance.test.ts`, `campo.spec.ts`                      | probado                                       |
+| Costo por cultivo, encierre e insumo          | derivado      | consulta                                                        | Finanzas              | `finance.test.ts`                                       | probado; método por confirmar con el contador |
+| Cotización del dólar                          | FxRate        | `fx.record`                                                     | Finanzas              | `finance.test.ts`                                       | probado, manual                               |
+
 ## Fases 2 a 7
 
-| Sección | Requisito                                                | Fase | Dificultad | Estado                          |
-| ------- | -------------------------------------------------------- | :--: | :--------: | ------------------------------- |
-| 6       | Intérprete con modelo de lenguaje                        |  2   |     4      | bloqueado: proveedor            |
-| 5.7     | Traslados entre depósitos, mínimos y recuento            |  2   |     3      | pendiente                       |
-| 5.6     | Órdenes, costos y margen por lote; stock de granos       |  4   |    3-4     | pendiente                       |
-| 5.8     | Infraestructura y cambio de horómetro                    |  4   |     3      | pendiente                       |
-| 5.2     | Costo de alimentación por kilo y disponibilidad de pasto |  2   |     3      | pendiente                       |
-| 5.5     | Misiones, carga de video y conteo                        |  3   |     4      | pendiente                       |
-| 5.5     | Estimación de peso                                       |  3   |     5+     | bloqueado: pesadas con imágenes |
-| 5.7     | Compras: orden, recepción, factura, pago                 |  4   |     4      | pendiente                       |
-| 5.10    | Ventas y transporte                                      |  4   |    3-4     | pendiente                       |
-| 5.12    | Documentos, notificaciones, reportes                     |  4   |     2      | pendiente                       |
-| 6       | WhatsApp                                                 |  4   |     3      | bloqueado: cuenta               |
-| 5.11    | Tesorería, contabilidad, costos                          |  5   |     5      | pendiente                       |
-| 5.10    | Marketplace y fletes                                     |  5   |    3-4     | pendiente                       |
-| 5.11    | ARCA y SENASA                                            |  5   |     5      | bloqueado: credenciales         |
-| 8       | Planes, prueba gratuita, cuotas, cobro                   |  6   |    3-4     | pendiente                       |
-| 10      | Rendimiento, restauración, auditoría de accesibilidad    |  6   |     3      | pendiente                       |
-| 9       | Validación con productores y encargados                  |  7   |     5      | pendiente                       |
+| Sección | Requisito                                                                               | Fase | Dificultad | Estado                          |
+| ------- | --------------------------------------------------------------------------------------- | :--: | :--------: | ------------------------------- |
+| 6       | Intérprete con modelo de lenguaje                                                       |  2   |     4      | bloqueado: proveedor            |
+| 5.7     | Traslados entre depósitos, mínimos y recuento                                           |  2   |     3      | pendiente                       |
+| 5.6     | Órdenes de labor, margen neto por lote y stock de granos                                |  4   |    3-4     | pendiente                       |
+| 5.8     | Infraestructura y cambio de horómetro                                                   |  4   |     3      | pendiente                       |
+| 5.2     | Disponibilidad de pasto                                                                 |  2   |     3      | pendiente                       |
+| 5.5     | Misiones, carga de video y conteo                                                       |  3   |     4      | pendiente                       |
+| 5.5     | Estimación de peso                                                                      |  3   |     5+     | bloqueado: pesadas con imágenes |
+| 5.7     | Cotizaciones de proveedores, notas de crédito, anticipos                                |  4   |     3      | pendiente                       |
+| 5.10    | Transporte, liquidaciones y reservas de venta                                           |  4   |    3-4     | pendiente                       |
+| 5.12    | Documentos, notificaciones, reportes                                                    |  4   |     2      | pendiente                       |
+| 6       | WhatsApp                                                                                |  4   |     3      | bloqueado: cuenta               |
+| 5.11    | Cheques, conciliación bancaria, cierre de períodos, presupuesto, plan de cuentas propio |  5   |     5      | pendiente                       |
+| 5.10    | Marketplace y fletes                                                                    |  5   |    3-4     | pendiente                       |
+| 5.11    | ARCA y SENASA                                                                           |  5   |     5      | bloqueado: credenciales         |
+| 8       | Planes, prueba gratuita, cuotas, cobro                                                  |  6   |    3-4     | pendiente                       |
+| 10      | Rendimiento, restauración, auditoría de accesibilidad                                   |  6   |     3      | pendiente                       |
+| 9       | Validación con productores y encargados                                                 |  7   |     5      | pendiente                       |

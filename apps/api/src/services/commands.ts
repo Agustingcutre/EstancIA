@@ -14,6 +14,7 @@ import * as t from '../schema.ts';
 import * as calendar from './calendar.ts';
 import * as chute from './chute.ts';
 import * as farming from './farming.ts';
+import * as finance from './finance.ts';
 import * as grazing from './grazing.ts';
 import * as health from './health.ts';
 import { reverseRecord } from './history.ts';
@@ -84,6 +85,16 @@ const HANDLERS: Handlers = {
   'feed.record': grazing.recordFeed,
   'pen.open': grazing.openPen,
   'pen.close': grazing.closePen,
+  'partner.create': finance.createPartner,
+  'account.open': finance.openAccount,
+  'purchase.order': finance.createOrder,
+  'purchase.receive': finance.receiveOrder,
+  'purchase.close': finance.closeOrder,
+  'bill.record': finance.recordBill,
+  'payment.record': finance.recordPayment,
+  'expense.record': finance.recordExpense,
+  'money.transfer': finance.transferMoney,
+  'fx.record': finance.recordRate,
 };
 
 function canonical(value: unknown): string {

@@ -38,6 +38,9 @@ const base = {
   rations: [],
   feedings: [],
   penLots: [],
+  partners: [],
+  orders: [],
+  finance: null,
   items: [],
   people: [],
 } as unknown as Snapshot;
@@ -137,6 +140,64 @@ describe('vista previa de lo cargado sin señal', () => {
       run({ type: 'task.complete', payload: { taskId: 't1', completedOn: '2026-12-23' } }).tasks[0]!
         .status,
     ).toBe('done'));
+});
+
+describe('compras y finanzas sin señal', () => {
+  const money = {
+    ...base,
+    orders: [
+      {
+        id: 'o',
+        status: 'open',
+        lines: [
+          { id: 'l', itemId: 'r', quantity: '100', received: '40', billed: '0', unitPrice: null },
+        ],
+      },
+    ],
+    finance: {
+      accounts: [{ id: 'a', name: 'Banco', kind: 'bank', currency: 'ARS', balance: '1000.00' }],
+      bills: [{ id: 'b', currency: 'ARS', direction: 'purchase', total: '300.00', paid: '100.00' }],
+      unbilled: [],
+      results: [],
+    },
+  } as unknown as Snapshot;
+  const after = (type: CommandBody['type'], payload: object, from = money) =>
+    project(from, [{ commandId: 'c', command: { type, payload } as unknown as CommandBody }]);
+
+  it('recibir descuenta lo pendiente del pedido', () => {
+    const s = after('purchase.receive', {
+      orderLineId: 'l',
+      warehouseId: 'w',
+      quantity: '60',
+      occurredOn: '2026-12-23',
+    });
+    expect(s.orders[0]!.lines[0]!.received).toBe('100');
+  });
+  it('pagar baja la deuda y el saldo; un gasto baja el saldo', () => {
+    const paid = after('payment.record', {
+      billId: 'b',
+      accountId: 'a',
+      amount: '200',
+      occurredOn: '2026-12-23',
+    });
+    expect(paid.finance!.bills[0]!.paid).toBe('300.00');
+    expect(paid.finance!.accounts[0]!.balance).toBe('800.00');
+    const spent = after('expense.record', {
+      farmId: 'f',
+      accountId: 'a',
+      category: 'labor',
+      amount: '50.5',
+      occurredOn: '2026-12-23',
+      description: 'Jornal',
+    });
+    expect(spent.finance!.accounts[0]!.balance).toBe('949.50');
+  });
+  it('quien no ve finanzas no rompe la vista', () => {
+    const blind = { ...money, finance: null } as unknown as Snapshot;
+    expect(
+      after('payment.record', { billId: 'b', accountId: 'a', amount: '1' }, blind).finance,
+    ).toBe(null);
+  });
 });
 
 describe('avisos programados en el teléfono', () => {
