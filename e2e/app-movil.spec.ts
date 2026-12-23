@@ -9,7 +9,10 @@ async function prepare(page: Page) {
     const call = async (path: string, body?: object, token?: string) => {
       const r = await fetch(`/v1${path}`, {
         method: body ? 'POST' : 'GET',
-        headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        headers: {
+          'content-type': 'application/json',
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (!r.ok) throw new Error(`${path} ${r.status}`);
@@ -19,7 +22,11 @@ async function prepare(page: Page) {
     const { id } = await call('/organizations', { name: 'App E2E', companyName: 'Empresa' }, token);
     const o = `/organizations/${id}`;
     const { snapshot } = await call(`${o}/sync`, undefined, token);
-    const farm = await call(`${o}/farms`, { companyId: snapshot.companies[0].id, name: 'Campo de prueba' }, token);
+    const farm = await call(
+      `${o}/farms`,
+      { companyId: snapshot.companies[0].id, name: 'Campo de prueba' },
+      token,
+    );
     await call(`${o}/warehouses`, { farmId: farm.id, name: 'Galpón norte' }, token);
     await call(`${o}/items`, { kind: 'forage', name: 'Rollo de alfalfa', unit: 'rollo' }, token);
   }, email);
@@ -53,7 +60,9 @@ test('sin señal: carga, cierra, reabre y se registra una sola vez', async ({ pa
   await expect(page.getByText('sin confirmar')).toHaveCount(0);
 });
 
-test('el asistente funciona sin señal y el rechazo del servidor queda a la vista', async ({ page }) => {
+test('el asistente funciona sin señal y el rechazo del servidor queda a la vista', async ({
+  page,
+}) => {
   await prepare(page);
   await cut(page);
   await tab(page, 'Asistente');

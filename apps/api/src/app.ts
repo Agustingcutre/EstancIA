@@ -4,10 +4,25 @@ import { bodyLimit } from 'hono/body-limit';
 import { z, ZodError, type ZodType } from 'zod';
 import { rulesInterpreter, type Interpreter } from '@estancia/assistant';
 import {
-  archiveFarmSchema, assistantRequestSchema, assistantResponseSchema, auditSchema, commandEnvelopeSchema,
-  commandResultSchema, createFarmSchema, createItemSchema, createOrganizationSchema, createPaddockSchema,
-  createWarehouseSchema, DomainError, inviteSchema, memberSchema, meSchema, movementSchema, syncResponseSchema,
-  updateMemberSchema, updatePaddockSchema,
+  archiveFarmSchema,
+  assistantRequestSchema,
+  assistantResponseSchema,
+  auditSchema,
+  commandEnvelopeSchema,
+  commandResultSchema,
+  createFarmSchema,
+  createItemSchema,
+  createOrganizationSchema,
+  createPaddockSchema,
+  createWarehouseSchema,
+  DomainError,
+  inviteSchema,
+  memberSchema,
+  meSchema,
+  movementSchema,
+  syncResponseSchema,
+  updateMemberSchema,
+  updatePaddockSchema,
 } from '@estancia/domain';
 import { createAuth } from './auth.ts';
 import type { Config } from './config.ts';
@@ -41,7 +56,10 @@ function limiter(max: number, windowMs: number) {
     const h = hits.get(key);
     if (!h || h.until < now) hits.set(key, { count: 1, until: now + windowMs });
     else if (++h.count > max)
-      throw new DomainError('rate_limited', 'Demasiados pedidos seguidos. Esperá un minuto y probá de nuevo.');
+      throw new DomainError(
+        'rate_limited',
+        'Demasiados pedidos seguidos. Esperá un minuto y probá de nuevo.',
+      );
   };
 }
 
@@ -93,11 +111,28 @@ export function createApp({
     else {
       const known = translateDbError(error);
       if (!known)
-        log({ level: 'error', requestId: c.get('requestId'), error: error.name, message: String((error.cause as Error)?.message ?? error.message).slice(0, 300) });
-      e = known ?? new DomainError('internal', 'Algo falló de nuestro lado. No se guardó nada; probá de nuevo.');
+        log({
+          level: 'error',
+          requestId: c.get('requestId'),
+          error: error.name,
+          message: String((error.cause as Error)?.message ?? error.message).slice(0, 300),
+        });
+      e =
+        known ??
+        new DomainError(
+          'internal',
+          'Algo falló de nuestro lado. No se guardó nada; probá de nuevo.',
+        );
     }
     return c.json(
-      { error: { code: e.code, message: e.message, details: e.details, requestId: c.get('requestId') } },
+      {
+        error: {
+          code: e.code,
+          message: e.message,
+          details: e.details,
+          requestId: c.get('requestId'),
+        },
+      },
       e.status,
     );
   });
@@ -107,7 +142,8 @@ export function createApp({
 
   const requireUser = async (c: Context<Env>) => {
     const header = c.req.header('authorization') ?? '';
-    if (!header.startsWith('Bearer ')) throw new DomainError('unauthenticated', 'Ingresá para continuar');
+    if (!header.startsWith('Bearer '))
+      throw new DomainError('unauthenticated', 'Ingresá para continuar');
     const who = await auth.verify(header.slice(7));
     return db.ensureUser(who.subject, who.email, who.name);
   };
@@ -119,7 +155,8 @@ export function createApp({
     }
   };
   /** La interfaz web se identifica; cualquier otra cosa cuenta como móvil. */
-  const channelOf = (c: Context<Env>) => (c.req.header('x-estancia-client') === 'mobile' ? 'mobile' : 'web');
+  const channelOf = (c: Context<Env>) =>
+    c.req.header('x-estancia-client') === 'mobile' ? 'mobile' : 'web';
 
   /** Registra una ruta en la aplicación y en OpenAPI con los mismos esquemas que la validan. */
   function route<B, R>(
@@ -134,11 +171,18 @@ export function createApp({
       summary: spec.summary,
       ...(spec.public ? {} : { security: [{ bearer: [] }] }),
       request: {
-        params: z.object(Object.fromEntries([...path.matchAll(/\{(\w+)\}/g)].map((m) => [m[1]!, z.string()]))),
-        ...(spec.body ? { body: { content: { 'application/json': { schema: spec.body } }, required: true } } : {}),
+        params: z.object(
+          Object.fromEntries([...path.matchAll(/\{(\w+)\}/g)].map((m) => [m[1]!, z.string()])),
+        ),
+        ...(spec.body
+          ? { body: { content: { 'application/json': { schema: spec.body } }, required: true } }
+          : {}),
       },
       responses: {
-        200: { description: 'Correcto', content: { 'application/json': { schema: spec.response } } },
+        200: {
+          description: 'Correcto',
+          content: { 'application/json': { schema: spec.response } },
+        },
         default: { description: 'Error con código y mensaje para la persona' },
       },
     });
@@ -157,12 +201,20 @@ export function createApp({
   const member = <T>(c: Context<Env>, fn: (ctx: TenantContext) => Promise<T>) =>
     db.asMember(c.get('userId'), uuidParam(c, 'orgId'), fn);
 
-  app.openAPIRegistry.registerComponent('securitySchemes', 'bearer', { type: 'http', scheme: 'bearer' });
-
-  route('get', '/health', { summary: 'Estado del servicio', response: okSchema, public: true }, async () => {
-    await db.pool.query('select 1');
-    return ok;
+  app.openAPIRegistry.registerComponent('securitySchemes', 'bearer', {
+    type: 'http',
+    scheme: 'bearer',
   });
+
+  route(
+    'get',
+    '/health',
+    { summary: 'Estado del servicio', response: okSchema, public: true },
+    async () => {
+      await db.pool.query('select 1');
+      return ok;
+    },
+  );
   route(
     'get',
     '/v1/capabilities',
@@ -190,72 +242,183 @@ export function createApp({
     );
   }
 
-  route('get', '/v1/me', { summary: 'Usuario y organizaciones', response: meSchema }, (c) => org.me(db, c.get('userId')));
-  route('post', '/v1/organizations', { summary: 'Crear organización y empresa', body: createOrganizationSchema, response: idSchema }, (c, b) =>
-    org.createOrganization(db, c.get('userId'), b));
-  route('post', '/v1/invitations/accept', { summary: 'Aceptar invitación', body: z.strictObject({ token: z.string().min(10).max(100) }), response: idSchema }, (c, b) =>
-    org.acceptInvitation(db, c.get('userId'), b.token));
+  route('get', '/v1/me', { summary: 'Usuario y organizaciones', response: meSchema }, (c) =>
+    org.me(db, c.get('userId')),
+  );
+  route(
+    'post',
+    '/v1/organizations',
+    { summary: 'Crear organización y empresa', body: createOrganizationSchema, response: idSchema },
+    (c, b) => org.createOrganization(db, c.get('userId'), b),
+  );
+  route(
+    'post',
+    '/v1/invitations/accept',
+    {
+      summary: 'Aceptar invitación',
+      body: z.strictObject({ token: z.string().min(10).max(100) }),
+      response: idSchema,
+    },
+    (c, b) => org.acceptInvitation(db, c.get('userId'), b.token),
+  );
 
   const o = '/v1/organizations/{orgId}';
-  route('get', `${o}/sync`, { summary: 'Datos operativos si cambiaron desde ?since=', response: syncResponseSchema }, (c) =>
-    db.asMember(c.get('userId'), uuidParam(c, 'orgId'), (ctx) => org.snapshot(ctx, c.req.query('since')), 'repeatable read'));
-  route('post', `${o}/farms`, { summary: 'Crear campo', body: createFarmSchema, response: idSchema }, (c, b) =>
-    member(c, (ctx) => org.createFarm(ctx, b, channelOf(c))));
-  route('post', `${o}/farms/{farmId}/archive`, { summary: 'Archivar campo (excepcional)', body: archiveFarmSchema, response: okSchema }, async (c, b) => {
-    await member(c, (ctx) => org.archiveFarm(ctx, uuidParam(c, 'farmId'), b));
-    return ok;
-  });
-  route('get', `${o}/farms/{farmId}/movements`, { summary: 'Movimientos de stock del campo', response: z.array(movementSchema) }, (c) =>
-    member(c, (ctx) => listMovements(ctx, uuidParam(c, 'farmId'))));
-  route('post', `${o}/paddocks`, { summary: 'Crear potrero', body: createPaddockSchema, response: idSchema }, (c, b) =>
-    member(c, (ctx) => org.createPaddock(ctx, b, channelOf(c))));
-  route('put', `${o}/paddocks/{paddockId}`, { summary: 'Cambiar contorno', body: updatePaddockSchema, response: okSchema }, async (c, b) => {
-    await member(c, (ctx) => org.updatePaddock(ctx, uuidParam(c, 'paddockId'), b.boundary, channelOf(c)));
-    return ok;
-  });
-  route('post', `${o}/warehouses`, { summary: 'Crear depósito', body: createWarehouseSchema, response: idSchema }, (c, b) =>
-    member(c, (ctx) => org.createWarehouse(ctx, b, channelOf(c))));
-  route('post', `${o}/items`, { summary: 'Agregar artículo al catálogo', body: createItemSchema, response: idSchema }, (c, b) =>
-    member(c, (ctx) => org.createItem(ctx, b, channelOf(c))));
-  route('post', `${o}/commands`, { summary: 'Ejecutar una operación. Repetir commandId no la duplica.', body: commandEnvelopeSchema, response: commandResultSchema }, (c, b) =>
-    member(c, (ctx) => executeCommand(ctx, b.commandId, b.channel, b.command)));
-  route('get', `${o}/audit`, { summary: 'Auditoría', response: z.array(auditSchema) }, (c) => member(c, org.listAudit));
-  route('get', `${o}/members`, { summary: 'Equipo', response: z.array(memberSchema) }, (c) => member(c, org.listMembers));
-  route('put', `${o}/members/{userId}`, { summary: 'Cambiar rol, campos o acceso', body: updateMemberSchema, response: okSchema }, async (c, b) => {
-    await member(c, (ctx) => org.updateMember(ctx, uuidParam(c, 'userId'), b));
-    return ok;
-  });
-  route('post', `${o}/invitations`, { summary: 'Invitar', body: inviteSchema, response: z.object({ token: z.string(), expiresAt: z.string() }) }, (c, b) =>
-    member(c, (ctx) => org.invite(ctx, b)));
+  route(
+    'get',
+    `${o}/sync`,
+    { summary: 'Datos operativos si cambiaron desde ?since=', response: syncResponseSchema },
+    (c) =>
+      db.asMember(
+        c.get('userId'),
+        uuidParam(c, 'orgId'),
+        (ctx) => org.snapshot(ctx, c.req.query('since')),
+        'repeatable read',
+      ),
+  );
+  route(
+    'post',
+    `${o}/farms`,
+    { summary: 'Crear campo', body: createFarmSchema, response: idSchema },
+    (c, b) => member(c, (ctx) => org.createFarm(ctx, b, channelOf(c))),
+  );
+  route(
+    'post',
+    `${o}/farms/{farmId}/archive`,
+    { summary: 'Archivar campo (excepcional)', body: archiveFarmSchema, response: okSchema },
+    async (c, b) => {
+      await member(c, (ctx) => org.archiveFarm(ctx, uuidParam(c, 'farmId'), b));
+      return ok;
+    },
+  );
+  route(
+    'get',
+    `${o}/farms/{farmId}/movements`,
+    { summary: 'Movimientos de stock del campo', response: z.array(movementSchema) },
+    (c) => member(c, (ctx) => listMovements(ctx, uuidParam(c, 'farmId'))),
+  );
+  route(
+    'post',
+    `${o}/paddocks`,
+    { summary: 'Crear potrero', body: createPaddockSchema, response: idSchema },
+    (c, b) => member(c, (ctx) => org.createPaddock(ctx, b, channelOf(c))),
+  );
+  route(
+    'put',
+    `${o}/paddocks/{paddockId}`,
+    { summary: 'Cambiar contorno', body: updatePaddockSchema, response: okSchema },
+    async (c, b) => {
+      await member(c, (ctx) =>
+        org.updatePaddock(ctx, uuidParam(c, 'paddockId'), b.boundary, channelOf(c)),
+      );
+      return ok;
+    },
+  );
+  route(
+    'post',
+    `${o}/warehouses`,
+    { summary: 'Crear depósito', body: createWarehouseSchema, response: idSchema },
+    (c, b) => member(c, (ctx) => org.createWarehouse(ctx, b, channelOf(c))),
+  );
+  route(
+    'post',
+    `${o}/items`,
+    { summary: 'Agregar artículo al catálogo', body: createItemSchema, response: idSchema },
+    (c, b) => member(c, (ctx) => org.createItem(ctx, b, channelOf(c))),
+  );
+  route(
+    'post',
+    `${o}/commands`,
+    {
+      summary: 'Ejecutar una operación. Repetir commandId no la duplica.',
+      body: commandEnvelopeSchema,
+      response: commandResultSchema,
+    },
+    (c, b) => member(c, (ctx) => executeCommand(ctx, b.commandId, b.channel, b.command)),
+  );
+  route('get', `${o}/audit`, { summary: 'Auditoría', response: z.array(auditSchema) }, (c) =>
+    member(c, org.listAudit),
+  );
+  route('get', `${o}/members`, { summary: 'Equipo', response: z.array(memberSchema) }, (c) =>
+    member(c, org.listMembers),
+  );
+  route(
+    'put',
+    `${o}/members/{userId}`,
+    { summary: 'Cambiar rol, campos o acceso', body: updateMemberSchema, response: okSchema },
+    async (c, b) => {
+      await member(c, (ctx) => org.updateMember(ctx, uuidParam(c, 'userId'), b));
+      return ok;
+    },
+  );
+  route(
+    'post',
+    `${o}/invitations`,
+    {
+      summary: 'Invitar',
+      body: inviteSchema,
+      response: z.object({ token: z.string(), expiresAt: z.string() }),
+    },
+    (c, b) => member(c, (ctx) => org.invite(ctx, b)),
+  );
 
-  route('post', `${o}/assistant/messages`, { summary: 'Mensaje al asistente', body: assistantRequestSchema, response: assistantResponseSchema }, (c, b) => {
-    assistantLimit(c.get('userId'));
-    return assistant.handleMessage(db, interpreter, c.get('userId'), uuidParam(c, 'orgId'), b);
-  });
-  route('post', `${o}/assistant/audio`, { summary: 'Transcribir audio (cuerpo binario). No registra nada ni guarda el audio.', response: z.object({ transcript: z.string() }) }, async (c) => {
-    assistantLimit(c.get('userId'));
-    await member(c, async (ctx) => ctx.require('stock.read'));
-    if (Number(c.req.header('content-length') ?? 0) > MAX_AUDIO_BYTES)
-      throw new DomainError('too_large', 'El audio es demasiado largo');
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for await (const chunk of c.req.raw.body ?? []) {
-      size += chunk.length;
-      if (size > MAX_AUDIO_BYTES) throw new DomainError('too_large', 'El audio es demasiado largo');
-      chunks.push(chunk);
-    }
-    const bytes = new Uint8Array(Buffer.concat(chunks));
-    const type = sniffAudio(bytes);
-    if (!type) throw new DomainError('validation', 'El archivo no es un audio reconocible');
-    return { transcript: await transcriber.transcribe(bytes, type.mime) };
-  });
-  route('post', `${o}/proposals/{proposalId}/confirm`, { summary: 'Confirmar propuesta', response: commandResultSchema }, (c) =>
-    member(c, (ctx) => assistant.confirmProposal(ctx, uuidParam(c, 'proposalId'))));
-  route('post', `${o}/proposals/{proposalId}/cancel`, { summary: 'Cancelar propuesta', response: okSchema }, async (c) => {
-    await member(c, (ctx) => assistant.cancelProposal(ctx, uuidParam(c, 'proposalId')));
-    return ok;
-  });
+  route(
+    'post',
+    `${o}/assistant/messages`,
+    {
+      summary: 'Mensaje al asistente',
+      body: assistantRequestSchema,
+      response: assistantResponseSchema,
+    },
+    (c, b) => {
+      assistantLimit(c.get('userId'));
+      return assistant.handleMessage(db, interpreter, c.get('userId'), uuidParam(c, 'orgId'), b);
+    },
+  );
+  route(
+    'post',
+    `${o}/assistant/audio`,
+    {
+      summary: 'Transcribir audio (cuerpo binario). No registra nada ni guarda el audio.',
+      response: z.object({ transcript: z.string() }),
+    },
+    async (c) => {
+      assistantLimit(c.get('userId'));
+      await member(c, async (ctx) => ctx.require('stock.read'));
+      if (Number(c.req.header('content-length') ?? 0) > MAX_AUDIO_BYTES)
+        throw new DomainError('too_large', 'El audio es demasiado largo');
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      for await (const chunk of c.req.raw.body ?? []) {
+        size += chunk.length;
+        if (size > MAX_AUDIO_BYTES)
+          throw new DomainError('too_large', 'El audio es demasiado largo');
+        chunks.push(chunk);
+      }
+      const bytes = new Uint8Array(Buffer.concat(chunks));
+      const type = sniffAudio(bytes);
+      if (!type) throw new DomainError('validation', 'El archivo no es un audio reconocible');
+      return { transcript: await transcriber.transcribe(bytes, type.mime) };
+    },
+  );
+  route(
+    'post',
+    `${o}/proposals/{proposalId}/confirm`,
+    { summary: 'Confirmar propuesta', response: commandResultSchema },
+    (c) => member(c, (ctx) => assistant.confirmProposal(ctx, uuidParam(c, 'proposalId'))),
+  );
+  route(
+    'post',
+    `${o}/proposals/{proposalId}/cancel`,
+    { summary: 'Cancelar propuesta', response: okSchema },
+    async (c) => {
+      await member(c, (ctx) => assistant.cancelProposal(ctx, uuidParam(c, 'proposalId')));
+      return ok;
+    },
+  );
 
-  app.doc31('/openapi.json', { openapi: '3.1.0', info: { title: 'EstancIA API', version: '0.1.0' } });
+  app.doc31('/openapi.json', {
+    openapi: '3.1.0',
+    info: { title: 'EstancIA API', version: '0.1.0' },
+  });
   return app;
 }

@@ -1,4 +1,11 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import type { NextConfig } from 'next';
+
+// El empaquetador no detecta el worker de MapLibre: se sirve como archivo propio, de la misma versión.
+const worker = createRequire(import.meta.url).resolve('maplibre-gl/dist/maplibre-gl-worker.mjs');
+mkdirSync(new URL('public/', import.meta.url), { recursive: true });
+copyFileSync(worker, new URL('public/maplibre-gl-worker.mjs', import.meta.url));
 
 const config: NextConfig = {
   transpilePackages: ['@estancia/domain', '@estancia/api-client'],

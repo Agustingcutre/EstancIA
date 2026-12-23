@@ -20,7 +20,10 @@ export const ERROR_CODES = [
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-const HTTP_STATUS: Record<ErrorCode, 400 | 401 | 403 | 404 | 409 | 410 | 413 | 422 | 429 | 500 | 502 | 503> = {
+const HTTP_STATUS: Record<
+  ErrorCode,
+  400 | 401 | 403 | 404 | 409 | 410 | 413 | 422 | 429 | 500 | 502 | 503
+> = {
   unauthenticated: 401,
   forbidden: 403,
   not_found: 404,

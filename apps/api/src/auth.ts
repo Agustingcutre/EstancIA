@@ -34,7 +34,13 @@ export function createAuth(config: Config): Auth {
       verify: (token) =>
         guard(async () =>
           identity(
-            (await jwtVerify(token, keys, { issuer, audience: 'authenticated', algorithms: ['ES256', 'RS256'] })).payload,
+            (
+              await jwtVerify(token, keys, {
+                issuer,
+                audience: 'authenticated',
+                algorithms: ['ES256', 'RS256'],
+              })
+            ).payload,
             'supabase',
           ),
         ),
@@ -44,7 +50,12 @@ export function createAuth(config: Config): Auth {
   const issuer = 'estancia-dev';
   return {
     verify: (token) =>
-      guard(async () => identity((await jwtVerify(token, secret, { issuer, algorithms: ['HS256'] })).payload, 'dev')),
+      guard(async () =>
+        identity(
+          (await jwtVerify(token, secret, { issuer, algorithms: ['HS256'] })).payload,
+          'dev',
+        ),
+      ),
     issueDevToken: (email) =>
       new SignJWT({ email: email.toLowerCase() })
         .setProtectedHeader({ alg: 'HS256' })

@@ -3,7 +3,10 @@ import { z } from 'zod';
 const position = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
 
 export const polygonSchema = z
-  .strictObject({ type: z.literal('Polygon'), coordinates: z.array(z.array(position).min(4)).min(1).max(20) })
+  .strictObject({
+    type: z.literal('Polygon'),
+    coordinates: z.array(z.array(position).min(4)).min(1).max(20),
+  })
   .refine(
     (p) =>
       p.coordinates.every((ring) => {

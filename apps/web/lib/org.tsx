@@ -1,8 +1,24 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { ApiError } from '@estancia/api-client';
-import { can, type Farm, type Item, type Me, type Permission, type Snapshot, type Warehouse } from '@estancia/domain';
+import {
+  can,
+  type Farm,
+  type Item,
+  type Me,
+  type Permission,
+  type Snapshot,
+  type Warehouse,
+} from '@estancia/domain';
 import { api, messageOf } from './api';
 
 interface OrgValue {
@@ -79,20 +95,32 @@ export function OrgProvider({ orgId, children }: { orgId: string; children: Reac
       <div className="gate">
         {problem ? (
           <div className="stack">
-            <p className="notice error" role="alert">{problem}</p>
+            <p className="notice error" role="alert">
+              {problem}
+            </p>
             <div className="row">
-              <button className="primary" onClick={() => void refresh()}>Reintentar</button>
-              <a className="button" href="/">Ir al inicio</a>
+              <button className="primary" onClick={() => void refresh()}>
+                Reintentar
+              </button>
+              <a className="button" href="/">
+                Ir al inicio
+              </a>
             </div>
           </div>
         ) : (
-          <p className="soft" role="status">Cargando el campo…</p>
+          <p className="soft" role="status">
+            Cargando el campo…
+          </p>
         )}
       </div>
     );
   return (
     <Context value={value}>
-      {problem && <p className="notice error" role="alert">{problem}. Lo que ves puede estar desactualizado.</p>}
+      {problem && (
+        <p className="notice error" role="alert">
+          {problem}. Lo que ves puede estar desactualizado.
+        </p>
+      )}
       {children}
     </Context>
   );

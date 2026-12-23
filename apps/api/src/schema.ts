@@ -1,6 +1,22 @@
-import { bigint, boolean, char, date, jsonb, numeric, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import {
-  CHANNELS, ITEM_KINDS, ROLES, UNITS, type CommandBody, type CommandResult,
+  bigint,
+  boolean,
+  char,
+  date,
+  jsonb,
+  numeric,
+  pgSchema,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import {
+  CHANNELS,
+  ITEM_KINDS,
+  ROLES,
+  UNITS,
+  type CommandBody,
+  type CommandResult,
 } from '@estancia/domain';
 
 /** Tipos para consultar. La fuente de verdad de la estructura es migrations/*.sql. */
@@ -26,7 +42,11 @@ export const organization = app.table('organization', {
   isDemo: boolean('is_demo').notNull(),
   revision: bigint('revision', { mode: 'bigint' }).notNull(),
 });
-export const company = app.table('company', { id: id(), orgId: orgId(), name: text('name').notNull() });
+export const company = app.table('company', {
+  id: id(),
+  orgId: orgId(),
+  name: text('name').notNull(),
+});
 export const membership = app.table('membership', {
   orgId: orgId(),
   userId: uuid('user_id').notNull(),
@@ -50,7 +70,9 @@ export const farm = app.table('farm', {
   companyId: uuid('company_id').notNull(),
   name: text('name').notNull(),
   timezone: text('timezone').notNull(),
-  status: text('status', { enum: ['active', 'archived'] }).notNull().default('active'),
+  status: text('status', { enum: ['active', 'archived'] })
+    .notNull()
+    .default('active'),
 });
 export const warehouse = app.table('warehouse', {
   id: id(),
@@ -86,7 +108,10 @@ export const domainEvent = app.table('domain_event', {
   commandId: uuid('command_id'),
   createdAt: createdAt(),
 });
-export const outbox = app.table('outbox', { eventId: uuid('event_id').primaryKey(), orgId: orgId() });
+export const outbox = app.table('outbox', {
+  eventId: uuid('event_id').primaryKey(),
+  orgId: orgId(),
+});
 export const stockMovement = app.table('stock_movement', {
   id: id(),
   orgId: orgId(),
@@ -123,6 +148,8 @@ export const proposal = app.table('proposal', {
   message: text('message').notNull(),
   command: jsonb('command').$type<CommandBody>().notNull(),
   summary: text('summary').notNull(),
-  status: text('status', { enum: ['pending', 'confirmed', 'cancelled'] }).notNull().default('pending'),
+  status: text('status', { enum: ['pending', 'confirmed', 'cancelled'] })
+    .notNull()
+    .default('pending'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });

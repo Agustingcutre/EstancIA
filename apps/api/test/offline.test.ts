@@ -30,7 +30,8 @@ class Phone {
     const db: SqlDriver = {
       exec: async (s) => this.sqlite.exec(s),
       run: async (s, p) => void this.sqlite.prepare(s).run(...p),
-      all: async <T>(s: string, p: (string | number | null)[]) => this.sqlite.prepare(s).all(...p) as T[],
+      all: async <T>(s: string, p: (string | number | null)[]) =>
+        this.sqlite.prepare(s).all(...p) as T[],
     };
     const api = createClient({
       baseUrl: '',
@@ -56,10 +57,18 @@ class Phone {
 let w: World;
 let dir: string;
 const phoneFor = async (email: string) => {
-  const token = ((await (await app.request('/v1/auth/dev-login', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }),
-  })).json()) as { token: string }).token;
-  const me = (await (await app.request('/v1/me', { headers: { authorization: `Bearer ${token}` } })).json()) as { id: string };
+  const token = (
+    (await (
+      await app.request('/v1/auth/dev-login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+    ).json()) as { token: string }
+  ).token;
+  const me = (await (
+    await app.request('/v1/me', { headers: { authorization: `Bearer ${token}` } })
+  ).json()) as { id: string };
   const p = new Phone(mkdtempSync(join(dir, 'p-')), token, me.id, w.orgId);
   await p.start();
   return p;
@@ -77,7 +86,9 @@ it('sin red y cerrando la aplicación, la carga llega una sola vez', async () =>
   await p.store.enqueue(w.receive('20'), 'Entrada de 20 rollos');
   expect(await p.store.sync()).toBe('offline');
   await p.restart();
-  expect(await p.store.queue()).toMatchObject([{ status: 'pending', summary: 'Entrada de 20 rollos' }]);
+  expect(await p.store.queue()).toMatchObject([
+    { status: 'pending', summary: 'Entrada de 20 rollos' },
+  ]);
   expect(await p.store.stock()).toMatchObject([{ confirmed: 0, pending: 20 }]);
   expect(await w.stock()).toBe(0);
   p.net = 'on';
@@ -115,7 +126,10 @@ it('dos teléfonos gastan los mismos rollos: entra uno y el otro ve el motivo', 
   expect(await b.store.sync()).toBe('synced');
   const queue = await b.store.queue();
   expect(queue).toHaveLength(1);
-  expect(queue[0]).toMatchObject({ status: 'rejected', problem: expect.stringContaining('hay 2 rollos') });
+  expect(queue[0]).toMatchObject({
+    status: 'rejected',
+    problem: expect.stringContaining('hay 2 rollos'),
+  });
   expect(await w.stock()).toBe(0);
   // Lo rechazado no altera el saldo que ve la persona, y puede reintentarse cuando haya stock.
   expect(await b.store.stock()).toMatchObject([{ confirmed: 0, pending: 0 }]);
@@ -138,7 +152,11 @@ it('acceso revocado: no registra lo encolado y borra la copia local', async () =
   const p = await phoneFor(rider.email);
   await p.store.sync();
   await p.store.enqueue(w.receive('5'), 'x');
-  await w.boss.must('PUT', `${w.base}/members/${await w.userId(rider)}`, { role: 'rider', farmIds: null, active: false });
+  await w.boss.must('PUT', `${w.base}/members/${await w.userId(rider)}`, {
+    role: 'rider',
+    farmIds: null,
+    active: false,
+  });
   expect(await p.store.sync()).toBe('no_access');
   expect(await p.store.snapshot()).toBeNull();
   expect(await p.store.queue()).toMatchObject([{ status: 'rejected' }]);
@@ -149,7 +167,11 @@ it('un cambio de rol baja en la sincronización siguiente', async () => {
   const rider = await w.join('rider');
   const p = await phoneFor(rider.email);
   await p.store.sync();
-  await w.boss.must('PUT', `${w.base}/members/${await w.userId(rider)}`, { role: 'readonly', farmIds: null, active: true });
+  await w.boss.must('PUT', `${w.base}/members/${await w.userId(rider)}`, {
+    role: 'readonly',
+    farmIds: null,
+    active: true,
+  });
   await p.store.sync();
   expect((await p.store.snapshot())!.data.role).toBe('readonly');
 });

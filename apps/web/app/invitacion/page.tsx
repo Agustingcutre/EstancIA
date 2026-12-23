@@ -28,8 +28,14 @@ export default function Invitation() {
         <p className="brand">EstancIA</p>
         <h1>Te invitaron a un equipo</h1>
         <p>Ingresá con el mismo correo al que llegó la invitación.</p>
-        {error && <p className="notice error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy} onClick={() => void accept()}>Aceptar invitación</button>
+        {error && (
+          <p className="notice error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="primary" disabled={busy} onClick={() => void accept()}>
+          Aceptar invitación
+        </button>
       </div>
     </div>
   );

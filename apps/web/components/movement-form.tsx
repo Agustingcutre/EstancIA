@@ -1,14 +1,23 @@
 'use client';
 import { useRef, useState } from 'react';
 import {
-  commandBodySchema, formatQuantity, isWholeUnit, todayIn, UNIT_LABELS, type CommandResult,
+  commandBodySchema,
+  formatQuantity,
+  isWholeUnit,
+  todayIn,
+  UNIT_LABELS,
+  type CommandResult,
 } from '@estancia/domain';
 import { api } from '@/lib/api';
 import { useOrg } from '@/lib/org';
 import { decimalText, FormDialog, text } from './form';
 
 /** Entrada o salida de forraje. Solo muestra campos que tienen sentido para un forraje. */
-export function MovementForm({ kind, onClose, onDone }: {
+export function MovementForm({
+  kind,
+  onClose,
+  onDone,
+}: {
   kind: 'forage.receive' | 'forage.consume';
   onClose: () => void;
   onDone: (r: CommandResult) => void;
@@ -21,7 +30,8 @@ export function MovementForm({ kind, onClose, onDone }: {
   const item = forages.find((i) => i.id === itemId);
   const entry = kind === 'forage.receive';
   const today = todayIn(farm!.timezone);
-  const available = data.stock.find((s) => s.itemId === itemId && s.warehouseId === warehouseId)?.quantity ?? '0';
+  const available =
+    data.stock.find((s) => s.itemId === itemId && s.warehouseId === warehouseId)?.quantity ?? '0';
 
   const submit = async (d: FormData) => {
     const cost = entry ? decimalText(d, 'cost') : '';
@@ -30,7 +40,8 @@ export function MovementForm({ kind, onClose, onDone }: {
     const command = commandBodySchema.parse({
       type: kind,
       payload: {
-        warehouseId, itemId,
+        warehouseId,
+        itemId,
         quantity: decimalText(d, 'quantity'),
         occurredOn: text(d, 'date'),
         ...(weight ? { unitWeightKg: weight } : {}),
@@ -46,23 +57,42 @@ export function MovementForm({ kind, onClose, onDone }: {
   };
 
   return (
-    <FormDialog title={entry ? 'Entrada de forraje' : 'Salida de forraje'} submit={entry ? 'Registrar entrada' : 'Registrar salida'} onSubmit={submit} onClose={onClose}>
+    <FormDialog
+      title={entry ? 'Entrada de forraje' : 'Salida de forraje'}
+      submit={entry ? 'Registrar entrada' : 'Registrar salida'}
+      onSubmit={submit}
+      onClose={onClose}
+    >
       <label>
         Forraje
         <select value={itemId} onChange={(e) => setItemId(e.target.value)}>
-          {forages.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+          {forages.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name}
+            </option>
+          ))}
         </select>
       </label>
       <label>
         Depósito
         <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
-          {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          {warehouses.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
+          ))}
         </select>
         {!entry && item && <span className="hint">Hay {formatQuantity(available, item.unit)}</span>}
       </label>
       <label>
         Cantidad{item ? ` (${UNIT_LABELS[item.unit].many})` : ''}
-        <input name="quantity" required inputMode={item && isWholeUnit(item.unit) ? 'numeric' : 'decimal'} autoComplete="off" autoFocus />
+        <input
+          name="quantity"
+          required
+          inputMode={item && isWholeUnit(item.unit) ? 'numeric' : 'decimal'}
+          autoComplete="off"
+          autoFocus
+        />
       </label>
       <label>
         Fecha
@@ -73,14 +103,29 @@ export function MovementForm({ kind, onClose, onDone }: {
         <div className="stack">
           {entry && (
             <>
-              <label>Peso de cada uno, en kg<input name="weight" inputMode="decimal" autoComplete="off" /></label>
+              <label>
+                Peso de cada uno, en kg
+                <input name="weight" inputMode="decimal" autoComplete="off" />
+              </label>
               <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'end' }}>
-                <label style={{ flex: 1 }}>Costo total<input name="cost" inputMode="decimal" autoComplete="off" /></label>
-                <label>Moneda<select name="currency"><option>ARS</option><option>USD</option></select></label>
+                <label style={{ flex: 1 }}>
+                  Costo total
+                  <input name="cost" inputMode="decimal" autoComplete="off" />
+                </label>
+                <label>
+                  Moneda
+                  <select name="currency">
+                    <option>ARS</option>
+                    <option>USD</option>
+                  </select>
+                </label>
               </div>
             </>
           )}
-          <label>Nota<input name="note" maxLength={300} /></label>
+          <label>
+            Nota
+            <input name="note" maxLength={300} />
+          </label>
         </div>
       </details>
     </FormDialog>

@@ -31,29 +31,59 @@ const me = await call<{ organizations: { isDemo: boolean }[] }>('GET', '/me');
 if (me.organizations.some((o) => o.isDemo)) {
   console.log(`La demo ya existe. Ingresá con ${email}`);
 } else {
-  const { id: orgId } = await call<Id>('POST', '/organizations', { name: 'Demo · Los Aromos', companyName: 'Empresa Demo' });
+  const { id: orgId } = await call<Id>('POST', '/organizations', {
+    name: 'Demo · Los Aromos',
+    companyName: 'Empresa Demo',
+  });
   const o = `/organizations/${orgId}`;
   const { snapshot } = await call<{ snapshot: { companies: Id[] } }>('GET', `${o}/sync`);
-  const { id: farmId } = await call<Id>('POST', `${o}/farms`, { companyId: snapshot.companies[0]!.id, name: 'Campo Demo Norte' });
+  const { id: farmId } = await call<Id>('POST', `${o}/farms`, {
+    companyId: snapshot.companies[0]!.id,
+    name: 'Campo Demo Norte',
+  });
   const [x, y] = [-60.02, -37.02];
   const box = (dx: number, dy: number) => ({
     type: 'Polygon',
-    coordinates: [[[x + dx, y + dy], [x + dx + 0.009, y + dy], [x + dx + 0.009, y + dy + 0.007], [x + dx, y + dy + 0.007], [x + dx, y + dy]]],
+    coordinates: [
+      [
+        [x + dx, y + dy],
+        [x + dx + 0.009, y + dy],
+        [x + dx + 0.009, y + dy + 0.007],
+        [x + dx, y + dy + 0.007],
+        [x + dx, y + dy],
+      ],
+    ],
   });
   await call('POST', `${o}/paddocks`, { farmId, name: 'Potrero 1', boundary: box(0, 0) });
   await call('POST', `${o}/paddocks`, { farmId, name: 'Potrero 7', boundary: box(0.01, 0) });
   await call('POST', `${o}/paddocks`, { farmId, name: 'El bajo' });
   const { id: north } = await call<Id>('POST', `${o}/warehouses`, { farmId, name: 'Galpón norte' });
   await call('POST', `${o}/warehouses`, { farmId, name: 'Galpón sur' });
-  const { id: alfalfa } = await call<Id>('POST', `${o}/items`, { kind: 'forage', name: 'Rollo de alfalfa', unit: 'rollo' });
+  const { id: alfalfa } = await call<Id>('POST', `${o}/items`, {
+    kind: 'forage',
+    name: 'Rollo de alfalfa',
+    unit: 'rollo',
+  });
   await call('POST', `${o}/items`, { kind: 'forage', name: 'Rollo de moha', unit: 'rollo' });
-  await call('POST', `${o}/items`, { kind: 'veterinary', name: 'Vacuna carbunclo (demo)', unit: 'dosis' });
+  await call('POST', `${o}/items`, {
+    kind: 'veterinary',
+    name: 'Vacuna carbunclo (demo)',
+    unit: 'dosis',
+  });
   const today = todayIn('America/Argentina/Buenos_Aires');
   const send = (type: string, quantity: string, daysAgo: number) =>
     call('POST', `${o}/commands`, {
       commandId: crypto.randomUUID(),
       channel: 'web',
-      command: { type, payload: { warehouseId: north, itemId: alfalfa, quantity, occurredOn: addDays(today, -daysAgo) } },
+      command: {
+        type,
+        payload: {
+          warehouseId: north,
+          itemId: alfalfa,
+          quantity,
+          occurredOn: addDays(today, -daysAgo),
+        },
+      },
     });
   await send('forage.receive', '60', 12);
   await send('forage.consume', '14', 3);

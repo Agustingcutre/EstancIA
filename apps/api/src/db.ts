@@ -81,7 +81,10 @@ export class Database {
           farmIds: m.farmIds,
           require(permission) {
             if (!can(m.role, permission))
-              throw new DomainError('forbidden', 'Tu rol no permite hacer esto. Pedíselo a quien administra la organización.');
+              throw new DomainError(
+                'forbidden',
+                'Tu rol no permite hacer esto. Pedíselo a quien administra la organización.',
+              );
           },
           async lock() {
             await tx.execute(sql`select 1 from app.organization where id = ${orgId} for update`);

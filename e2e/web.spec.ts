@@ -9,6 +9,7 @@ test('entrada, salida y corrección de rollos por formulario', async ({ page }) 
   const form = page.getByRole('dialog');
   // El error que originó la reconstrucción: el alta de forraje no puede ofrecer una vacuna.
   await expect(form.getByLabel('Forraje').locator('option')).toHaveText(['Rollo de alfalfa']);
+  await expect(form.getByLabel(/Cantidad/)).toBeFocused();
   await form.getByLabel(/Cantidad/).fill('2,5');
   await form.getByRole('button', { name: 'Registrar entrada' }).click();
   await expect(form.getByRole('alert')).toContainText('unidades enteras');
@@ -28,7 +29,11 @@ test('entrada, salida y corrección de rollos por formulario', async ({ page }) 
   await form.getByRole('button', { name: 'Registrar salida' }).click();
   await expect(page.getByRole('status')).toContainText('Quedan 15');
 
-  await page.getByRole('listitem').filter({ hasText: '−5 rollos' }).getByRole('button', { name: 'Corregir' }).click();
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: '−5 rollos' })
+    .getByRole('button', { name: 'Corregir' })
+    .click();
   await page.getByLabel('¿Qué pasó?').fill('eran del otro galpón');
   await page.getByRole('button', { name: 'Anular movimiento' }).click();
   await expect(page.getByText('Corrección de')).toBeVisible();
@@ -54,7 +59,9 @@ test('el asistente pregunta, resume, confirma y consulta', async ({ page }) => {
   await expect(box.getByText('Listo, quedó registrado')).toBeVisible();
   await expect(page.locator('.stock .qty')).toHaveText(/20/);
   await say('¿cuántos rollos quedan en el galpón sur?');
-  await expect(box.getByText(/20 rollos \(Rollo de alfalfa\) en Galpón sur, último movimiento/)).toBeVisible();
+  await expect(
+    box.getByText(/20 rollos \(Rollo de alfalfa\) en Galpón sur, último movimiento/),
+  ).toBeVisible();
   await say('Vacunamos 80 vaquillonas contra carbunclo');
   await expect(box.getByText('Todavía no manejo sanidad')).toBeVisible();
   await say('Usamos 3 rollos de alfalfa del galpón sur');
@@ -97,13 +104,27 @@ test('dibujar un potrero en el mapa calcula su superficie', async ({ page }) => 
   await page.getByRole('button', { name: 'Dibujar' }).click();
   await expect(page.locator('.map[data-ready]')).toBeVisible();
   const map = page.getByRole('application');
-  for (const position of [{ x: 100, y: 100 }, { x: 300, y: 100 }, { x: 300, y: 300 }]) {
+  const blank = await map.screenshot();
+  for (const position of [
+    { x: 100, y: 100 },
+    { x: 300, y: 100 },
+    { x: 300, y: 300 },
+  ]) {
     await map.click({ position });
     await page.waitForTimeout(350); // Dos toques seguidos serían un doble clic, que acerca el mapa.
   }
   await page.getByRole('button', { name: 'Guardar contorno' }).click();
   await expect(page.getByText(/ha según el contorno/)).toBeVisible();
-  await page.getByLabel('Importar contorno de Potrero 7').setInputFiles({ name: 'x.geojson', mimeType: 'application/json', buffer: Buffer.from('{"type":"Point"}') });
+  // Con el trazo ya cerrado, solo el potrero guardado puede cambiar la imagen del mapa.
+  await expect.poll(async () => (await map.screenshot()).equals(blank)).toBe(false);
+  await page.reload();
+  await expect(page.locator('.map[data-ready]')).toBeVisible();
+  await expect.poll(async () => (await map.screenshot()).equals(blank)).toBe(false);
+  await page.getByLabel('Importar contorno de Potrero 7').setInputFiles({
+    name: 'x.geojson',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"type":"Point"}'),
+  });
   await expect(page.getByRole('alert').filter({ hasText: 'un solo polígono' })).toBeVisible();
 });
 
@@ -113,7 +134,14 @@ test('si se corta el servidor, avisa y no pierde lo escrito', async ({ page }) =
   const form = page.getByRole('dialog');
   await form.getByLabel(/Cantidad/).fill('20');
   // El servidor registra, pero la respuesta no llega. Reintentar no puede duplicar.
-  await page.route('**/commands', async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
+  await page.route(
+    '**/commands',
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
   await form.getByRole('button', { name: 'Registrar entrada' }).click();
   await expect(form.getByRole('alert')).toContainText('Sin conexión');
   await expect(form.getByLabel(/Cantidad/)).toHaveValue('20');

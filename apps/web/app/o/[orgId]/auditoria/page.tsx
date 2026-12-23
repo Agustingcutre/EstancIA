@@ -13,18 +13,35 @@ export default function Audit() {
   useEffect(() => {
     api.audit(orgId).then(setEntries, (e) => setProblem(messageOf(e)));
   }, [orgId, data.revision]);
-  const when = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short', ...(farm ? { timeZone: farm.timezone } : {}) });
+  const when = new Intl.DateTimeFormat('es-AR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    ...(farm ? { timeZone: farm.timezone } : {}),
+  });
   return (
     <>
       <h1>Auditoría</h1>
       <p className="soft">Los últimos 200 cambios. No se pueden editar ni borrar.</p>
-      {problem && <p className="notice error" role="alert">{problem}</p>}
-      {!entries && !problem && <p className="soft" role="status">Cargando…</p>}
+      {problem && (
+        <p className="notice error" role="alert">
+          {problem}
+        </p>
+      )}
+      {!entries && !problem && (
+        <p className="soft" role="status">
+          Cargando…
+        </p>
+      )}
       <ul className="log">
         {entries?.map((e) => (
           <li key={e.id}>
             <span className="when soft small num">{when.format(new Date(e.createdAt))}</span>
-            <div><p>{e.summary}</p><p className="soft small">{e.actorName}, por {CHANNEL[e.channel]}</p></div>
+            <div>
+              <p>{e.summary}</p>
+              <p className="soft small">
+                {e.actorName}, por {CHANNEL[e.channel]}
+              </p>
+            </div>
           </li>
         ))}
       </ul>

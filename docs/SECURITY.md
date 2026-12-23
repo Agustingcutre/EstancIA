@@ -1,0 +1,23 @@
+# Seguridad
+
+| Riesgo                                | Control                                                                                   | Prueba                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Ver datos de otra organización        | RLS exige pertenencia activa, además del control de la API                                | `platform.test.ts`, por API y directo en la base |
+| Acceso por campo                      | `farm_allowed()` en las políticas                                                         | recorredor limitado a un campo                   |
+| Escalar permisos                      | Nadie nombra propietarios sin serlo; invitación atada al correo, de un uso y 7 días       | invitaciones y roles                             |
+| Acceso revocado                       | Se comprueba la pertenencia en cada pedido; el teléfono borra su copia al sincronizar     | `platform.test.ts`, `offline.test.ts`            |
+| Reescribir la historia                | El usuario de la API no tiene DELETE, ni UPDATE sobre eventos y movimientos               | intento directo en la base                       |
+| Doble registro                        | `commandId` único por organización y contenido verificado                                 | 20 envíos en paralelo                            |
+| Confirmar una propuesta ajena o vieja | Atada a persona, organización y contenido; vence a los 10 minutos; se revalida el permiso | `stock.test.ts`                                  |
+| Robo de sesión en la web              | Cookie HttpOnly, SameSite=Strict, encabezado propio obligatorio                           |                                                  |
+| Archivos disfrazados                  | Tipo por contenido y tope de 10 MB. El audio no se guarda                                 | audio                                            |
+| Teléfono perdido                      | SQLCipher con clave en el llavero; sin SQLCipher, la app se niega a abrir                 | **falta probar en un teléfono**                  |
+| Registros con datos sensibles         | Solo método, ruta, estado y duración                                                      |                                                  |
+
+## Antes de producción
+
+- Conectar Supabase Auth con confirmación de correo obligatoria: aceptar invitaciones depende de que el correo sea de quien ingresa. Sumar MFA para propietario y administración.
+- Límite de pedidos compartido entre instancias.
+- Política de contenido (CSP) en la web.
+- Copias de seguridad y restauración ensayada, alertas y rotación de claves.
+- Revisión de seguridad externa.

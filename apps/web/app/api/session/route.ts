@@ -12,7 +12,10 @@ export async function POST(request: Request) {
       body: await request.text(),
     });
   } catch {
-    return Response.json({ error: { code: 'internal', message: 'El servidor no responde. Probá en un momento.' } }, { status: 502 });
+    return Response.json(
+      { error: { code: 'internal', message: 'El servidor no responde. Probá en un momento.' } },
+      { status: 502 },
+    );
   }
   const data = (await r.json()) as { token?: string };
   if (!r.ok || !data.token) return Response.json(data, { status: r.status });

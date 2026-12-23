@@ -19,7 +19,10 @@ export async function openDatabase(): Promise<SqlDriver> {
   const db = await openDatabaseAsync('estancia.db');
   if (Platform.OS !== 'web') {
     const cipher = await db.getFirstAsync('PRAGMA cipher_version');
-    if (!cipher) throw new Error('Esta instalación no puede cifrar los datos del teléfono. Instalá una versión oficial.');
+    if (!cipher)
+      throw new Error(
+        'Esta instalación no puede cifrar los datos del teléfono. Instalá una versión oficial.',
+      );
     await db.execAsync(`PRAGMA key = "x'${await databaseKey()}'"`);
   }
   return {

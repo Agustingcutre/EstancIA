@@ -12,23 +12,36 @@ export function QuickActions({ onDone }: { onDone?: () => void }) {
   if (warehouses.length === 0 || forages.length === 0)
     return (
       <p className="notice">
-        Para registrar forraje falta {warehouses.length === 0 ? 'un depósito en este campo' : 'un forraje en el catálogo'}.
+        Para registrar forraje falta{' '}
+        {warehouses.length === 0 ? 'un depósito en este campo' : 'un forraje en el catálogo'}.
         {allowed('warehouse.write') ? ' Agregalo desde Inventario.' : ' Pedíselo al encargado.'}
       </p>
     );
   return (
     <div className="stack">
       <div className="row">
-        {allowed('stock.receive') && <button className="primary" onClick={() => setOpen('forage.receive')}>Entrada de rollos</button>}
-        {allowed('stock.consume') && <button onClick={() => setOpen('forage.consume')}>Salida de rollos</button>}
+        {allowed('stock.receive') && (
+          <button className="primary" onClick={() => setOpen('forage.receive')}>
+            Entrada de rollos
+          </button>
+        )}
+        {allowed('stock.consume') && (
+          <button onClick={() => setOpen('forage.consume')}>Salida de rollos</button>
+        )}
       </div>
-      {message && <p className="notice good" role="status">{message}</p>}
+      {message && (
+        <p className="notice good" role="status">
+          {message}
+        </p>
+      )}
       {open && (
         <MovementForm
           kind={open}
           onClose={() => setOpen(null)}
           onDone={(r) => {
-            setMessage(`Registrado. ${r.summary}. Quedan ${Number(r.balance).toLocaleString('es-AR')}.`);
+            setMessage(
+              `Registrado. ${r.summary}. Quedan ${Number(r.balance).toLocaleString('es-AR')}.`,
+            );
             onDone?.();
           }}
         />

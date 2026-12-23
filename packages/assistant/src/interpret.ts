@@ -45,6 +45,8 @@ const CONSUME =
 const QUERY = /\b(cuant[oa]s?|que stock|cual es el stock|decime el stock|quedan?|tenemos|hay)\b/;
 const NEGATED =
   /\b(no|nunca|tampoco)( (me|le|lo|los|las|la|se|te|nos))*( (hay que|vayas a|quiero que|quiero))? (agreg|carg|cargu|sum|entr|ingres|lleg|recib|guard|us|gast|consum|sac|saq|dimos|repart|descont|suministr)\w*/;
+const DOUBT = /\bno se (si|cuant)/;
+const PLAN = /\b(hay que|(tengo|tenemos|tienen) que|(voy|vamos|van|va) a|falta|faltan)\b/;
 const CANCEL = /^(no )?(cancela\w*|olvidate|dejalo|deja|nada|no importa|para)( todo| eso)?$/;
 const PURCHASE = /\b(compramos|compre|compraron)\b/;
 const MONEY = /(\$|\busd\b)\s*\d+(\.\d+)?|\b\d+(\.\d+)? ?(mil )?(pesos|dolares|usd)\b/g;
@@ -126,7 +128,10 @@ function matchItem(text: string, items: readonly Item[], known?: Unit): Match<It
 
 /** Números que hablan de cantidad, sin los que forman parte de un lugar ("potrero 7"). */
 function quantities(text: string): string[] {
-  const clean = text.replace(/\b(galpon|deposito|potrero|lote|silo|tinglado|campo|ruta) \d+\b/g, ' ');
+  const clean = text.replace(
+    /\b(galpon|deposito|potrero|lote|silo|tinglado|campo|ruta) \d+\b/g,
+    ' ',
+  );
   return [...new Set(clean.match(/\b\d+(\.\d+)?\b/g) ?? [])];
 }
 
@@ -138,9 +143,15 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
   if (NEGATED.test(plain))
     return { kind: 'declined', text: 'Entendí que no hay que registrarlo. No guardé nada.' };
 
+  if (DOUBT.test(plain))
+    return {
+      kind: 'declined',
+      text: 'Cuando lo confirmes, decímelo y lo registro. No guardé nada.',
+    };
+
   const receive = RECEIVE.test(plain);
   const consume = CONSUME.test(plain);
-  const query = QUERY.test(plain) && !receive;
+  const query = QUERY.test(plain) && !receive && !consume;
   const fresh = receive || consume || query;
   const previous = fresh ? undefined : draft;
 
@@ -158,8 +169,21 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
         kind: 'declined',
         text: 'Una compra no suma stock hasta que llega. Cuando la recibas, decime por ejemplo "llegaron 20 rollos de alfalfa al galpón".',
       };
+    if ((receive || consume) && /\bcuant/.test(plain))
+      return {
+        kind: 'declined',
+        text: 'Por ahora respondo cuánto queda, no cuánto entró o salió. Esos movimientos están en Inventario.',
+      };
+    if ((receive || consume) && PLAN.test(plain))
+      return {
+        kind: 'declined',
+        text: 'Registro lo que ya pasó, no lo que está por hacerse. No guardé nada.',
+      };
     if (receive && consume)
-      return { kind: 'declined', text: 'Decime una operación por vez, así no confundo cantidades.' };
+      return {
+        kind: 'declined',
+        text: 'Decime una operación por vez, así no confundo cantidades.',
+      };
     if (!fresh)
       return {
         kind: 'declined',
@@ -180,7 +204,7 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
 
   const intent: Draft['intent'] = previous
     ? previous.intent
-    : query && !(consume && !/\bcuant/.test(plain))
+    : query
       ? 'stock.query'
       : receive
         ? 'forage.receive'
@@ -218,7 +242,11 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
         text: 'Por ahora respondo con el stock actual, no con el de otra fecha. Los movimientos anteriores están en Inventario.',
       };
     if (item.kind === 'unknown')
-      return ask('item', 'No encontré ese forraje en el catálogo. ¿Cuál querés consultar?', names(ctx.items));
+      return ask(
+        'item',
+        'No encontré ese forraje en el catálogo. ¿Cuál querés consultar?',
+        names(ctx.items),
+      );
     if (warehouse.kind === 'unknown' || warehouse.kind === 'many')
       return ask('warehouse', '¿De qué depósito?', names(ctx.warehouses));
     const itemIds = next.itemId
@@ -240,7 +268,8 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
   let numeric = working;
   if (warehouse.kind === 'one')
     for (const w of warehouse.words)
-      if (/^\d+$/.test(w)) numeric = numeric.replace(new RegExp(`\\b${w}\\b(?! (rollo|fardo|bolson|kilo|kg))`), ' ');
+      if (/^\d+$/.test(w))
+        numeric = numeric.replace(new RegExp(`\\b${w}\\b(?! (rollo|fardo|bolson|kilo|kg))`), ' ');
   let weight: string | undefined;
   const weightRe = /\b(rollos?|fardos?|bolson(?:es)?)\b(.*?)\bde (\d+(?:\.\d+)?) ?(?:kilos?|kg)\b/;
   const w = weightRe.exec(numeric);

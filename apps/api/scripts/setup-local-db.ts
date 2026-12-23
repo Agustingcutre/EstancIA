@@ -3,8 +3,10 @@ import { migrate } from './migrations.ts';
 
 /** Crea la base y el usuario de la API para trabajo local. No borra una base existente. */
 const { ADMIN_DATABASE_URL: admin, MIGRATION_DATABASE_URL: owner, DATABASE_URL: api } = process.env;
-if (!admin || !owner || !api) throw new Error('Faltan ADMIN_DATABASE_URL, MIGRATION_DATABASE_URL o DATABASE_URL');
-if (process.env.NODE_ENV === 'production') throw new Error('Este comando es solo para trabajo local');
+if (!admin || !owner || !api)
+  throw new Error('Faltan ADMIN_DATABASE_URL, MIGRATION_DATABASE_URL o DATABASE_URL');
+if (process.env.NODE_ENV === 'production')
+  throw new Error('Este comando es solo para trabajo local');
 
 const target = new URL(owner).pathname.slice(1);
 const login = new URL(api);

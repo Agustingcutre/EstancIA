@@ -2,8 +2,16 @@ import { createHash } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
-  can, DomainError, formatDate, formatQuantity, isWholeUnit, todayIn,
-  type Channel, type CommandBody, type CommandResult, type Movement,
+  can,
+  DomainError,
+  formatDate,
+  formatQuantity,
+  isWholeUnit,
+  todayIn,
+  type Channel,
+  type CommandBody,
+  type CommandResult,
+  type Movement,
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
@@ -52,9 +60,14 @@ export async function executeCommand(
       ? await reverse(ctx, commandId, channel, command.payload)
       : await moveForage(ctx, commandId, channel, command);
   const result = { commandId, ...applied };
-  await ctx.tx
-    .insert(t.command)
-    .values({ orgId: ctx.orgId, commandId, actorId: ctx.userId, type: command.type, payloadHash, result });
+  await ctx.tx.insert(t.command).values({
+    orgId: ctx.orgId,
+    commandId,
+    actorId: ctx.userId,
+    type: command.type,
+    payloadHash,
+    result,
+  });
   return { ...result, replayed: false };
 }
 
@@ -84,7 +97,10 @@ async function moveForage(
   const [item] = await ctx.tx.select().from(t.item).where(eq(t.item.id, p.itemId));
   if (!item) throw new DomainError('not_found', 'No encontré ese artículo');
   if (item.kind !== 'forage')
-    throw new DomainError('wrong_item_kind', `${item.name} no es un forraje: no se carga desde acá`);
+    throw new DomainError(
+      'wrong_item_kind',
+      `${item.name} no es un forraje: no se carga desde acá`,
+    );
   if (isWholeUnit(item.unit) && Number(p.quantity) % 1 !== 0)
     throw new DomainError('validation', `${item.name} se cuenta en unidades enteras`);
   if (p.occurredOn > todayIn(place.farm.timezone))
@@ -132,7 +148,11 @@ async function moveForage(
         : {}),
     })
     .returning({ id: t.stockMovement.id });
-  return { movementId: movement!.id, balance: await balance(ctx, p.warehouseId, p.itemId), summary };
+  return {
+    movementId: movement!.id,
+    balance: await balance(ctx, p.warehouseId, p.itemId),
+    summary,
+  };
 }
 
 async function reverse(
@@ -153,7 +173,10 @@ async function reverse(
   if (farm.status === 'archived')
     throw new DomainError('farm_archived', 'El campo está archivado y no admite movimientos');
   if (m.reason === 'reversal')
-    throw new DomainError('not_reversible', 'Una corrección no se corrige: cargá el movimiento correcto');
+    throw new DomainError(
+      'not_reversible',
+      'Una corrección no se corrige: cargá el movimiento correcto',
+    );
   const [done] = await ctx.tx
     .select({ id: t.stockMovement.id })
     .from(t.stockMovement)
@@ -170,7 +193,14 @@ async function reverse(
   }
   const what = Number(m.quantity) > 0 ? 'entrada' : 'salida';
   const summary = `Corrección: se anuló la ${what} de ${formatQuantity(m.quantity.replace('-', ''), item.unit)} (${item.name}) en ${warehouse.name}. Motivo: ${p.reason}`;
-  const eventId = await ctx.record({ type: 'stock.reverse', summary, payload: p, farmId: farm.id, channel, commandId });
+  const eventId = await ctx.record({
+    type: 'stock.reverse',
+    summary,
+    payload: p,
+    farmId: farm.id,
+    channel,
+    commandId,
+  });
   const [movement] = await ctx.tx
     .insert(t.stockMovement)
     .values({
@@ -188,7 +218,11 @@ async function reverse(
       eventId,
     })
     .returning({ id: t.stockMovement.id });
-  return { movementId: movement!.id, balance: await balance(ctx, m.warehouseId, m.itemId), summary };
+  return {
+    movementId: movement!.id,
+    balance: await balance(ctx, m.warehouseId, m.itemId),
+    summary,
+  };
 }
 
 export async function listMovements(ctx: TenantContext, farmId: string): Promise<Movement[]> {

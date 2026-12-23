@@ -4,7 +4,12 @@ import { messageOf } from '@/lib/api';
 
 /** Formulario en diálogo. Muestra el error donde se está trabajando y no deja enviar dos veces. */
 export function FormDialog({
-  title, submit, onSubmit, onClose, children, danger = false,
+  title,
+  submit,
+  onSubmit,
+  onClose,
+  children,
+  danger = false,
 }: {
   title: string;
   submit: string;
@@ -20,6 +25,8 @@ export function FormDialog({
   useEffect(() => {
     const d = ref.current;
     d?.showModal();
+    // showModal enfoca el primer control; acá lo primero que se completa es un texto.
+    d?.querySelector<HTMLInputElement>('input:not([type=checkbox])')?.focus();
     return () => d?.close();
   }, []);
   const send = async (e: FormEvent<HTMLFormElement>) => {
@@ -40,12 +47,18 @@ export function FormDialog({
       <form onSubmit={(e) => void send(e)}>
         <h2 id={id}>{title}</h2>
         {children}
-        {error && <p className="notice error" role="alert">{error}</p>}
+        {error && (
+          <p className="notice error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="row">
           <button type="submit" className={danger ? 'danger' : 'primary'} disabled={busy}>
             {busy ? 'Guardando…' : submit}
           </button>
-          <button type="button" className="plain" onClick={onClose}>Cancelar</button>
+          <button type="button" className="plain" onClick={onClose}>
+            Cancelar
+          </button>
         </div>
       </form>
     </dialog>

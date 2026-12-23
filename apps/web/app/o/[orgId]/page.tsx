@@ -12,24 +12,49 @@ export default function Home() {
   const [adding, setAdding] = useState(false);
   const form = adding && (
     <FormDialog
-      title="Agregar un campo" submit="Agregar campo" onClose={() => setAdding(false)}
+      title="Agregar un campo"
+      submit="Agregar campo"
+      onClose={() => setAdding(false)}
       onSubmit={async (d) => {
-        const { id } = await api.createFarm(orgId, { companyId: text(d, 'company'), name: text(d, 'name') });
+        const { id } = await api.createFarm(orgId, {
+          companyId: text(d, 'company'),
+          name: text(d, 'name'),
+        });
         await refresh();
         setFarm(id);
       }}
     >
-      <label>Nombre<input name="name" required autoFocus maxLength={80} /></label>
-      <label>Empresa<select name="company">{data.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label>
+        Nombre
+        <input name="name" required autoFocus maxLength={80} />
+      </label>
+      <label>
+        Empresa
+        <select name="company">
+          {data.companies.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
     </FormDialog>
   );
   if (!farm)
     return (
       <>
         <h1>Empecemos por un campo</h1>
-        {allowed('farm.create')
-          ? <div><button className="primary" onClick={() => setAdding(true)}>Agregar un campo</button></div>
-          : <p className="notice">Todavía no tenés campos asignados. Pedíselo a quien administra la organización.</p>}
+        {allowed('farm.create') ? (
+          <div>
+            <button className="primary" onClick={() => setAdding(true)}>
+              Agregar un campo
+            </button>
+          </div>
+        ) : (
+          <p className="notice">
+            Todavía no tenés campos asignados. Pedíselo a quien administra la organización.
+          </p>
+        )}
         {form}
       </>
     );
@@ -37,7 +62,11 @@ export default function Home() {
     <>
       <div className="row between">
         <h1>{farm.name}</h1>
-        {allowed('farm.create') && <button className="plain" onClick={() => setAdding(true)}>Agregar otro campo</button>}
+        {allowed('farm.create') && (
+          <button className="plain" onClick={() => setAdding(true)}>
+            Agregar otro campo
+          </button>
+        )}
       </div>
       <QuickActions />
       <section className="stack">

@@ -6,7 +6,14 @@ import { useOrg } from '@/lib/org';
 
 type Entry =
   | { id: number; from: 'me'; text: string }
-  | { id: number; from: 'it'; text: string; reply?: AssistantResponse; closed?: boolean; error?: boolean };
+  | {
+      id: number;
+      from: 'it';
+      text: string;
+      reply?: AssistantResponse;
+      closed?: boolean;
+      error?: boolean;
+    };
 
 export function Assistant({ onClose }: { onClose: () => void }) {
   const { orgId, farm, refresh } = useOrg();
@@ -25,7 +32,10 @@ export function Assistant({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     input.current?.focus();
-    api.capabilities().then((c) => setSpeech(c.speech), () => setSpeech(false));
+    api.capabilities().then(
+      (c) => setSpeech(c.speech),
+      () => setSpeech(false),
+    );
     return () => window.speechSynthesis?.cancel();
   }, []);
   // Con llaves: en navegadores nuevos scrollIntoView devuelve una promesa, y React la tomaría como limpieza.
@@ -46,7 +56,8 @@ export function Assistant({ onClose }: { onClose: () => void }) {
     }
   };
   /** Solo la última respuesta conserva sus botones. */
-  const closeAll = () => setLog((l) => l.map((e) => (e.from === 'it' ? { ...e, closed: true } : e)));
+  const closeAll = () =>
+    setLog((l) => l.map((e) => (e.from === 'it' ? { ...e, closed: true } : e)));
 
   const say = async (message: string, from: 'text' | 'voice' = source) => {
     const clean = message.trim();
@@ -58,7 +69,12 @@ export function Assistant({ onClose }: { onClose: () => void }) {
     setSource('text');
     setBusy(true);
     try {
-      const reply = await api.say(orgId, { text: clean, farmId: farm.id, source: from, ...(draft ? { draft } : {}) });
+      const reply = await api.say(orgId, {
+        text: clean,
+        farmId: farm.id,
+        source: from,
+        ...(draft ? { draft } : {}),
+      });
       setDraft(reply.kind === 'question' ? reply.draft : undefined);
       it(reply.text, { reply });
     } catch (error) {
@@ -76,7 +92,9 @@ export function Assistant({ onClose }: { onClose: () => void }) {
       if (yes) {
         const r = await api.confirm(orgId, id);
         closeAll();
-        it(`Listo, quedó registrado. ${r.summary}. Saldo: ${Number(r.balance).toLocaleString('es-AR')}.`);
+        it(
+          `Listo, quedó registrado. ${r.summary}. Saldo: ${Number(r.balance).toLocaleString('es-AR')}.`,
+        );
         await refresh();
       } else {
         await api.cancel(orgId, id);
@@ -93,7 +111,9 @@ export function Assistant({ onClose }: { onClose: () => void }) {
 
   const record = async () => {
     if (!speech) {
-      it('La transcripción de voz está pendiente de proveedor. Mientras tanto, escribí el mensaje.');
+      it(
+        'La transcripción de voz está pendiente de proveedor. Mientras tanto, escribí el mensaje.',
+      );
       input.current?.focus();
       return;
     }
@@ -101,7 +121,10 @@ export function Assistant({ onClose }: { onClose: () => void }) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      it('No tengo permiso para usar el micrófono. Habilitalo en el navegador o escribí el mensaje.', { error: true });
+      it(
+        'No tengo permiso para usar el micrófono. Habilitalo en el navegador o escribí el mensaje.',
+        { error: true },
+      );
       return;
     }
     const r = new MediaRecorder(stream);
@@ -133,7 +156,11 @@ export function Assistant({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <aside className="assistant" aria-label="Asistente" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <aside
+      className="assistant"
+      aria-label="Asistente"
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    >
       <header>
         <h2>Asistente</h2>
         <div className="row">
@@ -141,35 +168,69 @@ export function Assistant({ onClose }: { onClose: () => void }) {
             <input type="checkbox" checked={aloud} onChange={(e) => setAloud(e.target.checked)} />
             Leer en voz alta
           </label>
-          <button className="plain" onClick={onClose}>Cerrar</button>
+          <button className="plain" onClick={onClose}>
+            Cerrar
+          </button>
         </div>
       </header>
       <div className="talk" role="log" aria-live="polite">
         {log.length === 0 && (
           <div className="it">
-            <p>Decime qué pasó en {farm?.name ?? 'el campo'}. Antes de registrar te muestro un resumen.</p>
+            <p>
+              Decime qué pasó en {farm?.name ?? 'el campo'}. Antes de registrar te muestro un
+              resumen.
+            </p>
             <div className="row">
-              {['Agregá 20 rollos de alfalfa al galpón norte', '¿Cuántos rollos quedan?'].map((s) => (
-                <button key={s} onClick={() => void say(s, 'text')} style={{ height: 'auto', padding: '10px 14px', textAlign: 'left' }}>{s}</button>
-              ))}
+              {['Agregá 20 rollos de alfalfa al galpón norte', '¿Cuántos rollos quedan?'].map(
+                (s) => (
+                  <button
+                    key={s}
+                    onClick={() => void say(s, 'text')}
+                    style={{ height: 'auto', padding: '10px 14px', textAlign: 'left' }}
+                  >
+                    {s}
+                  </button>
+                ),
+              )}
             </div>
           </div>
         )}
         {log.map((e) =>
           e.from === 'me' ? (
-            <p key={e.id} className="me">{e.text}</p>
+            <p key={e.id} className="me">
+              {e.text}
+            </p>
           ) : (
             <div key={e.id} className="it">
               <p className={e.error ? 'notice error' : undefined}>{e.text}</p>
               {!e.closed && e.reply?.kind === 'question' && (
                 <div className="row">
-                  {e.reply.options.map((o) => <button key={o} disabled={busy} onClick={() => void say(o, 'text')}>{o}</button>)}
+                  {e.reply.options.map((o) => (
+                    <button key={o} disabled={busy} onClick={() => void say(o, 'text')}>
+                      {o}
+                    </button>
+                  ))}
                 </div>
               )}
               {!e.closed && e.reply?.kind === 'proposal' && (
                 <div className="row">
-                  <button className="primary" disabled={busy} onClick={() => void decide((e.reply as { proposal: { id: string } }).proposal.id, true)}>Confirmar</button>
-                  <button disabled={busy} onClick={() => void decide((e.reply as { proposal: { id: string } }).proposal.id, false)}>Cancelar</button>
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      void decide((e.reply as { proposal: { id: string } }).proposal.id, true)
+                    }
+                  >
+                    Confirmar
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void decide((e.reply as { proposal: { id: string } }).proposal.id, false)
+                    }
+                  >
+                    Cancelar
+                  </button>
                 </div>
               )}
             </div>
@@ -177,26 +238,66 @@ export function Assistant({ onClose }: { onClose: () => void }) {
         )}
         <div ref={end} />
       </div>
-      <form className="compose" onSubmit={(e) => { e.preventDefault(); void say(text); }}>
+      <form
+        className="compose"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void say(text);
+        }}
+      >
         {recorder ? (
           <div className="row">
-            <button type="button" className="rec" onClick={() => recorder.stop()}>Terminar</button>
-            <button type="button" onClick={() => (recorder.state === 'paused' ? recorder.resume() : recorder.pause())}>Pausar o seguir</button>
-            <button type="button" className="plain" onClick={() => { cancelled.current = true; recorder.stop(); }}>Descartar</button>
+            <button type="button" className="rec" onClick={() => recorder.stop()}>
+              Terminar
+            </button>
+            <button
+              type="button"
+              onClick={() => (recorder.state === 'paused' ? recorder.resume() : recorder.pause())}
+            >
+              Pausar o seguir
+            </button>
+            <button
+              type="button"
+              className="plain"
+              onClick={() => {
+                cancelled.current = true;
+                recorder.stop();
+              }}
+            >
+              Descartar
+            </button>
           </div>
         ) : (
           <>
             <label>
               <span className="sr">Mensaje</span>
               <textarea
-                ref={input} rows={2} maxLength={500} value={text} placeholder="Escribí o dictá"
+                ref={input}
+                rows={2}
+                maxLength={500}
+                value={text}
+                placeholder="Escribí o dictá"
                 onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void say(text); } }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    void say(text);
+                  }
+                }}
               />
             </label>
             <div className="row">
-              <button type="button" disabled={busy} onClick={() => void record()}>Grabar</button>
-              <button type="submit" className="primary" style={{ flex: 1 }} disabled={busy || !text.trim()}>{busy ? 'Un momento…' : 'Enviar'}</button>
+              <button type="button" disabled={busy} onClick={() => void record()}>
+                Grabar
+              </button>
+              <button
+                type="submit"
+                className="primary"
+                style={{ flex: 1 }}
+                disabled={busy || !text.trim()}
+              >
+                {busy ? 'Un momento…' : 'Enviar'}
+              </button>
             </div>
           </>
         )}

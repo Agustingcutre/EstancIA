@@ -13,14 +13,17 @@ export const createOrganizationSchema = z.strictObject({
 export const createFarmSchema = z.strictObject({
   companyId: z.uuid(),
   name: name('del campo'),
-  timezone: z.string().default('America/Argentina/Buenos_Aires').refine((tz) => {
-    try {
-      new Intl.DateTimeFormat('en', { timeZone: tz });
-      return true;
-    } catch {
-      return false;
-    }
-  }, 'Huso horario desconocido'),
+  timezone: z
+    .string()
+    .default('America/Argentina/Buenos_Aires')
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'Huso horario desconocido'),
 });
 export const archiveFarmSchema = z.strictObject({
   confirmName: z.string(),
@@ -32,7 +35,10 @@ export const createPaddockSchema = z.strictObject({
   boundary: polygonSchema.nullable().default(null),
 });
 export const updatePaddockSchema = z.strictObject({ boundary: polygonSchema.nullable() });
-export const createWarehouseSchema = z.strictObject({ farmId: z.uuid(), name: name('del depósito') });
+export const createWarehouseSchema = z.strictObject({
+  farmId: z.uuid(),
+  name: name('del depósito'),
+});
 export const inviteSchema = z.strictObject({
   email: z.email('Escribí un correo válido').transform((e) => e.toLowerCase()),
   role: z.enum(ROLES),

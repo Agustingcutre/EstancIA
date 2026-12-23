@@ -9,9 +9,21 @@ export default function More() {
     <>
       <h1>Más</h1>
       <div className="stack">
-        {allowed('member.manage') && <Link className="button" href={`/o/${orgId}/equipo`}>Equipo</Link>}
-        {allowed('audit.read') && <Link className="button" href={`/o/${orgId}/auditoria`}>Auditoría</Link>}
-        {me.organizations.length > 1 && <Link className="button" href="/">Cambiar de organización</Link>}
+        {allowed('member.manage') && (
+          <Link className="button" href={`/o/${orgId}/equipo`}>
+            Equipo
+          </Link>
+        )}
+        {allowed('audit.read') && (
+          <Link className="button" href={`/o/${orgId}/auditoria`}>
+            Auditoría
+          </Link>
+        )}
+        {me.organizations.length > 1 && (
+          <Link className="button" href="/">
+            Cambiar de organización
+          </Link>
+        )}
         <button onClick={() => void signOut()}>Salir</button>
       </div>
       <p className="soft small">Ingresaste como {me.email}</p>

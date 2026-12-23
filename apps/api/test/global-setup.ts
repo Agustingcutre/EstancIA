@@ -11,7 +11,9 @@ declare module 'vitest' {
 
 /** Base nueva en cada corrida: también prueba que las migraciones funcionan desde cero. */
 export default async function setup(project: TestProject) {
-  const admin = new URL(process.env.TEST_ADMIN_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres');
+  const admin = new URL(
+    process.env.TEST_ADMIN_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres',
+  );
   const name = `estancia_test_${process.pid}`;
   const run = async (sql: string) => {
     const c = new pg.Client({ connectionString: admin.href });

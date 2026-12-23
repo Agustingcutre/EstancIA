@@ -42,7 +42,9 @@ export default function MapPage() {
     try {
       shape = parseGeoJsonPolygon(await file.text());
     } catch {
-      setProblem('No pude leer un único contorno en ese archivo. Tiene que ser GeoJSON con un solo polígono.');
+      setProblem(
+        'No pude leer un único contorno en ese archivo. Tiene que ser GeoJSON con un solo polígono.',
+      );
       return;
     }
     await save(id, shape);
@@ -52,39 +54,107 @@ export default function MapPage() {
     <>
       <div className="row between">
         <h1>Potreros de {farm.name}</h1>
-        {editable && <button className="primary" onClick={() => setAdding(true)}>Agregar potrero</button>}
+        {editable && (
+          <button className="primary" onClick={() => setAdding(true)}>
+            Agregar potrero
+          </button>
+        )}
       </div>
-      {!imagery && <p className="notice">Sin imagen satelital: falta elegir proveedor. Podés importar un GeoJSON o marcar el contorno sobre este fondo.</p>}
-      {problem && <p className="notice error" role="alert">{problem}</p>}
+      {!imagery && (
+        <p className="notice">
+          Sin imagen satelital: falta elegir proveedor. Podés importar un GeoJSON o marcar el
+          contorno sobre este fondo.
+        </p>
+      )}
+      {problem && (
+        <p className="notice error" role="alert">
+          {problem}
+        </p>
+      )}
       {target && (
         <div className="notice warn stack">
-          <p><strong>Contorno de {target.name}.</strong> Tocá el mapa en cada esquina. {points.length} {points.length === 1 ? 'punto' : 'puntos'}.</p>
+          <p>
+            <strong>Contorno de {target.name}.</strong> Tocá el mapa en cada esquina.{' '}
+            {points.length} {points.length === 1 ? 'punto' : 'puntos'}.
+          </p>
           <div className="row">
-            <button className="primary" disabled={!ring} onClick={() => ring && void save(target.id, ring)}>Guardar contorno</button>
-            <button disabled={!points.length} onClick={() => setPoints(points.slice(0, -1))}>Deshacer punto</button>
-            <button className="plain" onClick={() => { setTarget(null); setPoints([]); }}>Cancelar</button>
+            <button
+              className="primary"
+              disabled={!ring}
+              onClick={() => ring && void save(target.id, ring)}
+            >
+              Guardar contorno
+            </button>
+            <button disabled={!points.length} onClick={() => setPoints(points.slice(0, -1))}>
+              Deshacer punto
+            </button>
+            <button
+              className="plain"
+              onClick={() => {
+                setTarget(null);
+                setPoints([]);
+              }}
+            >
+              Cancelar
+            </button>
           </div>
         </div>
       )}
       <div className="split">
-        <PaddockMap key={farm.id} paddocks={paddocks} selected={selected} drawing={target ? points : null} onPoint={(p) => target && setPoints((old) => [...old, p])} />
+        <PaddockMap
+          key={farm.id}
+          paddocks={paddocks}
+          selected={selected}
+          drawing={target ? points : null}
+          onPoint={(p) => target && setPoints((old) => [...old, p])}
+        />
         <div>
-          {paddocks.length === 0 && <div className="empty"><p>Todavía no hay potreros cargados.</p></div>}
+          {paddocks.length === 0 && (
+            <div className="empty">
+              <p>Todavía no hay potreros cargados.</p>
+            </div>
+          )}
           <ul className="log">
             {paddocks.map((p) => (
               <li key={p.id} style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
                 <div>
                   <h2 style={{ fontSize: 18 }}>{p.name}</h2>
-                  <p className="soft small num">{p.areaHa ? `${Number(p.areaHa).toLocaleString('es-AR')} ha según el contorno` : 'Sin contorno, superficie desconocida'}</p>
+                  <p className="soft small num">
+                    {p.areaHa
+                      ? `${Number(p.areaHa).toLocaleString('es-AR')} ha según el contorno`
+                      : 'Sin contorno, superficie desconocida'}
+                  </p>
                 </div>
                 <div className="row" style={{ gap: 4 }}>
-                  {p.boundary && <button className="plain" onClick={() => setSelected(p.id)}>Ver</button>}
-                  {editable && <button className="plain" onClick={() => { setTarget(p); setPoints([]); }}>{p.boundary ? 'Redibujar' : 'Dibujar'}</button>}
+                  {p.boundary && (
+                    <button className="plain" onClick={() => setSelected(p.id)}>
+                      Ver
+                    </button>
+                  )}
+                  {editable && (
+                    <button
+                      className="plain"
+                      onClick={() => {
+                        setTarget(p);
+                        setPoints([]);
+                      }}
+                    >
+                      {p.boundary ? 'Redibujar' : 'Dibujar'}
+                    </button>
+                  )}
                   {editable && (
                     <label className="button plain" style={{ border: 0, display: 'inline-flex' }}>
                       Importar
-                      <input className="sr" type="file" accept=".geojson,.json,application/geo+json" aria-label={`Importar contorno de ${p.name}`}
-                        onChange={(e) => { void importFile(p.id, e.target.files?.[0]); e.target.value = ''; }} />
+                      <input
+                        className="sr"
+                        type="file"
+                        accept=".geojson,.json,application/geo+json"
+                        aria-label={`Importar contorno de ${p.name}`}
+                        onChange={(e) => {
+                          void importFile(p.id, e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                      />
                     </label>
                   )}
                 </div>
@@ -94,9 +164,23 @@ export default function MapPage() {
         </div>
       </div>
       {adding && (
-        <FormDialog title="Agregar potrero" submit="Agregar potrero" onClose={() => setAdding(false)}
-          onSubmit={async (d) => { await api.createPaddock(orgId, { farmId: farm.id, name: text(d, 'name'), boundary: null }); await refresh(); }}>
-          <label>Nombre<span className="hint">El contorno se puede cargar después</span><input name="name" required autoFocus maxLength={80} /></label>
+        <FormDialog
+          title="Agregar potrero"
+          submit="Agregar potrero"
+          onClose={() => setAdding(false)}
+          onSubmit={async (d) => {
+            await api.createPaddock(orgId, {
+              farmId: farm.id,
+              name: text(d, 'name'),
+              boundary: null,
+            });
+            await refresh();
+          }}
+        >
+          <label>
+            Nombre<span className="hint">El contorno se puede cargar después</span>
+            <input name="name" required autoFocus maxLength={80} />
+          </label>
         </FormDialog>
       )}
     </>

@@ -23,7 +23,17 @@ export const ITEM_KIND_LABELS: Record<ItemKind, string> = {
   service: 'Servicio',
 };
 
-export const UNITS = ['rollo', 'fardo', 'bolson', 'kg', 'dosis', 'ml', 'litro', 'unidad', 'hora'] as const;
+export const UNITS = [
+  'rollo',
+  'fardo',
+  'bolson',
+  'kg',
+  'dosis',
+  'ml',
+  'litro',
+  'unidad',
+  'hora',
+] as const;
 export type Unit = (typeof UNITS)[number];
 
 export const UNIT_LABELS: Record<Unit, { one: string; many: string }> = {

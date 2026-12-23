@@ -1,7 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { answerStock, type AssistantContext, type Interpreter } from '@estancia/assistant';
 import {
-  DomainError, todayIn, type AssistantResponse, type CommandResult, type Draft,
+  DomainError,
+  todayIn,
+  type AssistantResponse,
+  type CommandResult,
+  type Draft,
 } from '@estancia/domain';
 import type { Database, TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
@@ -12,7 +16,8 @@ const PROPOSAL_MINUTES = 10;
 
 async function loadContext(ctx: TenantContext, farmId: string): Promise<AssistantContext> {
   const farm = await getFarm(ctx, farmId);
-  if (farm.status === 'archived') throw new DomainError('farm_archived', 'El campo está archivado y no admite cambios');
+  if (farm.status === 'archived')
+    throw new DomainError('farm_archived', 'El campo está archivado y no admite cambios');
   const farms = await ctx.tx.select({ id: t.farm.id, name: t.farm.name }).from(t.farm);
   return {
     today: todayIn(farm.timezone),
@@ -77,9 +82,13 @@ async function lockProposal(ctx: TenantContext, id: string) {
 /** El id de la propuesta es el del comando: confirmar dos veces registra una sola. */
 export async function confirmProposal(ctx: TenantContext, id: string): Promise<CommandResult> {
   const p = await lockProposal(ctx, id);
-  if (p.status === 'cancelled') throw new DomainError('proposal_closed', 'Esa propuesta se había cancelado');
+  if (p.status === 'cancelled')
+    throw new DomainError('proposal_closed', 'Esa propuesta se había cancelado');
   if (p.status === 'pending' && p.expiresAt < new Date())
-    throw new DomainError('proposal_expired', 'La confirmación venció. Volvé a decirme qué registrar.');
+    throw new DomainError(
+      'proposal_expired',
+      'La confirmación venció. Volvé a decirme qué registrar.',
+    );
   const result = await executeCommand(ctx, p.id, p.channel, p.command);
   if (p.status === 'pending')
     await ctx.tx.update(t.proposal).set({ status: 'confirmed' }).where(eq(t.proposal.id, id));
@@ -89,6 +98,9 @@ export async function confirmProposal(ctx: TenantContext, id: string): Promise<C
 export async function cancelProposal(ctx: TenantContext, id: string) {
   const p = await lockProposal(ctx, id);
   if (p.status === 'confirmed')
-    throw new DomainError('proposal_closed', 'Ya se había registrado. Para deshacerlo, corregí el movimiento.');
+    throw new DomainError(
+      'proposal_closed',
+      'Ya se había registrado. Para deshacerlo, corregí el movimiento.',
+    );
   await ctx.tx.update(t.proposal).set({ status: 'cancelled' }).where(eq(t.proposal.id, id));
 }

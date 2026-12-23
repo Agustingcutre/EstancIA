@@ -12,7 +12,10 @@
     "plugins": [
       ["expo-sqlite", { "useSQLCipher": true }],
       "expo-secure-store",
-      ["expo-audio", { "microphonePermission": "EstancIA usa el micrófono para que registres tareas hablando." }]
+      [
+        "expo-audio",
+        { "microphonePermission": "EstancIA usa el micrófono para que registres tareas hablando." }
+      ]
     ]
   }
 }

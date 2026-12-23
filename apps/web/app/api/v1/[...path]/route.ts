@@ -21,7 +21,10 @@ async function forward(request: Request) {
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
     });
   } catch {
-    return Response.json({ error: { code: 'internal', message: 'El servidor no responde. Probá en un momento.' } }, { status: 502 });
+    return Response.json(
+      { error: { code: 'internal', message: 'El servidor no responde. Probá en un momento.' } },
+      { status: 502 },
+    );
   }
 }
 export { forward as GET, forward as POST, forward as PUT };

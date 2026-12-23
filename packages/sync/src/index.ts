@@ -1,5 +1,11 @@
 import { ApiError, type ApiClient } from '@estancia/api-client';
-import { snapshotSchema, type Channel, type CommandBody, type CommandEnvelope, type Snapshot } from '@estancia/domain';
+import {
+  snapshotSchema,
+  type Channel,
+  type CommandBody,
+  type CommandEnvelope,
+  type Snapshot,
+} from '@estancia/domain';
 
 /** Lo mínimo que hace falta de SQLite. En el celular es expo-sqlite; en las pruebas, node:sqlite. */
 export interface SqlDriver {
@@ -97,7 +103,11 @@ export class OfflineStore {
   }
 
   /** Cuando esta promesa se resuelve, la carga ya sobrevive al cierre de la aplicación. */
-  async enqueue(command: CommandBody, summary: string, channel: Channel = 'mobile'): Promise<string> {
+  async enqueue(
+    command: CommandBody,
+    summary: string,
+    channel: Channel = 'mobile',
+  ): Promise<string> {
     const commandId = this.#newId();
     const envelope: CommandEnvelope = { commandId, channel, command };
     await this.#db.run(
@@ -109,7 +119,10 @@ export class OfflineStore {
 
   /** Vuelve a intentar algo rechazado. El servidor no lo había registrado, así que conserva su identificador. */
   retry = (commandId: string) =>
-    this.#db.run("update queue set status = 'pending', problem = null where command_id = ? and status = 'rejected'", [commandId]);
+    this.#db.run(
+      "update queue set status = 'pending', problem = null where command_id = ? and status = 'rejected'",
+      [commandId],
+    );
 
   /** Solo se descarta lo rechazado: lo pendiente pudo haber llegado al servidor sin que lo sepamos. */
   discard = (commandId: string) =>
@@ -132,11 +145,17 @@ export class OfflineStore {
       try {
         await this.#api.command(this.#orgId, JSON.parse(row.envelope) as CommandEnvelope);
         // Queda como aceptado hasta bajar el saldo nuevo, para que la cantidad no parpadee.
-        await this.#db.run("update queue set status = 'accepted' where command_id = ?", [row.command_id]);
+        await this.#db.run("update queue set status = 'accepted' where command_id = ?", [
+          row.command_id,
+        ]);
       } catch (error) {
-        if (!(error instanceof ApiError) || error.status >= 500 || error.status === 429) return 'offline';
+        if (!(error instanceof ApiError) || error.status >= 500 || error.status === 429)
+          return 'offline';
         if (error.status === 401) return 'signed_out';
-        await this.#db.run("update queue set status = 'rejected', problem = ? where command_id = ?", [error.message, row.command_id]);
+        await this.#db.run(
+          "update queue set status = 'rejected', problem = ? where command_id = ?",
+          [error.message, row.command_id],
+        );
       }
     }
     const accepted = await this.#db.all<Row>(
@@ -150,14 +169,17 @@ export class OfflineStore {
       );
       const r = await this.#api.sync(this.#orgId, current?.revision);
       if (r.snapshot)
-        await this.#db.run('insert or replace into snapshot (user_id, org_id, revision, data, saved_at) values (?, ?, ?, ?, ?)', [
-          ...this.#scope,
-          r.revision,
-          JSON.stringify(r.snapshot),
+        await this.#db.run(
+          'insert or replace into snapshot (user_id, org_id, revision, data, saved_at) values (?, ?, ?, ?, ?)',
+          [...this.#scope, r.revision, JSON.stringify(r.snapshot), new Date().toISOString()],
+        );
+      else
+        await this.#db.run('update snapshot set saved_at = ? where user_id = ? and org_id = ?', [
           new Date().toISOString(),
+          ...this.#scope,
         ]);
-      else await this.#db.run('update snapshot set saved_at = ? where user_id = ? and org_id = ?', [new Date().toISOString(), ...this.#scope]);
-      for (const row of accepted) await this.#db.run('delete from queue where command_id = ?', [row.command_id]);
+      for (const row of accepted)
+        await this.#db.run('delete from queue where command_id = ?', [row.command_id]);
       return 'synced';
     } catch (error) {
       if (!(error instanceof ApiError)) return 'offline';
@@ -186,7 +208,13 @@ export class OfflineStore {
       if (q.status === 'rejected' || q.command.type === 'stock.reverse') continue;
       const { warehouseId, itemId, quantity } = q.command.payload;
       const key = `${warehouseId}:${itemId}`;
-      const line = lines.get(key) ?? { warehouseId, itemId, confirmed: 0, pending: 0, lastMovementOn: null };
+      const line = lines.get(key) ?? {
+        warehouseId,
+        itemId,
+        confirmed: 0,
+        pending: 0,
+        lastMovementOn: null,
+      };
       line.pending += q.command.type === 'forage.receive' ? Number(quantity) : -Number(quantity);
       lines.set(key, line);
     }

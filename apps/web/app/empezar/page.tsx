@@ -11,7 +11,10 @@ export default function Onboarding() {
     setBusy(true);
     setError(null);
     try {
-      const { id } = await api.createOrganization({ name: String(d.get('name')), companyName: String(d.get('company')) });
+      const { id } = await api.createOrganization({
+        name: String(d.get('name')),
+        companyName: String(d.get('company')),
+      });
       window.location.assign(`/o/${id}`);
     } catch (err) {
       setError(messageOf(err));
@@ -24,10 +27,23 @@ export default function Onboarding() {
         <p className="brand">EstancIA</p>
         <h1>Armá tu organización</h1>
         <p>Dos datos y entrás. Los campos y el equipo se agregan después.</p>
-        <label>Organización<span className="hint">El nombre con el que se conocen, por ejemplo Familia Pérez</span><input name="name" required minLength={2} maxLength={80} autoFocus /></label>
-        <label>Empresa<span className="hint">La razón social</span><input name="company" required minLength={2} maxLength={80} /></label>
-        {error && <p className="notice error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Creando…' : 'Crear organización'}</button>
+        <label>
+          Organización
+          <span className="hint">El nombre con el que se conocen, por ejemplo Familia Pérez</span>
+          <input name="name" required minLength={2} maxLength={80} autoFocus />
+        </label>
+        <label>
+          Empresa<span className="hint">La razón social</span>
+          <input name="company" required minLength={2} maxLength={80} />
+        </label>
+        {error && (
+          <p className="notice error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="primary" disabled={busy}>
+          {busy ? 'Creando…' : 'Crear organización'}
+        </button>
       </form>
     </div>
   );
