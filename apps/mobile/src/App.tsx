@@ -15,10 +15,17 @@ import { Archivo_500Medium } from '@expo-google-fonts/archivo/500Medium';
 import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold';
 import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
 import { useFonts } from 'expo-font';
-import { agenda, isOverdue, ROLE_LABELS, todayIn } from '@estancia/domain';
+import { agenda, can, isOverdue, ROLE_LABELS, todayIn } from '@estancia/domain';
 import type { ActionName, Values } from '@estancia/forms';
 import { Assistant } from './Assistant';
 import { Mark } from './brand';
+import {
+  ChuteScreen,
+  FarmingScreen,
+  MachineryScreen,
+  RainScreen,
+  SuppliesScreen,
+} from './fieldwork';
 import { Form } from './Form';
 import { Icon } from './icons';
 import { Calendar, Health, Livestock, TaskDetail, Today, type Act } from './screens';
@@ -166,13 +173,18 @@ function VoiceStatus() {
   );
 }
 
-function More({
-  onSignIn,
-  onGo,
-}: {
-  onSignIn: () => void;
-  onGo: (screen: 'Sanidad' | 'Pendientes') => void;
-}) {
+/** Módulos que se abren desde Más, con el permiso que piden. */
+const MODULES = [
+  ['Manga', 'cattle.read'],
+  ['Sanidad', 'cattle.read'],
+  ['Agricultura', 'crop.read'],
+  ['Maquinaria', 'machine.read'],
+  ['Lluvias', 'farm.read'],
+  ['Insumos', 'stock.read'],
+] as const;
+type Inner = (typeof MODULES)[number][0] | 'Pendientes';
+
+function More({ onSignIn, onGo }: { onSignIn: () => void; onGo: (screen: Inner) => void }) {
   const { saved, view, farm, choose, signOut } = useSession();
   const [asking, setAsking] = useState(false);
   const waiting = view.queue.filter((q) => q.status !== 'accepted').length;
@@ -184,7 +196,11 @@ function More({
         {view.snapshot ? `, ${ROLE_LABELS[view.snapshot.role]}` : ''}
       </Text>
       <View style={{ gap: 10 }}>
-        {view.snapshot && farm && <Button title="Sanidad" onPress={() => onGo('Sanidad')} />}
+        {view.snapshot &&
+          farm &&
+          MODULES.filter(([, needs]) => can(view.snapshot!.role, needs)).map(([name]) => (
+            <Button key={name} title={name} onPress={() => onGo(name)} />
+          ))}
         <Button
           title={waiting ? `Pendientes (${waiting})` : 'Pendientes'}
           onPress={() => onGo('Pendientes')}
@@ -226,7 +242,7 @@ const TABS = [
   ['Hacienda', 'cattle'],
   ['Más', 'more'],
 ] as const;
-type Screen = (typeof TABS)[number][0] | 'Sanidad' | 'Pendientes';
+type Screen = (typeof TABS)[number][0] | Inner;
 
 function Main() {
   const session = useSession();
@@ -243,7 +259,7 @@ function Main() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (form) setForm(null);
       else if (taskId) setTaskId(null);
-      else if (screen === 'Sanidad' || screen === 'Pendientes') setScreen('Más');
+      else if (!TABS.some(([t]) => t === screen)) setScreen('Más');
       else if (screen !== 'Hoy') setScreen('Hoy');
       else return false;
       return true;
@@ -314,7 +330,12 @@ function Main() {
     if (!farm) return <Notice>No tenés campos activos. Se agregan desde la web.</Notice>;
     if (task) return <TaskDetail task={task} act={act} onClose={() => setTaskId(null)} />;
     if (screen === 'Calendario') return <Calendar act={act} onOpen={open} />;
-    if (screen === 'Hacienda') return <Livestock act={act} />;
+    if (screen === 'Hacienda') return <Livestock act={act} onChute={() => go('Manga')} />;
+    if (screen === 'Manga') return <ChuteScreen act={act} />;
+    if (screen === 'Lluvias') return <RainScreen act={act} />;
+    if (screen === 'Maquinaria') return <MachineryScreen act={act} onOpen={open} />;
+    if (screen === 'Agricultura') return <FarmingScreen act={act} onOpen={open} />;
+    if (screen === 'Insumos') return <SuppliesScreen act={act} />;
     if (screen === 'Sanidad') return <Health act={act} onOpen={open} />;
     return <Today act={act} onOpen={open} onTalk={() => go('Asistente')} />;
   };
@@ -337,6 +358,7 @@ function Main() {
         <ScrollView
           ref={scroll}
           contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: 48 }}
+          keyboardShouldPersistTaps="handled"
         >
           {body()}
         </ScrollView>

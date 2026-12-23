@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Draft } from '@estancia/domain';
-import { interpret, type AssistantContext } from '../src/index.ts';
-import { FARM, P7, BAJO, P1, CRIA, RECRIA, ctx, id, task } from './fixture.ts';
+import { interpret } from '../src/index.ts';
+import { FARM, P7, BAJO, P1, CRIA, RECRIA, ctx, id } from './fixture.ts';
 const say = (text: string, draft?: Draft, c = ctx) => interpret(text, c, draft);
 /** Sigue una conversación: cada respuesta usa el borrador de la pregunta anterior. */
 function talk(...turns: string[]) {
@@ -309,6 +309,11 @@ describe('maneras de decirlo', () => {
     const r = interpret('Poné a cargo de Juan el arreglo del molino', ctx);
     expect(r.kind).toBe('operation');
     expect(r.kind === 'operation' && r.summary).toContain('queda a cargo de Juan');
+  });
+  it('una planilla se importa desde la pantalla, no hablando', () => {
+    const r = interpret('importá la planilla de caravanas', ctx);
+    expect(r.kind).toBe('declined');
+    expect(r.kind === 'declined' && r.text).toContain('Importar planilla');
   });
   it('los porcentajes llevan coma', () => {
     const r = interpret('Tacto de 150 vacas: 130 preñadas y 20 vacías', ctx);

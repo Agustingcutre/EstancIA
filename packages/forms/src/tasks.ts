@@ -11,6 +11,7 @@ import {
   type Task,
   type TaskKind,
 } from '@estancia/domain';
+import { fromPlan } from './field.ts';
 import type { Values } from './index.ts';
 import type { ActionName } from './specs.ts';
 
@@ -29,7 +30,30 @@ const RECORD: Partial<Record<TaskKind, { action: ActionName; label: string; need
   };
 
 /** El formulario que cumple una tarea, ya completado con lo que la tarea sabe. */
-export function recordFor(t: Task, data: Snapshot) {
+export function recordFor(
+  t: Task,
+  data: Snapshot,
+): { action: ActionName; label: string; needs: Permission; preset: Values } | null {
+  if (t.planId && t.kind === 'machinery') {
+    const machine = data.machines.find((m) => m.plans.some((p) => p.id === t.planId));
+    return {
+      action: 'machineService',
+      label: 'Registrar mantenimiento',
+      needs: 'machine.log',
+      preset: {
+        plan: t.planId,
+        detail: machine?.plans.find((p) => p.id === t.planId)?.name ?? '',
+        ...(machine ? { machine: machine.id } : {}),
+      },
+    };
+  }
+  if (t.planId && t.kind === 'farm_work')
+    return {
+      action: 'work',
+      label: 'Registrar labor',
+      needs: 'work.write',
+      preset: fromPlan(t.planId, data),
+    };
   const record = RECORD[t.kind];
   if (!record) return null;
   const protocol = data.protocols.find((p) => p.id === t.protocolId);
@@ -49,6 +73,8 @@ const SOURCE: Record<Task['source'], string> = {
   protocol: 'Sale de un protocolo validado',
   reproduction: 'Sale de los registros de reproducción',
   health: 'Sale de una aplicación registrada',
+  machinery: 'Sale de un mantenimiento programado',
+  farm_work: 'Sale de una labor planificada',
   stock: 'Sale del vencimiento cargado en el inventario',
 };
 

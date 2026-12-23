@@ -36,6 +36,15 @@ erDiagram
   WAREHOUSE ||--o{ STOCK_BALANCE : "saldo derivado"
   PROPOSAL ||--o| COMMAND : "al confirmar"
   DOMAIN_EVENT ||--|| OUTBOX : ""
+  FARM ||--o{ RAIN_RECORD : ""
+  FARM ||--o{ MACHINE : ""
+  MACHINE ||--o{ MACHINE_READING : "horas o km"
+  MACHINE ||--o{ MACHINE_PLAN : mantenimiento
+  MACHINE ||--o{ MACHINE_SERVICE : ""
+  CAMPAIGN ||--o{ CROP : ""
+  PADDOCK ||--o{ CROP : "un cultivo por lote y ciclo"
+  CROP ||--o{ WORK_PLAN : ""
+  CROP ||--o{ FARM_WORK : ""
 ```
 
 ## Invariantes
@@ -62,14 +71,26 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 15. Vacunar, tactar, destetar o servir cierra la tarea al registrarse; no se marca a mano.
 16. Anular un registro revierte todos sus efectos, con autor y motivo.
 
+### Manga, lluvias, maquinaria y agricultura
+
+17. Cada animal queda registrado al pasar por la manga, una vez por sesión. Una pasada mal cargada se anula.
+18. Una caravana desconocida se registra igual y queda "sin identificar" hasta asociarla a un animal contado.
+19. Dos lluvias del mismo día y lugar exigen confirmar que se suman.
+20. Una lectura de máquina no puede ser menor que la anterior. El cambio de horómetro todavía no está contemplado.
+21. Registrar una labor descuenta sus insumos en la misma operación; anularla los devuelve. Una siembra con cosecha no se anula.
+22. Forraje, producto veterinario e insumo tienen servicios separados: ninguno acepta un artículo de otro tipo.
+23. EstancIA no recomienda productos ni dosis agrícolas: las indica quien planifica.
+
 ## De dónde salen las fechas del calendario
 
-| Fecha                                                    | Origen                                                                  |
-| -------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Vacunación, desparasitación, refuerzo, retiro            | Protocolo validado más la aplicación registrada                         |
-| Tacto, parición, destete                                 | Servicio, tacto y nacimientos, con los días configurados. Son estimadas |
-| Vencimiento de productos                                 | Lote cargado en el inventario                                           |
-| Pesadas, dron, rotación, labores, máquinas, vencimientos | Las agenda una persona, con repetición opcional                         |
+| Fecha                                         | Origen                                                                                          |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Vacunación, desparasitación, refuerzo, retiro | Protocolo validado más la aplicación registrada                                                 |
+| Tacto, parición, destete                      | Servicio, tacto y nacimientos, con los días configurados. Son estimadas                         |
+| Vencimiento de productos                      | Lote cargado en el inventario                                                                   |
+| Mantenimiento de máquinas                     | Plan por uso, por días o lo que llegue antes. Por uso es estimada y sale de las lecturas reales |
+| Labores agrícolas                             | Labor planificada sobre un cultivo                                                              |
+| Pesadas, dron, rotación, vencimientos         | Las agenda una persona, con repetición opcional                                                 |
 
 Las últimas pasarán a alimentarse solas cuando existan esos módulos.
 

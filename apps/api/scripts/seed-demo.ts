@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { addDays, todayIn } from '@estancia/domain';
+import { addDays, campaignAt, todayIn } from '@estancia/domain';
 import { createApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import { Database } from '../src/db.ts';
@@ -203,15 +203,117 @@ if (me.organizations.some((o) => o.isDemo)) {
   });
   const task = (kind: string, title: string, days: number, extra: object = {}) =>
     send('task.create', { farmId, kind, title, dueOn: on(days), ...extra });
-  await task('machinery', 'Cambio de aceite del tractor', -2, { repeatDays: 90 });
   await task('paddock_rotation', 'Pasar la recría a El bajo', 3, {
     herdId: recria,
     paddockId: low,
   });
   await task('drone_check', 'Recorrida con dron de El bajo', 5, { paddockId: low });
-  await task('farm_work', 'Sembrar verdeo en el Lote 5', 11, { paddockId: lot5 });
   await task('financial_due', 'Vence la cuota del crédito', 9);
   await task('admin_due', 'Renovar el seguro de la camioneta', 18);
+
+  for (const [days, mm] of [
+    [-310, 62],
+    [-285, 41],
+    [-240, 18],
+    [-214, 33],
+    [-170, 12],
+    [-131, 27],
+    [-98, 45],
+    [-74, 71],
+    [-52, 38],
+    [-33, 24],
+    [-19, 55],
+    [-8, 16.5],
+    [-2, 31],
+  ] as const)
+    await send('rain.record', { farmId, occurredOn: on(days), mm: String(mm) });
+
+  const fuel = await item('fuel', 'Gasoil', 'litro');
+  const seed = await item('agro_input', 'Semilla de maíz (demo)', 'kg');
+  const urea = await item('agro_input', 'Fertilizante (demo)', 'kg');
+  const stockIn = (itemId: string, quantity: string) =>
+    send('supply.receive', { warehouseId: north, itemId, quantity, occurredOn: on(-90) });
+  await stockIn(fuel, '3000');
+  await stockIn(seed, '1500');
+  await stockIn(urea, '2000');
+  const machine = (name: string, kind: string, meter: string, value?: string) =>
+    send('machine.create', {
+      farmId,
+      name,
+      kind,
+      meter,
+      ...(value ? { value, readOn: on(-120) } : {}),
+    });
+  const tractor = await machine('Tractor grande', 'tractor', 'hours', '3180');
+  const truck = await machine('Camioneta', 'vehicle', 'km', '118400');
+  await machine('Molino del bajo', 'water', 'none');
+  await send('machine.plan', {
+    machineId: tractor,
+    name: 'Aceite y filtros',
+    everyMeter: 250,
+    lastOn: on(-120),
+    lastValue: '3180',
+  });
+  await send('machine.plan', {
+    machineId: truck,
+    name: 'Cambio de aceite',
+    everyMeter: 10000,
+    everyDays: 180,
+    lastOn: on(-120),
+    lastValue: '118400',
+  });
+  await send('machine.meter', { machineId: tractor, value: '3392', occurredOn: on(-4) });
+  await send('machine.meter', { machineId: truck, value: '125100', occurredOn: on(-6) });
+  for (const days of [-60, -31, -5])
+    await send('supply.consume', {
+      warehouseId: north,
+      itemId: fuel,
+      quantity: '180',
+      machineId: tractor,
+      occurredOn: on(days),
+    });
+
+  const season = campaignAt(today);
+  const campaignId = await send('campaign.create', season);
+  const maize = await send('crop.create', {
+    farmId,
+    campaignId,
+    paddockId: lot5,
+    crop: 'maiz',
+    areaHa: '58',
+  });
+  await send('work.record', {
+    cropId: maize,
+    kind: 'sowing',
+    occurredOn: on(-45),
+    areaHa: '58',
+    machineId: tractor,
+    inputs: [{ itemId: seed, warehouseId: north, quantity: '1160' }],
+  });
+  await send('work.plan', {
+    cropId: maize,
+    kind: 'fertilizing',
+    dueOn: on(4),
+    areaHa: '58',
+    inputs: [{ itemId: urea, perHa: '80' }],
+  });
+
+  const chute = crypto.randomUUID();
+  await send('chute.open', {
+    sessionId: chute,
+    farmId,
+    purpose: 'weighing',
+    occurredOn: on(-1),
+    herdId: cria,
+  });
+  for (let i = 1; i <= 8; i++)
+    await send('animal.identify', { herdId: cria, category: 'vaca', visualTag: `D${100 + i}` });
+  for (let i = 1; i <= 9; i++)
+    await send('chute.record', {
+      sessionId: chute,
+      code: `D${100 + i}`,
+      kilos: String(395 + ((i * 17) % 61)),
+    });
   await db.raiseAlerts();
   const admin = new pg.Client({ connectionString: ownerUrl });
   await admin.connect();

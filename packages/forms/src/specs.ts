@@ -17,6 +17,7 @@ import {
   type HealthKind,
   type Snapshot,
 } from '@estancia/domain';
+import { fieldSpecs } from './field.ts';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
 
 type Named = { id: string; name: string };
@@ -28,7 +29,16 @@ const NOTE: Field = { name: 'note', label: 'Nota', optional: true, more: true };
 const days = (v = '') => (v.trim() === '' ? null : integer(v));
 
 /** Todos los formularios de operación. Reciben valores iniciales desde la pantalla que los abre. */
-export function specs({ data, farm }: { data: Snapshot; farm: Farm | null }) {
+export function specs({
+  data,
+  farm,
+  newId = () => crypto.randomUUID(),
+}: {
+  data: Snapshot;
+  farm: Farm | null;
+  /** El teléfono no tiene `crypto`: pasa el suyo. */
+  newId?: () => string;
+}) {
   const warehouses = data.warehouses.filter((w) => w.farmId === farm?.id);
   const forages = data.items.filter((i) => i.kind === 'forage');
   const farmId = farm?.id ?? '';
@@ -143,6 +153,7 @@ export function specs({ data, farm }: { data: Snapshot; farm: Farm | null }) {
   };
 
   return {
+    ...fieldSpecs({ data, farm, newId }),
     receive: () => forage('forage.receive'),
     consume: () => forage('forage.consume'),
     vetReceive: () => ({

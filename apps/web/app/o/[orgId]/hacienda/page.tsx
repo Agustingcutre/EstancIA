@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import {
   CATEGORIES,
@@ -13,7 +14,7 @@ import { History } from '@/components/history';
 import { useOrg } from '@/lib/org';
 
 export default function Livestock() {
-  const { data, farm, allowed } = useOrg();
+  const { data, farm, allowed, orgId } = useOrg();
   const act = useAct();
   const [tab, setTab] = useState<'herds' | 'weights' | 'animals' | 'history'>('herds');
   if (!farm) return <p className="notice">Primero agregá un campo desde Hoy.</p>;
@@ -52,6 +53,16 @@ export default function Livestock() {
           {ready && allowed('cattle.write') && button('enter', 'Entrada', !has)}
           {has && allowed('cattle.write') && button('exit', 'Salida')}
           {allowed('herd.write') && button('herd', 'Crear rodeo', herds.length === 0)}
+          {has && (
+            <Link className="button" href={`/o/${orgId}/manga`}>
+              Manga
+            </Link>
+          )}
+          {ready && allowed('cattle.write') && allowed('weight.write') && (
+            <Link className="button" href={`/o/${orgId}/importar`}>
+              Importar planilla
+            </Link>
+          )}
         </div>
       </div>
       {herds.length > 0 && paddocks.length === 0 && (
@@ -194,7 +205,7 @@ export default function Livestock() {
         </section>
       )}
       {tab === 'history' && (
-        <History only={['cattle', 'herd', 'animal', 'weight', 'repro', 'record']} />
+        <History only={['cattle', 'herd', 'animal', 'weight', 'repro', 'chute', 'record']} />
       )}
     </>
   );

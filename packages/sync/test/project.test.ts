@@ -89,6 +89,19 @@ describe('vista previa de lo cargado sin señal', () => {
     ]);
     expect(base.cattle[0]!.heads).toBe(80);
   });
+  it('la lluvia y el gasoil cargados sin señal se ven al instante', () => {
+    const s = run(
+      { type: 'rain.record', payload: { farmId: 'f', occurredOn: '2026-12-23', mm: '12.5' } },
+      {
+        type: 'supply.consume',
+        payload: { warehouseId: 'w', itemId: 'i', quantity: '5', occurredOn: '2026-12-23' },
+      },
+    );
+    expect(s.rain).toMatchObject([{ farmId: 'f', occurredOn: '2026-12-23' }]);
+    expect(Number(s.rain[0]!.mm)).toBe(12.5);
+    expect(Number(s.stock[0]!.quantity)).toBe(15);
+    expect(base.rain).toEqual([]);
+  });
   it('descuenta forraje', () =>
     expect(
       Number(

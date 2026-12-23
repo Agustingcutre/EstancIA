@@ -44,21 +44,30 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 | Avisos por push o correo                                 | Outbox               |                                   |                     |                                                         | bloqueado: cuentas  |
 | Anular un registro completo                              | DomainEvent          | `record.reverse` (formulario)     | Historia            | `livestock.test.ts`                                     | probado             |
 
+## Fases 2 y 4: importador, manga, lluvias, maquinaria y labores
+
+| Requisito                                      | Entidad                  | Comando o herramienta de voz          | Pantalla          | Prueba                                              | Estado               |
+| ---------------------------------------------- | ------------------------ | ------------------------------------- | ----------------- | --------------------------------------------------- | -------------------- |
+| Importar hacienda y pesadas por CSV o XLSX     | Animal, Weighing         | importación (formulario)              | Importar planilla | `campo.spec.ts`                                     | probado              |
+| Sesión de manga: pesar, tactar, apartar        | ChuteSession             | `chute.*`                             | Manga             | `campo.spec.ts`, `app-movil.spec.ts`                | probado              |
+| Lluvias manuales                               | RainRecord               | `rain.*`                              | Lluvias           | `farming.test.ts`, `campo.spec.ts`                  | probado              |
+| Lluvias automáticas                            |                          |                                       |                   |                                                     | bloqueado: proveedor |
+| Máquinas, lecturas, combustible, mantenimiento | Machine                  | `machine.*`                           | Maquinaria        | `farming.test.ts`, `field.test.ts`, `campo.spec.ts` | probado              |
+| Campañas, cultivos y labores                   | Campaign, Crop, FarmWork | `campaign.create`, `crop.*`, `work.*` | Agricultura       | `farming.test.ts`, `field.test.ts`, `campo.spec.ts` | probado              |
+| Combustible, repuestos e insumos agrícolas     | StockMovement            | `supply.*`                            | Inventario        | `farming.test.ts`, `field.test.ts`                  | probado              |
+
 ## Fases 2 a 7
 
 | Sección | Requisito                                             | Fase | Dificultad | Estado                          |
 | ------- | ----------------------------------------------------- | :--: | :--------: | ------------------------------- |
-| 5.2     | Sesión de manga                                       |  2   |    3-4     | pendiente                       |
 | 5.2     | Feedlot y pastoreo                                    |  2   |    3-4     | pendiente                       |
-| 5.4     | Importador CSV/XLSX                                   |  2   |    2-3     | pendiente                       |
-| 5.7     | Insumos no forrajeros, traslados, mínimos, recuento   |  2   |     3      | pendiente                       |
 | 6       | Intérprete con modelo de lenguaje                     |  2   |     4      | bloqueado: proveedor            |
+| 5.7     | Traslados entre depósitos, mínimos y recuento         |  2   |     3      | pendiente                       |
+| 5.6     | Órdenes, costos y margen por lote; stock de granos    |  4   |    3-4     | pendiente                       |
+| 5.8     | Infraestructura y cambio de horómetro                 |  4   |     3      | pendiente                       |
 | 5.5     | Misiones, carga de video y conteo                     |  3   |     4      | pendiente                       |
 | 5.5     | Estimación de peso                                    |  3   |     5+     | bloqueado: pesadas con imágenes |
-| 5.1     | Lluvias manuales y automáticas                        |  4   |    2-3     | pendiente                       |
-| 5.6     | Agricultura                                           |  4   |    3-4     | pendiente                       |
 | 5.7     | Compras: orden, recepción, factura, pago              |  4   |     4      | pendiente                       |
-| 5.8     | Maquinaria e infraestructura                          |  4   |    3-4     | pendiente                       |
 | 5.10    | Ventas y transporte                                   |  4   |    3-4     | pendiente                       |
 | 5.12    | Documentos, notificaciones, reportes                  |  4   |     2      | pendiente                       |
 | 6       | WhatsApp                                              |  4   |     3      | bloqueado: cuenta               |

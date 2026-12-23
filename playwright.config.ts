@@ -20,7 +20,7 @@ export default defineConfig({
   projects: [
     {
       name: 'escritorio',
-      testMatch: /web\.spec/,
+      testMatch: /(web|campo)\.spec/,
       use: { ...devices['Desktop Chrome'], ...launch },
     },
     { name: 'celular', testMatch: /web-celular/, use: { ...devices['Pixel 7'], ...launch } },

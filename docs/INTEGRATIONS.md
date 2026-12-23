@@ -10,7 +10,7 @@
 | Supabase Storage                  | No iniciado                                                                                            | Cuenta. Entra con documentos y videos                  |
 | Imágenes satelitales              | La web acepta un proveedor de mosaicos por configuración                                               | Elegir proveedor                                       |
 | Modelo de lenguaje                | Contrato definido                                                                                      | Elegir proveedor y presupuesto                         |
-| Clima                             | No iniciado                                                                                            | Fase 4                                                 |
+| Clima                             | Lluvias cargadas a mano; la carga automática no está                                                   | Elegir proveedor                                       |
 | WhatsApp                          | No iniciado, opcional                                                                                  | Cuenta Business y plantillas                           |
 | ARCA y SENASA                     | No iniciado                                                                                            | Especificaciones y credenciales oficiales              |
 | Lectores de caravanas             | **Excluido** por decisión del fundador                                                                 |                                                        |

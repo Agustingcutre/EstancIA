@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from 'vitest';
 import type { Farm, Snapshot } from '@estancia/domain';
-import { decimal, describe, integer, resolve, specs } from '../src/index.ts';
+import { decimal, describe, fromPlan, integer, resolve, specs } from '../src/index.ts';
 
 const farm = {
   id: 'f',
@@ -34,6 +34,10 @@ const data = {
   animals: [],
   protocols: [],
   people: [],
+  machines: [],
+  crops: [],
+  campaigns: [],
+  workPlans: [],
 } as unknown as Snapshot;
 const all = specs({ data, farm });
 const names = (fields: { options?: readonly { label: string }[] | undefined } | undefined) =>
@@ -63,5 +67,52 @@ group('formularios compartidos', () => {
     expect(decimal('2.5')).toBe('2.5');
     expect(integer('1.200')).toBe(1200);
     expect(integer('')).toBeNaN();
+  });
+});
+
+group('formularios de campo', () => {
+  const ready = {
+    ...data,
+    items: [
+      ...data.items,
+      { id: 's', kind: 'agro_input', name: 'Semilla de soja', unit: 'kg' },
+      { id: 'g', kind: 'fuel', name: 'Gasoil', unit: 'litro' },
+    ],
+    stock: [{ itemId: 's', warehouseId: 'n', quantity: '3000' }],
+    campaigns: [{ id: 'c', name: '2026/27', startsOn: '2026-07-01', endsOn: '2027-06-30' }],
+    crops: [
+      {
+        id: 'k',
+        farmId: 'f',
+        campaignId: 'c',
+        paddockId: 'p1',
+        crop: 'soja',
+        areaHa: '40',
+      },
+    ],
+    works: [],
+    workPlans: [
+      {
+        id: 'w',
+        cropId: 'k',
+        kind: 'sowing',
+        areaHa: '40',
+        machineId: null,
+        contractor: null,
+        inputs: [{ itemId: 's', perHa: '80' }],
+      },
+    ],
+  } as unknown as Snapshot;
+  const forms = specs({ data: ready, farm });
+  it('una labor no ofrece forraje, vacunas ni gasoil como insumo', () => {
+    const { fields } = resolve(forms.work(), {});
+    const offered = names(fields.find((f) => f.name === 'item0'));
+    expect(offered).toContain('Semilla de soja');
+    for (const wrong of ['Rollo de alfalfa', 'Vacuna', 'Gasoil'])
+      expect(offered).not.toContain(wrong);
+  });
+  it('lo planificado llega precargado con el total por superficie', () => {
+    expect(fromPlan('w', ready)).toMatchObject({ crop: 'k', area: '40', item0: 's', qty0: '3200' });
+    expect(fromPlan('otro', ready)).toEqual({});
   });
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { ZodError } from 'zod';
@@ -95,7 +96,7 @@ export function Form({
   const { view, farm, enqueue } = useSession();
   const data = view.snapshot!;
   const today = todayIn(farm!.timezone);
-  const spec = (specs({ data, farm })[name] as (p: Values) => FormSpec)(preset);
+  const spec = (specs({ data, farm, newId: randomUUID })[name] as (p: Values) => FormSpec)(preset);
   const [values, setValues] = useState<Values>({ ...spec.initial, ...preset });
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);

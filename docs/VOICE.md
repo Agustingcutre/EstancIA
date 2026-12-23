@@ -27,9 +27,13 @@ Orden en la web: proveedor contratado si está configurado, y si no el navegador
 - **Reproducción:** servicio, inseminación, tacto, sangrado, nacimientos y destete.
 - **Sanidad:** registrar aplicaciones con lote y dosis; agendarlas desde un protocolo validado.
 - **Calendario:** consultar por período, tipo, persona o atraso y si alcanza el insumo; agendar, reprogramar, asignar, cancelar y cumplir.
-- **Forraje:** entradas, salidas y saldo.
+- **Manga:** abrir, registrar animales de a uno ("la 204, 412 kilos, preñada") y cerrar.
+- **Lluvias:** registrar y consultar por período.
+- **Maquinaria:** altas, estado, lecturas, mantenimiento programado y hecho, consultas.
+- **Agricultura:** campañas, cultivos, labores planificadas y hechas, consultas.
+- **Forraje e insumos:** entradas, salidas y saldo.
 
-Validar un protocolo, anular un registro y configurar los cálculos no se hacen por voz: piden revisar datos en pantalla.
+Importar una planilla, validar un protocolo, anular un registro y configurar los cálculos no se hacen por voz: piden revisar datos en pantalla.
 
 ## Cuándo no registra
 
@@ -39,12 +43,13 @@ Negaciones, dudas ("no sé si"), planes dichos como hechos, dos operaciones junt
 
 Probadas contra los datos demo el 23/12/2026.
 
-| Frase                                                                                              | Hoy                                                                       |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Agregá 20 rollos… · Pasé 120 novillitos… · Vacunamos 80 vaquillonas… · Tacto de 150…               | Completas                                                                 |
-| Vendimos 40 terneros                                                                               | Registra la salida de hacienda; avisa que comprador y precio no se cargan |
-| Corregí la pesada…                                                                                 | Completa. Si hay varias pesadas, pregunta cuál                            |
-| ¿Cuánto llovió…? · ¿Cuánto gastamos…? · Cargá el video de dron… · ¿Cuántas cabezas contó el dron…? | Dice que ese módulo no está y no guarda nada                              |
+| Frase                                                                                | Hoy                                                                       |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Agregá 20 rollos… · Pasé 120 novillitos… · Vacunamos 80 vaquillonas… · Tacto de 150… | Completas                                                                 |
+| Vendimos 40 terneros                                                                 | Registra la salida de hacienda; avisa que comprador y precio no se cargan |
+| Corregí la pesada…                                                                   | Completa. Si hay varias pesadas, pregunta cuál                            |
+| ¿Cuánto llovió…?                                                                     | Completa, con lo cargado a mano                                           |
+| ¿Cuánto gastamos…? · Cargá el video de dron… · ¿Cuántas cabezas contó el dron…?      | Dice que ese módulo no está y no guarda nada                              |
 
 ## Siguiente paso
 

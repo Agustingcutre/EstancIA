@@ -384,7 +384,7 @@ export function Calendar({ act, onOpen }: { act: Act; onOpen: (t: Task) => void 
   );
 }
 
-export function Livestock({ act }: { act: Act }) {
+export function Livestock({ act, onChute }: { act: Act; onChute: () => void }) {
   const { data, farm, allowed } = useFarm();
   if (!allowed('cattle.read')) return <Notice>Tu rol no incluye la hacienda.</Notice>;
   const herds = data.herds.filter((h) => h.farmId === farm.id);
@@ -401,6 +401,7 @@ export function Livestock({ act }: { act: Act }) {
       <Title>Hacienda</Title>
       <View style={s.row}>
         {can.move && <Button primary title="Trasladar" onPress={() => act('transfer')} />}
+        {can.weigh && <Button title="Manga" onPress={onChute} />}
         {can.weigh && <Button title="Pesar" onPress={() => act('weigh')} />}
         {can.enter && <Button title="Entrada" onPress={() => act('enter')} />}
         {can.exit && <Button title="Salida" onPress={() => act('exit')} />}

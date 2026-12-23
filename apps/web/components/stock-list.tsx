@@ -1,17 +1,32 @@
 'use client';
-import { addDays, formatDate, formatQuantity, relativeDay, todayIn } from '@estancia/domain';
+import {
+  addDays,
+  formatDate,
+  formatQuantity,
+  isSupply,
+  relativeDay,
+  todayIn,
+} from '@estancia/domain';
 import { useOrg } from '@/lib/org';
 
-export function StockList() {
+/** Lo que se guarda por cantidad: forrajes, o insumos si se piden. */
+export function StockList({ supplies = false }: { supplies?: boolean }) {
   const { data, warehouses, allowed } = useOrg();
   if (!allowed('stock.read')) return <p className="notice">Tu rol no incluye ver el inventario.</p>;
   const rows = data.stock.filter(
-    (s) => s.batchId === null && warehouses.some((w) => w.id === s.warehouseId),
+    (s) =>
+      data.items.some(
+        (i) => i.id === s.itemId && (supplies ? isSupply(i.kind) : i.kind === 'forage'),
+      ) && warehouses.some((w) => w.id === s.warehouseId),
   );
   if (rows.length === 0)
     return (
       <div className="empty">
-        <p>Todavía no hay movimientos de forraje en este campo.</p>
+        <p>
+          {supplies
+            ? 'Combustible, repuestos, semillas y agroquímicos. Primero agregalos al catálogo y después cargá la entrada.'
+            : 'Todavía no hay movimientos de forraje en este campo.'}
+        </p>
       </div>
     );
   return (

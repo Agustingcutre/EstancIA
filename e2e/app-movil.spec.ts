@@ -163,3 +163,39 @@ test('hacienda y calendario sin señal: se ve al instante y después se registra
   await page.getByRole('button', { name: 'Marcar como hecha' }).click();
   await expect(page.getByText('El calendario está vacío')).toBeVisible();
 });
+
+test('manga sin señal: pasan los animales y se registra una sola vez al volver', async ({
+  page,
+}) => {
+  await prepare(page);
+  await cut(page);
+  await tab(page, 'Hacienda');
+  await page.getByRole('button', { name: 'Manga' }).click();
+  await page.getByRole('button', { name: 'Abrir manga' }).click();
+  await page.getByRole('button', { name: 'Abrir manga' }).click();
+  for (const [code, kilos] of [
+    ['C1', '250'],
+    ['C2', '270'],
+  ] as const) {
+    await page.getByLabel('Caravana').fill(code);
+    await page.getByLabel('Peso en kg').fill(kilos);
+    await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+    await expect(page.getByText(code, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText('260 kg')).toBeVisible();
+  await tab(page, 'Asistente');
+  await page.getByLabel('Mensaje').fill('C3, 281 kilos');
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText('Guardado en el teléfono')).toBeVisible();
+
+  await page.reload();
+  await page.unroute('**/v1/**');
+  await pending(page);
+  await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
+  await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Manga' }).click();
+  await expect(page.getByText('267 kg')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Identificar' })).toHaveCount(3);
+});

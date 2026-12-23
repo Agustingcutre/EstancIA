@@ -1,0 +1,159 @@
+import { expect, test, type Page } from '@playwright/test';
+import { addItem, onboard } from './helpers.ts';
+
+/** Un campo con potrero, rodeo y diez vacas contadas. */
+async function ranch(page: Page) {
+  await onboard(page);
+  await page.getByRole('link', { name: 'Mapa' }).click();
+  await page.getByRole('button', { name: 'Agregar potrero' }).click();
+  await page.getByRole('dialog').getByLabel('Nombre').fill('Lote 5');
+  await page.getByRole('dialog').getByRole('button', { name: 'Agregar potrero' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+async function herd(page: Page) {
+  await page.getByRole('link', { name: 'Hacienda' }).click();
+  await page.getByRole('button', { name: 'Crear rodeo' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Nombre').fill('Cría');
+  await form.getByRole('button', { name: 'Crear rodeo' }).click();
+  await page.getByRole('button', { name: 'Entrada', exact: true }).click();
+  await form.getByLabel('Categoría').selectOption({ label: 'vacas' });
+  await form.getByLabel('Cabezas').fill('10');
+  await form.getByRole('button', { name: 'Registrar entrada' }).click();
+  await expect(page.getByText('10 cabezas en 1 rodeo')).toBeVisible();
+}
+const figure = (page: Page, label: string) =>
+  page.locator('.figures > div').filter({ hasText: label }).locator('.figure');
+
+test('importar una planilla: revisa, informa filas malas y no duplica', async ({ page }) => {
+  await ranch(page);
+  await herd(page);
+  await page.getByRole('link', { name: 'Importar planilla' }).click();
+  const csv = [
+    'Caravana;Categoría;Rodeo;Peso;Fecha pesada',
+    'A1;vaca;Cría;412,5;01/12/2026',
+    'A2;vaca;Cría;398;01/12/2026',
+    'A3;vaca;Invernada;401;01/12/2026',
+    'A4;vaca;Cría;9999;01/12/2026',
+  ].join('\n');
+  const upload = () =>
+    page
+      .getByLabel(/^Archivo/)
+      .setInputFiles({ name: 'hacienda.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await upload();
+  await expect(figure(page, 'Caravanas nuevas')).toHaveText('2');
+  await expect(figure(page, 'Con problemas')).toHaveText('2');
+  await expect(page.getByText('No existe el rodeo "Invernada" en este campo')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar para corregir' }).click();
+  expect((await download).suggestedFilename()).toBe('filas-para-corregir.csv');
+  await page.getByRole('button', { name: 'Importar 2 filas' }).click();
+  await expect(page.getByText(/Listo: 2 caravanas nuevas y 2 pesadas/)).toBeVisible();
+  await upload();
+  await expect(figure(page, 'Ya estaban')).toHaveText('2');
+  await expect(page.getByRole('button', { name: 'No hay nada nuevo' })).toBeDisabled();
+});
+
+test('manga: pasan de a uno, se corrige una pasada y se identifica otra', async ({ page }) => {
+  await ranch(page);
+  await herd(page);
+  await page.getByRole('link', { name: 'Manga' }).click();
+  await page.getByRole('button', { name: 'Abrir manga' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Abrir manga' }).click();
+  const pass = async (code: string, kilos: string) => {
+    await page.getByLabel('Caravana').fill(code);
+    await page.getByLabel('Peso en kg').fill(kilos);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: new RegExp(code) })).toBeVisible();
+    // Queda listo para el que sigue, sin tocar la pantalla.
+    await expect(page.getByLabel('Caravana')).toBeFocused();
+    await expect(page.getByLabel('Caravana')).toHaveValue('');
+  };
+  await pass('B1', '400');
+  await pass('B2', '420,5');
+  await expect(figure(page, 'Promedio')).toHaveText('410,3 kg');
+  await page.getByLabel('Caravana').fill('B2');
+  await page.getByLabel('Peso en kg').fill('420');
+  await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'ya pasó' })).toBeVisible();
+
+  const row = (code: string) => page.locator('.passes li').filter({ hasText: code });
+  await row('B2').getByRole('button', { name: 'Anular' }).click();
+  await page.getByLabel('¿Qué pasó?').fill('la balanza estaba mal');
+  await page.getByRole('button', { name: 'Anular registro' }).click();
+  await expect(figure(page, 'Pasaron')).toHaveText('1');
+  await row('B1').getByRole('button', { name: 'Identificar' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Identificar' }).click();
+  await expect(row('B1').getByText('Sin identificar')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cerrar manga' }).click();
+  await expect(page.getByRole('heading', { name: 'Anteriores' })).toBeVisible();
+});
+
+test('lluvias, maquinaria y labores por formulario y hablando', async ({ page }) => {
+  await ranch(page);
+  await page.getByRole('link', { name: 'Inventario' }).click();
+  await addItem(page, 'Insumo agrícola', 'Semilla de soja', 'kg');
+  await page.getByRole('button', { name: 'Cargar entrada' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel(/Cantidad/).fill('3000');
+  await form.getByRole('button', { name: 'Registrar entrada' }).click();
+  await expect(page.getByRole('status')).toContainText('Quedan 3.000');
+
+  await page.getByRole('link', { name: 'Lluvias' }).click();
+  for (const again of [false, true]) {
+    await page.getByRole('button', { name: 'Registrar lluvia' }).first().click();
+    await form.getByLabel('Milímetros').fill('12,5');
+    await form.getByRole('button', { name: 'Registrar lluvia' }).click();
+    if (!again) continue;
+    await expect(form.getByRole('alert')).toContainText('ya hay 12,5 mm');
+    await form.getByLabel(/se suma/).check();
+    await form.getByRole('button', { name: 'Registrar lluvia' }).click();
+  }
+  await expect(figure(page, 'Últimos 7 días')).toHaveText('25 mm');
+
+  await page.getByRole('link', { name: 'Maquinaria' }).click();
+  await page.getByRole('button', { name: 'Agregar máquina' }).click();
+  await form.getByLabel('Nombre').fill('Tractor grande');
+  await form.getByLabel('Cuánto marca hoy').fill('3400');
+  await form.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await page.getByRole('button', { name: 'Programar' }).click();
+  await form.getByLabel('Mantenimiento').fill('Engrase general');
+  await form.getByLabel('Cada cuántos días').fill('30');
+  await form.getByRole('button', { name: 'Programar' }).click();
+  await page.getByRole('button', { name: /Engrase general: Tractor grande/ }).click();
+  await expect(page.getByRole('button', { name: 'Marcar como hecha' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Registrar mantenimiento' }).click();
+  await form.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Mantenimiento de Tractor grande');
+
+  await page.getByRole('link', { name: 'Agricultura' }).click();
+  await page.getByRole('button', { name: 'Crear campaña' }).click();
+  await form.getByRole('button', { name: 'Crear campaña' }).click();
+  await page.getByRole('button', { name: 'Agregar cultivo' }).click();
+  await form.getByLabel('Hectáreas').fill('40');
+  await form.getByRole('button', { name: 'Agregar cultivo' }).click();
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  const say = async (text: string) => {
+    await box.getByLabel('Mensaje').fill(text);
+    await box.getByRole('button', { name: 'Enviar' }).click();
+  };
+  await say('Agendá la siembra de la soja para mañana con 80 kilos por hectárea de semilla');
+  await expect(box.getByText('harían falta 3.200 kg')).toBeVisible();
+  await box.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(box.getByText('Listo, quedó registrado')).toBeVisible();
+  await say('¿cuánto llovió esta semana?');
+  await expect(box.getByText(/llovieron 25 mm en los últimos 7 días/)).toBeVisible();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+
+  const task = page.getByRole('button', { name: /Siembra: Soja en Lote 5/ });
+  await expect(task).toContainText('Falta insumo');
+  await task.click();
+  await page.getByRole('button', { name: 'Registrar labor' }).last().click();
+  await expect(form.getByLabel(/Total usado/)).toHaveValue('3200');
+  await form.getByLabel(/Total usado/).fill('2900');
+  await form.getByRole('button', { name: 'Registrar labor' }).click();
+  await expect(page.getByText('Implantado')).toBeVisible();
+  await expect(page.getByText('No hay labores planificadas')).toBeVisible();
+  await expect(page.getByRole('cell', { name: '2.900 kg de Semilla de soja' })).toBeVisible();
+});

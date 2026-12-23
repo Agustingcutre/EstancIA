@@ -4,6 +4,7 @@ import {
   createItemSchema,
   formatDate,
   formatQuantity,
+  isSupply,
   ITEM_KIND_LABELS,
   ITEM_KINDS,
   UNIT_LABELS,
@@ -66,6 +67,26 @@ export default function Inventory() {
               )}
           </div>
           <VetStock />
+        </section>
+        <section className="stack">
+          <div className="row between">
+            <h2>Combustible, repuestos e insumos agrícolas</h2>
+            {warehouses.length > 0 && data.items.some((i) => isSupply(i.kind)) && (
+              <div className="row" style={{ gap: 0 }}>
+                {allowed('stock.receive') && (
+                  <button className="plain" onClick={() => act('supplyIn')}>
+                    Cargar entrada
+                  </button>
+                )}
+                {allowed('stock.consume') && (
+                  <button className="plain" onClick={() => act('supplyOut')}>
+                    Cargar salida
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          <StockList supplies />
         </section>
       </div>
       <section className="stack">
@@ -159,11 +180,6 @@ export default function Inventory() {
             )
           );
         })}
-        {data.items.some((i) => i.kind !== 'forage' && i.kind !== 'veterinary') && (
-          <p className="soft small">
-            Por ahora registran movimientos los forrajes y los productos veterinarios.
-          </p>
-        )}
       </section>
 
       {open === 'warehouse' && (

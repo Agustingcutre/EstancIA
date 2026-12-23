@@ -42,6 +42,7 @@ const NEGATED =
 const DOUBT = /\bno se (si|cuant)/;
 const PLAN = /\b(hay que|(tengo|tenemos|tienen) que|(voy|vamos|van|va) a|falta|faltan)\b/;
 const CANCEL = /^(no )?(cancela\w*|olvidate|dejalo|deja|nada|no importa|para)( todo| eso)?$/;
+const IMPORT = /\b(importar|importame|importemos|importo|planilla|excel|csv)\b/;
 const PURCHASE = /\b(compramos|compre|compraron)\b/;
 const MONEY = /(\$|\busd\b)\s*\d+(\.\d+)?|\b\d+(\.\d+)? ?(mil )?(pesos|dolares|usd)\b/g;
 const FORAGE_WORD = /\b(rollos?|fardos?|bolson(es)?|forrajes?|alfalfa|heno|silaje|racion)\b/;
@@ -150,6 +151,12 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
   if (CANCEL.test(plain)) return { kind: 'declined', text: 'Listo, no registré nada.' };
   if (NEGATED.test(plain))
     return { kind: 'declined', text: 'Entendí que no hay que registrarlo. No guardé nada.' };
+
+  if (IMPORT.test(plain))
+    return {
+      kind: 'declined',
+      text: 'Las planillas se importan desde la web, en Hacienda, Importar planilla. Ahí revisás cada fila antes de cargarla.',
+    };
 
   if (DOUBT.test(plain))
     return {
