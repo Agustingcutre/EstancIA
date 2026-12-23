@@ -4,7 +4,7 @@ import { Microphone, X } from '@phosphor-icons/react';
 import { decisionOf, type AssistantResponse, type Draft } from '@estancia/domain';
 import { api, messageOf } from '@/lib/api';
 import { useOrg } from '@/lib/org';
-import { canDictate, listen, speak, type Listening } from '@/lib/speech';
+import { canDictate, listen, readyToListen, speak, type Listening } from '@/lib/speech';
 
 type Entry =
   | { id: number; from: 'me'; text: string }
@@ -145,8 +145,10 @@ export function Assistant({ onClose, first }: { onClose: () => void; first?: str
   // El dictado termina bastante después de empezar: usa siempre la última versión de `say`.
   const latest = useRef(say);
   const again = useRef(() => {});
+  const start = useRef(dictate);
   useEffect(() => {
     latest.current = say;
+    start.current = dictate;
     again.current = () => {
       if (handsFree && canDictate()) dictate();
     };
@@ -154,9 +156,10 @@ export function Assistant({ onClose, first }: { onClose: () => void; first?: str
 
   const started = useRef(false);
   useEffect(() => {
-    if (!first || started.current) return;
+    if (started.current) return;
     started.current = true;
-    void latest.current(first, 'text');
+    if (first) void latest.current(first, 'text');
+    else void readyToListen().then((ready) => ready && start.current());
   }, [first]);
 
   const record = async () => {
@@ -310,7 +313,7 @@ export function Assistant({ onClose, first }: { onClose: () => void; first?: str
               {heard || 'Te escucho…'}
             </p>
             <button type="button" className="plain" onClick={() => listening.discard()}>
-              Descartar
+              Escribir
             </button>
             <button type="button" className="primary" onClick={() => listening.finish()}>
               Listo

@@ -9,7 +9,7 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 | Multiempresa y aislamiento                  | Organization, Company | todas                    | Empezar         | `platform.test.ts`                     | probado                                |
 | Roles, alcance por campo, revocación        | Membership            | `members`, `invitations` | Equipo          | `platform.test.ts`, `web.spec.ts`      | probado                                |
 | Ingreso con contraseña y MFA                | AppUser               | token Supabase           | Ingresar        |                                        | bloqueado: cuenta                      |
-| Campos y archivo excepcional                | Farm                  | `farms`                  | Inicio, Equipo  | `platform.test.ts`                     | probado                                |
+| Campos y archivo excepcional                | Farm                  | `farms`                  | Hoy, Equipo     | `platform.test.ts`                     | probado                                |
 | Potreros: dibujo, GeoJSON, superficie       | Paddock               | `paddocks`               | Mapa            | `platform.test.ts`, `web.spec.ts`      | probado                                |
 | Importar plano por foto, KML/KMZ, exportar  | Paddock               |                          |                 |                                        | pendiente                              |
 | Imagen satelital                            |                       |                          | Mapa            |                                        | bloqueado: proveedor                   |
@@ -18,22 +18,39 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 | Auditoría inmutable                         | DomainEvent           | `audit`                  | Auditoría       | `platform.test.ts`                     | probado                                |
 | Outbox y procesos asíncronos                | Outbox                |                          |                 |                                        | iniciado: se escribe, nadie la consume |
 | Asistente por texto                         | Proposal              | `assistant/messages`     | Asistente       | `interpret.test.ts`, `web.spec.ts`     | probado                                |
-| Dictado                                     |                       | `assistant/audio`        | Asistente       | `stock.test.ts` con servidor simulado  | bloqueado: proveedor                   |
+| Dictado en la web                           |                       | navegador                | Asistente       | `web.spec.ts` con dictado simulado     | probado sin audio real                 |
+| Dictado nativo en la app, con y sin señal   |                       | teléfono                 | Asistente, Más  | compila                                | bloqueado: teléfono                    |
+| Transcripción por proveedor (respaldo)      |                       | `assistant/audio`        | Asistente       | `stock.test.ts` con servidor simulado  | bloqueado: proveedor                   |
 | App sin conexión                            | cola local            | `sync`, `commands`       | App             | `offline.test.ts`, `app-movil.spec.ts` | probado en navegador                   |
 | App en Android y iPhone, cifrado, micrófono |                       |                          | App             | compila                                | bloqueado: teléfono                    |
 | Archivos privados                           | Document              |                          |                 |                                        | bloqueado: cuenta                      |
-| Sistema de diseño                           |                       |                          | todas           | revisión visual                        | implementado                           |
+| Sistema de diseño                           |                       |                          | todas           | `design.test.ts`, revisión visual      | probado: contraste                     |
 | Accesibilidad AA                            |                       |                          | todas           |                                        | iniciado: falta auditoría              |
+
+## Fase 2: hacienda, sanidad y calendario
+
+| Requisito                                                | Entidad              | Comando o herramienta de voz      | Pantalla            | Prueba                                                  | Estado              |
+| -------------------------------------------------------- | -------------------- | --------------------------------- | ------------------- | ------------------------------------------------------- | ------------------- |
+| Rodeos, entradas, salidas, traslados, categorías         | Herd, CattleMovement | `herd.create`, `cattle.*`         | Hacienda            | `livestock.test.ts`, `web.spec.ts`, `app-movil.spec.ts` | probado             |
+| Caravana visual y EID a mano                             | Animal               | `animal.identify` (formulario)    | Hacienda            | `livestock.test.ts`                                     | probado             |
+| Pesadas, corrección, ganancia diaria                     | Weight               | `weight.*`                        | Hacienda            | `livestock.test.ts`, `tools.test.ts`                    | probado             |
+| Servicio, tacto, sangrado, pérdida, nacimientos, destete | ReproEvent           | `repro.*`                         | Hacienda            | `livestock.test.ts`                                     | probado             |
+| Protocolos validados por veterinario                     | Protocol             | `protocol.*` (formulario)         | Sanidad             | `livestock.test.ts`                                     | probado             |
+| Aplicaciones con lote, vencimiento y retiro              | HealthEvent, Batch   | `health.apply`, `vet.receive`     | Sanidad, Inventario | `livestock.test.ts`                                     | probado             |
+| Calendario alimentado por los módulos                    | Task                 | `task.*`, `health.plan`, consulta | Calendario, Hoy     | `livestock.test.ts`, `web.spec.ts`                      | probado             |
+| Responsables, atrasos, insumos, anticipación             | Task                 | `task.update`, consulta           | Calendario          | `livestock.test.ts`, `tools.test.ts`                    | probado             |
+| Avisos en la web                                         | Notification         | `notifications`                   | Campana             | `livestock.test.ts`                                     | probado             |
+| Avisos en el teléfono                                    |                      |                                   | Calendario          | `project.test.ts`                                       | bloqueado: teléfono |
+| Avisos por push o correo                                 | Outbox               |                                   |                     |                                                         | bloqueado: cuentas  |
+| Anular un registro completo                              | DomainEvent          | `record.reverse` (formulario)     | Historia            | `livestock.test.ts`                                     | probado             |
 
 ## Fases 2 a 7
 
 | Sección | Requisito                                             | Fase | Dificultad | Estado                          |
 | ------- | ----------------------------------------------------- | :--: | :--------: | ------------------------------- |
-| 5.2     | Animales, rodeos, movimientos, categorías             |  2   |    3-4     | pendiente                       |
-| 5.2     | Sesión de manga y pesadas, ganancia diaria            |  2   |    3-4     | pendiente                       |
+| 5.2     | Sesión de manga                                       |  2   |    3-4     | pendiente                       |
 | 5.2     | Feedlot y pastoreo                                    |  2   |    3-4     | pendiente                       |
-| 5.3     | Sanidad y reproducción, con lote y vencimiento        |  2   |    3-4     | pendiente                       |
-| 5.4     | EID manual e importador CSV/XLSX                      |  2   |    2-3     | pendiente                       |
+| 5.4     | Importador CSV/XLSX                                   |  2   |    2-3     | pendiente                       |
 | 5.7     | Insumos no forrajeros, traslados, mínimos, recuento   |  2   |     3      | pendiente                       |
 | 6       | Intérprete con modelo de lenguaje                     |  2   |     4      | bloqueado: proveedor            |
 | 5.5     | Misiones, carga de video y conteo                     |  3   |     4      | pendiente                       |
@@ -42,7 +59,6 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 | 5.6     | Agricultura                                           |  4   |    3-4     | pendiente                       |
 | 5.7     | Compras: orden, recepción, factura, pago              |  4   |     4      | pendiente                       |
 | 5.8     | Maquinaria e infraestructura                          |  4   |    3-4     | pendiente                       |
-| 5.9     | Tareas y equipo                                       |  4   |     2      | pendiente                       |
 | 5.10    | Ventas y transporte                                   |  4   |    3-4     | pendiente                       |
 | 5.12    | Documentos, notificaciones, reportes                  |  4   |     2      | pendiente                       |
 | 6       | WhatsApp                                              |  4   |     3      | bloqueado: cuenta               |

@@ -96,7 +96,7 @@ const KIND_WORDS: readonly (readonly [RegExp, TaskKind])[] = [
   [/\b(tactos?|tactar|tactamos)\b/, 'pregnancy_check'],
   [/\b(sangrados?|sangrar)\b/, 'blood_test'],
   [/\b(inseminacion\w*|inseminar|servicio de (las|los)|entore|servicio)\b/, 'service'],
-  [/\b(paricion\w*|parir|paren|partos?|nacimientos)\b/, 'calving'],
+  [/\b(paricion\w*|parir|paren|partos?|nacimientos|nacen|naceran|van a nacer)\b/, 'calving'],
   [/\b(destetes?|destetar)\b/, 'weaning'],
   [/\b(dron|drones|drone|vuelo)\b/, 'drone_check'],
   [/\b(pesadas?|pesar)\b/, 'weighing'],
@@ -146,10 +146,14 @@ function detect(plain: string, raw: string): Tool | null {
   )
     return 'weight.correct';
   const change =
-    /\b(pasa(la|lo|r)?|move(la|lo|r)?|corre(la|lo|r)?|reprogram\w*|posterg\w*|adelant\w*|cambia(la|lo|r)?|asigna\w*|cancela\w*|suspende\w*)\b/.test(
+    /\b(pasa(la|lo|r)?|move(la|lo|r)?|corre(la|lo|r)?|reprogram\w*|posterg\w*|adelant\w*|cambia(la|lo|r)?|asigna\w*|cancela\w*|suspende\w*|pon(e|er|ela|elo|eme) .*a cargo|que (lo|la) haga|encarga\w*)\b/.test(
       plain,
     );
-  if (change && (kind || /\btareas?\b/.test(plain)) && !/\b\d+ (cabezas|animales)\b/.test(plain))
+  if (
+    change &&
+    (kind || /\btareas?\b|\bpon\w* .*a cargo\b/.test(plain)) &&
+    !/\b\d+ (cabezas|animales)\b/.test(plain)
+  )
     if (!new RegExp(`\\b\\d+ (${CATEGORY_WORDS})\\b`).test(digitize(plain))) return 'task.update';
   if (
     /\b(marca\w*|dala|dalo|da) .*\b(hech[oa]|terminad[oa]|list[oa]|cumplid[oa])\b|\bya (hicimos|hice|se hizo|esta hech[oa]|terminamos)\b/.test(
@@ -880,7 +884,7 @@ function check(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
       type: 'repro.check',
       payload: { herdId: s.herd!, category, heads, pregnant, empty, occurredOn },
     },
-    `Tacto de ${formatHeads(heads, category)} (${herdName(ctx, s.herd!)}): ${pregnant} preñadas y ${empty} vacías (${Math.round((pregnant / heads) * 1000) / 10}% de preñez), ${formatDate(occurredOn)}`,
+    `Tacto de ${formatHeads(heads, category)} (${herdName(ctx, s.herd!)}): ${pregnant} preñadas y ${empty} vacías (${(Math.round((pregnant / heads) * 1000) / 10).toLocaleString('es-AR')}% de preñez), ${formatDate(occurredOn)}`,
   );
 }
 
@@ -1303,7 +1307,8 @@ function updateTask(said: Said, s: Slots, ctx: AssistantContext): Interpretation
   reminders(said, s);
   if (said.asking !== 'task') {
     if (/\b(cancela\w*|suspende\w*)\b/.test(said.plain)) s.action = 'cancel';
-    else if (/\basigna\w*|\ba cargo de\b/.test(said.plain)) s.action = 'assign';
+    else if (/\basigna\w*|\ba cargo de\b|\bque l[oa] haga\b|\bencarga\w*/.test(said.plain))
+      s.action = 'assign';
     if (said.asking === 'reason') s.reason = said.raw.trim();
     else if (s.action !== 'cancel') said.date(s, 'task.update');
     if (s.action === 'assign' || said.asking === 'person') said.person(s);
@@ -1430,6 +1435,8 @@ function queryTasks(said: Said, _s: Slots, ctx: AssistantContext): Interpretatio
       today,
     );
   const aboutSupply = /\b(alcanza\w*|insumos?|dosis|stock)\b/.test(t);
+  if (scope === 'atrasado' && list.length > 1) scope = 'atrasadas';
+  else if (scope === 'atrasado') scope = 'atrasada';
   const lines = list.slice(0, 6).map((x) => {
     const range =
       x.dueEndOn && x.dueEndOn !== x.dueOn
@@ -1505,10 +1512,7 @@ function queryCattle(said: Said, s: Slots, ctx: AssistantContext): Interpretatio
   const head = c && !vientres ? formatHeads(total, c) : `${total.toLocaleString('es-AR')} ${name}`;
   if (total === 0)
     return answer(
-      `No tengo ${vientres ? 'vientres' : c ? CATEGORY_LABELS[c].many : 'hacienda'} registrada${where || ` en ${ctx.farmName}`}.${missing}`.replace(
-        'vientres registrada',
-        'vientres registrados',
-      ),
+      `No tengo ${vientres ? 'vientres' : c ? CATEGORY_LABELS[c].many : 'hacienda'}${where || ` en ${ctx.farmName}`} según lo registrado.${missing}`,
     );
   const group = new Map<string, number>();
   for (const x of lines) {

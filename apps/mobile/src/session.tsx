@@ -19,6 +19,7 @@ import {
   type SyncOutcome,
 } from '@estancia/sync';
 import { openDatabase } from './database';
+import * as reminders from './reminders';
 import { secure } from './secure';
 
 const SESSION = 'estancia.session';
@@ -38,6 +39,7 @@ interface Saved {
   farmId: string | null;
 }
 interface View {
+  /** Lo que confirmó el servidor más lo cargado acá que todavía no se envió. */
   snapshot: Snapshot | null;
   savedAt: string | null;
   queue: QueuedCommand[];
@@ -115,7 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!store) return setView(EMPTY);
     const snap = await store.snapshot();
     setView({
-      snapshot: snap?.data ?? null,
+      snapshot: await store.projected(),
       savedAt: snap?.savedAt ?? null,
       queue: await store.queue(),
       stock: await store.stock(),
@@ -148,6 +150,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [store, reload, sync]);
 
+  // Los avisos se rehacen cada vez que cambia el calendario, también sin señal.
+  const tasks = view.snapshot?.tasks;
+  useEffect(() => {
+    if (tasks && userId) void reminders.schedule(tasks, userId).catch(() => {});
+  }, [tasks, userId]);
+
   const farms = view.snapshot?.farms.filter((f) => f.status === 'active') ?? [];
   const value: SessionValue = {
     phase,
@@ -176,6 +184,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     signOut: async () => {
       await store?.purge();
+      await reminders.clear();
       await persist(null);
       setView(EMPTY);
       setPhase('signed_out');

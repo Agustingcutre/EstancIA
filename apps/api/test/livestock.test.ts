@@ -456,7 +456,7 @@ describe('calendario', () => {
     await db.raiseAlerts();
     expect((await alerts())[0]).toMatchObject({
       overdue: true,
-      body: expect.stringContaining('Atrasada'),
+      body: expect.stringContaining('Venció'),
     });
   });
 

@@ -1,12 +1,30 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  BackHandler,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { can, formatQuantity, ROLE_LABELS } from '@estancia/domain';
+import { Archivo_400Regular } from '@expo-google-fonts/archivo/400Regular';
+import { Archivo_500Medium } from '@expo-google-fonts/archivo/500Medium';
+import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold';
+import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
+import { useFonts } from 'expo-font';
+import { agenda, isOverdue, ROLE_LABELS, todayIn } from '@estancia/domain';
+import type { ActionName, Values } from '@estancia/forms';
 import { Assistant } from './Assistant';
-import { Movement } from './Movement';
+import { Mark } from './brand';
+import { Form } from './Form';
+import { Icon } from './icons';
+import { Calendar, Health, Livestock, TaskDetail, Today, type Act } from './screens';
 import { SessionProvider, useSession } from './session';
-import { Button, Choice, color, Field, Notice, s } from './ui';
+import { Button, Choice, color, Field, font, Heading, Notice, s, Title } from './ui';
+import { canDownload, canListen, downloadOffline, offlineLocale } from './voice';
 
 function SignIn() {
   const { signIn } = useSession();
@@ -22,10 +40,11 @@ function SignIn() {
   };
   return (
     <View style={{ padding: 24, gap: 18 }}>
-      <Text style={[s.heading, { color: color.field }]}>EstancIA</Text>
-      <Text role="heading" style={s.title}>
-        Ingresar
-      </Text>
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+        <Mark />
+        <Text style={s.heading}>EstancIA</Text>
+      </View>
+      <Title>Ingresar</Title>
       <Notice tone="warn">
         Ambiente de desarrollo: se ingresa solo con el correo. La primera vez hace falta señal.
       </Notice>
@@ -69,7 +88,7 @@ function SyncStatus() {
     return (
       <Notice tone="error">
         {rejected === 1 ? 'Una carga fue rechazada' : `${rejected} cargas fueron rechazadas`}.
-        Revisalas en Pendientes.
+        Revisalas en Más, Pendientes.
       </Notice>
     );
   if (status === 'offline')
@@ -79,103 +98,19 @@ function SyncStatus() {
   return null;
 }
 
-function Home({
-  onMove,
-  message,
-}: {
-  onMove: (k: 'forage.receive' | 'forage.consume') => void;
-  message: string | null;
-}) {
-  const { view, farm, status } = useSession();
-  const data = view.snapshot;
-  if (!data)
-    return status === 'syncing' ? (
-      <Text style={s.body}>Bajando los datos del campo…</Text>
-    ) : (
-      <Notice>Todavía no hay datos en este teléfono. Hace falta señal la primera vez.</Notice>
-    );
-  if (!farm) return <Notice>No tenés campos activos. Se agregan desde la web.</Notice>;
-  const warehouses = data.warehouses.filter((w) => w.farmId === farm.id);
-  const ready = warehouses.length > 0 && data.items.some((i) => i.kind === 'forage');
-  const lines = view.stock.filter((l) => warehouses.some((w) => w.id === l.warehouseId));
-  return (
-    <>
-      <Text role="heading" style={s.title}>
-        {farm.name}
-      </Text>
-      {message && <Notice tone="good">{message}</Notice>}
-      {ready ? (
-        <View style={{ gap: 10 }}>
-          {can(data.role, 'stock.receive') && (
-            <Button primary title="Entrada de rollos" onPress={() => onMove('forage.receive')} />
-          )}
-          {can(data.role, 'stock.consume') && (
-            <Button title="Salida de rollos" onPress={() => onMove('forage.consume')} />
-          )}
-        </View>
-      ) : (
-        <Notice>
-          Falta un depósito o un forraje en el catálogo. Se agregan desde la web, en Inventario.
-        </Notice>
-      )}
-      {can(data.role, 'stock.read') && (
-        <View>
-          <Text role="heading" style={s.heading}>
-            Forraje disponible
-          </Text>
-          {lines.length === 0 && (
-            <Text style={[s.body, { paddingVertical: 12 }]}>Todavía no hay movimientos.</Text>
-          )}
-          {lines.map((l) => {
-            const item = data.items.find((i) => i.id === l.itemId)!;
-            return (
-              <View
-                key={l.warehouseId + l.itemId}
-                style={{
-                  paddingVertical: 14,
-                  borderBottomWidth: 1,
-                  borderColor: color.line,
-                  flexDirection: 'row',
-                  gap: 12,
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={s.label}>{item.name}</Text>
-                  <Text style={s.soft}>{warehouses.find((w) => w.id === l.warehouseId)!.name}</Text>
-                  {l.pending !== 0 && (
-                    <Text style={[s.soft, { color: color.earth }]}>
-                      {l.pending > 0 ? '+' : '−'}
-                      {formatQuantity(Math.abs(l.pending), item.unit)} sin confirmar
-                    </Text>
-                  )}
-                </View>
-                <Text style={{ fontSize: 24, fontWeight: '700', color: color.ink }}>
-                  {formatQuantity(l.confirmed, item.unit)}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      )}
-    </>
-  );
-}
-
 function Pending() {
   const { view, retry, discard, sync, status } = useSession();
   const list = view.queue.filter((q) => q.status !== 'accepted');
   return (
     <>
-      <Text role="heading" style={s.title}>
-        Pendientes
-      </Text>
+      <Title>Pendientes</Title>
       {list.length === 0 && (
         <Text style={s.body}>Todo lo que cargaste ya está registrado en el servidor.</Text>
       )}
       {list.map((q) => (
         <View
           key={q.commandId}
-          style={{ gap: 8, paddingVertical: 12, borderTopWidth: 1, borderColor: color.line }}
+          style={{ gap: 8, paddingVertical: 12, borderBottomWidth: 1, borderColor: color.line }}
         >
           <Text style={s.body}>{q.summary}</Text>
           {q.status === 'rejected' ? (
@@ -200,19 +135,62 @@ function Pending() {
   );
 }
 
-function More({ onSignIn }: { onSignIn: () => void }) {
+/** Dictar sin señal depende de un idioma instalado en el teléfono. Se dice cómo está. */
+function VoiceStatus() {
+  const [locale, setLocale] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => void offlineLocale().then(setLocale), []);
+  const available = canListen();
+  return (
+    <View style={{ gap: 8 }}>
+      <Heading>Voz</Heading>
+      <Text style={s.body}>
+        {!available
+          ? 'Este teléfono no ofrece dictado. El asistente funciona igual escribiendo.'
+          : locale
+            ? 'Podés dictar sin señal: el audio no sale del teléfono.'
+            : `Podés dictar con señal. El reconocimiento lo hace el sistema del teléfono, que puede enviar el audio a ${canDownload ? 'Google' : 'su fabricante'}.`}
+      </Text>
+      {available && !locale && canDownload && (
+        <Button
+          title="Instalar el idioma para dictar sin señal"
+          onPress={() =>
+            void downloadOffline().then(setMessage, () =>
+              setMessage('No se pudo descargar. Probá con WiFi o desde los ajustes de Android.'),
+            )
+          }
+        />
+      )}
+      {message && <Notice>{message}</Notice>}
+    </View>
+  );
+}
+
+function More({
+  onSignIn,
+  onGo,
+}: {
+  onSignIn: () => void;
+  onGo: (screen: 'Sanidad' | 'Pendientes') => void;
+}) {
   const { saved, view, farm, choose, signOut } = useSession();
   const [asking, setAsking] = useState(false);
   const waiting = view.queue.filter((q) => q.status !== 'accepted').length;
   return (
     <>
-      <Text role="heading" style={s.title}>
-        Más
-      </Text>
+      <Title>Más</Title>
       <Text style={s.body}>
         {saved!.me.email}
         {view.snapshot ? `, ${ROLE_LABELS[view.snapshot.role]}` : ''}
       </Text>
+      <View style={{ gap: 10 }}>
+        {view.snapshot && farm && <Button title="Sanidad" onPress={() => onGo('Sanidad')} />}
+        <Button
+          title={waiting ? `Pendientes (${waiting})` : 'Pendientes'}
+          onPress={() => onGo('Pendientes')}
+        />
+      </View>
+      <VoiceStatus />
       {view.snapshot && farm && (
         <Choice
           label="Campo"
@@ -241,15 +219,38 @@ function More({ onSignIn }: { onSignIn: () => void }) {
   );
 }
 
-const TABS = ['Inicio', 'Asistente', 'Pendientes', 'Más'] as const;
-type Tab = (typeof TABS)[number];
+const TABS = [
+  ['Hoy', 'today'],
+  ['Calendario', 'calendar'],
+  ['Asistente', 'voice'],
+  ['Hacienda', 'cattle'],
+  ['Más', 'more'],
+] as const;
+type Screen = (typeof TABS)[number][0] | 'Sanidad' | 'Pendientes';
 
 function Main() {
   const session = useSession();
-  const [tab, setTab] = useState<Tab>('Inicio');
-  const [moving, setMoving] = useState<'forage.receive' | 'forage.consume' | null>(null);
+  const [screen, setScreen] = useState<Screen>('Hoy');
+  const [form, setForm] = useState<{ name: ActionName; preset: Values } | null>(null);
+  const [taskId, setTaskId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [again, setAgain] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+
+  // El botón Atrás de Android sale de lo último que se abrió antes de cerrar la aplicación.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (form) setForm(null);
+      else if (taskId) setTaskId(null);
+      else if (screen === 'Sanidad' || screen === 'Pendientes') setScreen('Más');
+      else if (screen !== 'Hoy') setScreen('Hoy');
+      else return false;
+      return true;
+    });
+    return () => sub.remove();
+  }, [form, taskId, screen]);
+
   if (session.phase === 'loading') return <Text style={[s.body, { padding: 24 }]}>Abriendo…</Text>;
   if (session.phase === 'broken')
     return (
@@ -271,9 +272,7 @@ function Main() {
   if (!orgId)
     return (
       <View style={{ padding: 24, gap: 18 }}>
-        <Text role="heading" style={s.title}>
-          ¿Con cuál trabajás hoy?
-        </Text>
+        <Title>¿Con cuál trabajás hoy?</Title>
         {me.organizations.length === 0 && (
           <Notice>Todavía no tenés organización. Creala desde la web y volvé a ingresar.</Notice>
         )}
@@ -283,32 +282,72 @@ function Main() {
         <Button title="Salir" onPress={() => void session.signOut()} />
       </View>
     );
-  const count = session.view.queue.filter((q) => q.status !== 'accepted').length;
+  const { farm, status, view } = session;
+  const data = view.snapshot;
+  const go = (next: Screen) => {
+    setScreen(next);
+    setTaskId(null);
+    setMessage(null);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+  const act: Act = (name, preset = {}) => setForm({ name, preset });
+  const open = (t: { id: string }) => {
+    setMessage(null);
+    setTaskId(t.id);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+  const tasks = data && farm ? agenda(data, farm.id) : [];
+  const task = tasks.find((t) => t.id === taskId);
+  const late = farm ? tasks.filter((t) => isOverdue(t, todayIn(farm.timezone))).length : 0;
+  const waiting = view.queue.filter((q) => q.status !== 'accepted').length;
+  const count = (name: string) => (name === 'Calendario' ? late : name === 'Más' ? waiting : 0);
+
+  const body = () => {
+    if (screen === 'Más') return <More onSignIn={() => setAgain(true)} onGo={go} />;
+    if (screen === 'Pendientes') return <Pending />;
+    if (!data)
+      return status === 'syncing' ? (
+        <Text style={s.body}>Bajando los datos del campo…</Text>
+      ) : (
+        <Notice>Todavía no hay datos en este teléfono. Hace falta señal la primera vez.</Notice>
+      );
+    if (!farm) return <Notice>No tenés campos activos. Se agregan desde la web.</Notice>;
+    if (task) return <TaskDetail task={task} act={act} onClose={() => setTaskId(null)} />;
+    if (screen === 'Calendario') return <Calendar act={act} onOpen={open} />;
+    if (screen === 'Hacienda') return <Livestock act={act} />;
+    if (screen === 'Sanidad') return <Health act={act} onOpen={open} />;
+    return <Today act={act} onOpen={open} onTalk={() => go('Asistente')} />;
+  };
   return (
     <View style={{ flex: 1 }}>
-      {moving && session.view.snapshot ? (
-        <Movement
-          kind={moving}
+      {form && data && farm ? (
+        <Form
+          key={form.name}
+          name={form.name}
+          preset={form.preset}
           onClose={(m) => {
-            setMoving(null);
+            setForm(null);
+            if (m) setTaskId(null);
             setMessage(m ?? null);
           }}
         />
-      ) : tab === 'Asistente' && session.view.snapshot ? (
-        <Assistant key={session.farm?.id} />
+      ) : screen === 'Asistente' && data ? (
+        <Assistant key={farm?.id} />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
-          <SyncStatus />
-          {tab === 'Pendientes' ? (
-            <Pending />
-          ) : tab === 'Más' ? (
-            <More onSignIn={() => setAgain(true)} />
-          ) : (
-            <Home onMove={setMoving} message={message} />
-          )}
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: 48 }}
+        >
+          {body()}
         </ScrollView>
       )}
-      {!moving && (
+      {!form && (message !== null || status !== 'synced') && screen !== 'Asistente' && (
+        <View style={{ paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
+          {message && <Notice tone="good">{message}</Notice>}
+          <SyncStatus />
+        </View>
+      )}
+      {!form && (
         <View
           role="tablist"
           style={{
@@ -318,37 +357,74 @@ function Main() {
             backgroundColor: color.surface,
           }}
         >
-          {TABS.map((t) => (
-            <Pressable
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              onPress={() => {
-                setTab(t);
-                setMessage(null);
-              }}
-              style={{
-                flex: 1,
-                minHeight: 62,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: t === 'Asistente' ? color.field : undefined,
-                borderTopWidth: 3,
-                borderColor: tab === t ? color.field : 'transparent',
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 15,
-                  fontWeight: '600',
-                  color: t === 'Asistente' ? '#fff' : tab === t ? color.field : color.soft,
-                }}
+          {TABS.map(([t, icon]) => {
+            const here = screen === t;
+            const voice = t === 'Asistente';
+            const n = count(t);
+            return (
+              <Pressable
+                key={t}
+                role="tab"
+                aria-selected={here}
+                aria-label={n > 0 ? `${t}, ${n}` : t}
+                onPress={() => go(t)}
+                style={{ flex: 1, minHeight: 66, alignItems: 'center', justifyContent: 'center' }}
               >
-                {t}
-                {t === 'Pendientes' && count ? ` (${count})` : ''}
-              </Text>
-            </Pressable>
-          ))}
+                {voice ? (
+                  <View
+                    style={{
+                      width: 68,
+                      height: 68,
+                      marginTop: -22,
+                      borderRadius: 34,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: color.tag,
+                      borderWidth: here ? 3 : 0,
+                      borderColor: color.brand,
+                    }}
+                  >
+                    <Icon name={icon} size={30} filled tint={color.onTag} />
+                  </View>
+                ) : (
+                  <>
+                    <Icon name={icon} filled={here} tint={here ? color.brand : color.inkSoft} />
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        lineHeight: 18,
+                        fontFamily: font.semi,
+                        color: here ? color.brand : color.inkSoft,
+                      }}
+                    >
+                      {t}
+                    </Text>
+                    {n > 0 && (
+                      <Text
+                        style={{
+                          position: 'absolute',
+                          top: 6,
+                          left: '56%',
+                          minWidth: 20,
+                          paddingHorizontal: 5,
+                          borderRadius: 10,
+                          overflow: 'hidden',
+                          textAlign: 'center',
+                          fontFamily: font.bold,
+                          fontSize: 12,
+                          lineHeight: 20,
+                          color: '#fff',
+                          backgroundColor: color.danger,
+                        }}
+                      >
+                        {n}
+                      </Text>
+                    )}
+                  </>
+                )}
+              </Pressable>
+            );
+          })}
         </View>
       )}
     </View>
@@ -356,10 +432,18 @@ function Main() {
 }
 
 export function App() {
+  const [loaded, failed] = useFonts({
+    Archivo_400Regular,
+    Archivo_500Medium,
+    Archivo_600SemiBold,
+    Archivo_700Bold,
+  });
+  // Si la letra no carga, la aplicación abre igual con la del sistema.
+  if (!loaded && !failed) return null;
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <SafeAreaView style={{ flex: 1, backgroundColor: color.paper }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: color.ground }}>
           <StatusBar style="dark" />
           <Main />
         </SafeAreaView>

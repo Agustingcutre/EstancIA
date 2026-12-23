@@ -19,4 +19,8 @@ Se sincroniza al abrir, al volver a la app, después de cada carga y cada 30 seg
 | Sesión vencida       | Se conserva todo hasta volver a ingresar         |
 | Ingresa otra persona | No ve ni envía lo de la anterior                 |
 
-**Falta:** grabar audio sin señal para transcribirlo después, mapas sin conexión y prueba en teléfonos reales.
+La app muestra el estado previsto: hacienda, tareas y stock ya incluyen lo cargado. Los refuerzos y partos estimados los calcula el servidor al recibirlo. Un rodeo creado sin señal se puede usar recién cuando se registra.
+
+Los avisos del calendario se programan en el teléfono, hasta 50 a la vez, a las 7 de la mañana. Incluyen lo propio y lo que nadie tomó.
+
+**Falta:** mapas sin conexión y prueba en teléfonos reales.

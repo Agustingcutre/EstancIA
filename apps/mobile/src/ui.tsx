@@ -1,64 +1,100 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { color as tokens, radius, tap } from '@estancia/design';
 
-export const color = {
-  paper: '#faf8f3',
-  surface: '#ffffff',
-  sunken: '#f1ede3',
-  ink: '#20241f',
-  soft: '#565b50',
-  line: '#d9d4c6',
-  edge: '#8a8c7d',
-  field: '#1f4633',
-  fieldTint: '#e4ece3',
-  earthTint: '#f7e9dc',
-  earth: '#6b3514',
-  danger: '#a12a1e',
-  dangerTint: '#f9e6e2',
-};
+export const color = tokens;
+/** En el teléfono cada peso de Archivo es una familia aparte. */
+export const font = {
+  regular: 'Archivo_400Regular',
+  medium: 'Archivo_500Medium',
+  semi: 'Archivo_600SemiBold',
+  bold: 'Archivo_700Bold',
+} as const;
 
 export const s = StyleSheet.create({
-  title: { fontSize: 27, fontWeight: '700', color: color.ink },
-  heading: { fontSize: 20, fontWeight: '700', color: color.ink },
-  body: { fontSize: 17, lineHeight: 25, color: color.ink },
-  soft: { fontSize: 15, lineHeight: 21, color: color.soft },
-  label: { fontSize: 17, fontWeight: '600', color: color.ink },
+  title: {
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.6,
+    fontFamily: font.bold,
+    color: color.ink,
+  },
+  heading: {
+    fontSize: 21,
+    lineHeight: 27,
+    letterSpacing: -0.3,
+    fontFamily: font.bold,
+    color: color.ink,
+  },
+  body: { fontSize: 17, lineHeight: 25, fontFamily: font.regular, color: color.ink },
+  soft: { fontSize: 15, lineHeight: 21, fontFamily: font.regular, color: color.inkSoft },
+  label: { fontSize: 17, lineHeight: 23, fontFamily: font.semi, color: color.ink },
+  figure: {
+    fontSize: 48,
+    lineHeight: 52,
+    letterSpacing: -1.6,
+    fontFamily: font.bold,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
   input: {
-    minHeight: 52,
-    borderWidth: 1.5,
-    borderColor: color.edge,
-    borderRadius: 6,
-    paddingHorizontal: 12,
+    minHeight: tap + 4,
+    borderWidth: 1,
+    borderColor: color.lineStrong,
+    borderRadius: radius.control,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 18,
+    fontFamily: font.regular,
     color: color.ink,
     backgroundColor: color.surface,
   },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  between: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  line: { borderBottomWidth: 1, borderColor: color.line, paddingVertical: 14 },
   button: {
-    minHeight: 54,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: color.field,
+    minHeight: tap + 4,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: color.lineStrong,
     paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingVertical: 11,
     justifyContent: 'center',
     backgroundColor: color.surface,
   },
-  buttonText: { fontSize: 17, fontWeight: '600', color: color.field, textAlign: 'center' },
-  notice: { padding: 13, borderRadius: 6, backgroundColor: color.sunken },
+  buttonText: { fontSize: 17, fontFamily: font.semi, color: color.ink, textAlign: 'center' },
+  notice: { padding: 14, borderRadius: radius.control, backgroundColor: color.sunken },
 });
+
+export const Title = ({ children }: { children: ReactNode }) => (
+  <Text role="heading" aria-level={1} style={s.title}>
+    {children}
+  </Text>
+);
+export const Heading = ({ children }: { children: ReactNode }) => (
+  <Text role="heading" aria-level={2} style={s.heading}>
+    {children}
+  </Text>
+);
 
 export function Button({
   title,
   onPress,
   primary,
+  plain,
   disabled,
   selected,
 }: {
   title: string;
   onPress: () => void;
   primary?: boolean;
+  /** Acción secundaria, sin caja. */
+  plain?: boolean;
   disabled?: boolean;
   selected?: boolean;
 }) {
@@ -71,37 +107,57 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
-        filled && { backgroundColor: color.field },
-        (pressed || disabled) && { opacity: 0.6 },
+        plain && {
+          borderColor: 'transparent',
+          backgroundColor: 'transparent',
+          paddingHorizontal: 8,
+        },
+        filled && { backgroundColor: color.brand, borderColor: color.brand },
+        (pressed || disabled) && { opacity: 0.55 },
       ]}
     >
-      <Text style={[s.buttonText, filled && { color: '#fff' }]}>{title}</Text>
+      <Text
+        style={[s.buttonText, plain && { color: color.brand }, filled && { color: color.onBrand }]}
+      >
+        {title}
+      </Text>
     </Pressable>
   );
 }
 
-export function Field({ label, ...input }: { label: string } & TextInputProps) {
+export function Field({
+  label,
+  hint,
+  ...input
+}: { label: string; hint?: string | undefined } & TextInputProps) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} style={s.input} {...input} />
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={color.inkSoft}
+        {...input}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[
+          s.input,
+          focused && { borderColor: color.brand, borderWidth: 2, paddingHorizontal: 13 },
+        ]}
+      />
+      {hint && <Text style={s.soft}>{hint}</Text>}
     </View>
   );
 }
 
 const TONES = {
   plain: [color.sunken, color.ink],
-  good: [color.fieldTint, color.field],
-  warn: [color.earthTint, color.earth],
+  good: [color.goodTint, color.good],
+  warn: [color.warnTint, color.warn],
   error: [color.dangerTint, color.danger],
 } as const;
-export function Notice({
-  tone = 'plain',
-  children,
-}: {
-  tone?: keyof typeof TONES;
-  children: ReactNode;
-}) {
+type Tone = keyof typeof TONES;
+export function Notice({ tone = 'plain', children }: { tone?: Tone; children: ReactNode }) {
   const [backgroundColor, text] = TONES[tone];
   return (
     <View
@@ -113,22 +169,44 @@ export function Notice({
     </View>
   );
 }
+export function Tag({ tone = 'plain', children }: { tone?: Tone; children: string }) {
+  const [backgroundColor, text] = TONES[tone];
+  return (
+    <Text
+      style={{
+        backgroundColor,
+        color: text,
+        fontFamily: font.semi,
+        fontSize: 13,
+        lineHeight: 18,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 5,
+        overflow: 'hidden',
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
 
-export function Choice<T extends { id: string; name: string }>({
+export function Choice({
   label,
   options,
   value,
   onChange,
+  hint,
 }: {
   label: string;
-  options: readonly T[];
+  options: readonly { id: string; name: string }[];
   value: string;
   onChange: (id: string) => void;
+  hint?: string | undefined;
 }) {
   return (
     <View style={{ gap: 6 }} role="group" aria-label={label}>
       <Text style={s.label}>{label}</Text>
-      <View style={s.row}>
+      <View style={[s.row, { gap: 8 }]}>
         {options.map((o) => (
           <Button
             key={o.id}
@@ -138,6 +216,7 @@ export function Choice<T extends { id: string; name: string }>({
           />
         ))}
       </View>
+      {hint && <Text style={s.soft}>{hint}</Text>}
     </View>
   );
 }

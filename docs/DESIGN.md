@@ -1,0 +1,31 @@
+# Sistema de diseño
+
+Los valores viven en `packages/design` y los usan la web y la app. Una pantalla nunca escribe un color suelto. Las pruebas de ese paquete exigen contraste de 4,5 en cada par de texto y fondo.
+
+## Idea
+
+El campo a la hora en que se lo mira: la portada dibuja el horizonte con la luz del momento. El resto es sobrio, para que lo primero que se vea sea lo que hay que hacer.
+
+## Reglas
+
+- **Amarillo caravana (`tag`): solo el asistente y el signo.** Si algo es amarillo, se le puede hablar.
+- **Petróleo (`brand`): el botón principal y lo elegido.** Un solo botón principal por pantalla.
+- **Un color por área del calendario** (sanidad, reproducción, hacienda, campo, administración), siempre junto a su nombre: el color solo no informa.
+- **Rojo:** atrasado, vencido o borrar. **Ámbar:** falta algo. **Verde:** hecho o validado.
+- **Letra Archivo**, de Omnibus-Type (Buenos Aires), con licencia OFL. Los títulos van más anchos en la web. Los números de tablas son tabulares.
+- **Lo que se toca mide 48 px o más**: se usa con guantes y al sol.
+- **Listas con líneas, no cajas dentro de cajas.** El panel con borde redondeado queda para el asistente, los formularios y los estados vacíos.
+- **Íconos Phosphor** (licencia MIT), siempre con texto, salvo cerrar y mes anterior o siguiente.
+- **Estados vacíos** explican qué aparece ahí y cómo se llena.
+
+## Piezas
+
+| Pieza                | Web                    | App               |
+| -------------------- | ---------------------- | ----------------- |
+| Signo y horizonte    | `components/brand.tsx` | `src/brand.tsx`   |
+| Lista de tareas      | `components/tasks.tsx` | `src/screens.tsx` |
+| Cualquier formulario | `command-form.tsx`     | `src/Form.tsx`    |
+
+Los formularios se definen una sola vez en `packages/forms`: campos, opciones según lo ya elegido y comando que arman. Cada plataforma solo los dibuja.
+
+**Falta:** tema oscuro (los nombres de color ya lo permiten) y una auditoría de accesibilidad con lector de pantalla.

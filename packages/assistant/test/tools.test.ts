@@ -497,3 +497,19 @@ describe('consultas de módulos que no existen', () => {
     expect(r.kind === 'declined' && r.text).toContain(`Todavía no manejo ${topic}`);
   });
 });
+
+describe('maneras de decirlo', () => {
+  it('"cuándo nacen" pregunta por la parición, no por los terneros que hay', () => {
+    const r = interpret('¿Cuándo nacen los terneros?', ctx);
+    expect(r.kind === 'answer' && r.text).toMatch(/[Pp]arición/);
+  });
+  it('pone a cargo a alguien sin decir "asignar"', () => {
+    const r = interpret('Poné a cargo de Juan el arreglo del molino', ctx);
+    expect(r.kind).toBe('operation');
+    expect(r.kind === 'operation' && r.summary).toContain('queda a cargo de Juan');
+  });
+  it('los porcentajes llevan coma', () => {
+    const r = interpret('Tacto de 150 vacas: 130 preñadas y 20 vacías', ctx);
+    expect(r.kind === 'operation' && r.summary).toContain('86,7% de preñez');
+  });
+});

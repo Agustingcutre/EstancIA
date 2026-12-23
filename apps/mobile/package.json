@@ -31,7 +31,6 @@
     "expo-speech-recognition": "58.2.0",
     "expo-sqlite": "58.0.20",
     "expo-status-bar": "58.0.6",
-    "phosphor-react-native": "3.0.6",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-native": "0.88.2",

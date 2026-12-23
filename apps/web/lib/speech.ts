@@ -21,6 +21,17 @@ const find = (): Constructor | undefined => {
 };
 export const canDictate = () => typeof window !== 'undefined' && find() !== undefined;
 
+/** Con el permiso ya dado, abrir el asistente alcanza para empezar a hablar. */
+export async function readyToListen(): Promise<boolean> {
+  if (!canDictate()) return false;
+  try {
+    const { state } = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+    return state === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 const PROBLEMS: Record<string, string> = {
   'not-allowed':
     'No tengo permiso para usar el micrófono. Habilitalo en el navegador o escribí el mensaje.',

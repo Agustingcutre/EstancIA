@@ -2,17 +2,20 @@
 
 Gestión agropecuaria con asistente por voz y texto dentro de la aplicación, pensada para trabajar también sin señal.
 
-**Estado:** en desarrollo, no apto para uso real. Hoy funciona un circuito completo: cargar, usar, corregir y consultar rollos. Qué está hecho y qué falta: [STATUS.md](STATUS.md) y [matriz](docs/TRACEABILITY.md).
+**Estado:** en desarrollo, no apto para uso real. Funcionan hacienda, sanidad, reproducción, calendario y forraje, en la web y en la app. Qué está hecho y qué falta: [STATUS.md](STATUS.md) y [matriz](docs/TRACEABILITY.md).
 
 ## Qué podés hacer hoy
 
 - Crear la organización, los campos, los potreros con su contorno y los depósitos.
 - Invitar gente con un rol y con acceso a todos los campos o a algunos.
-- Registrar entradas y salidas de rollos desde un formulario o escribiéndole al asistente, y anular un error dejando rastro.
-- Hacer lo mismo desde el celular sin señal; se envía al recuperar la conexión.
+- Llevar rodeos por potrero y categoría, con traslados, pesadas, servicio, tacto, nacimientos y destete.
+- Registrar vacunaciones con lote y vencimiento, según protocolos que valida un veterinario.
+- Ver en un calendario lo que viene, lo atrasado y si alcanza el insumo. Se arma solo con lo registrado.
+- Hacer todo eso hablando, escribiendo o con un formulario, y anular un error dejando rastro.
+- Trabajar desde el celular sin señal; se envía al recuperar la conexión.
 - Ver quién cambió qué y cuándo.
 
-El dictado está programado, pero necesita contratar un proveedor de transcripción.
+La voz usa el reconocimiento del teléfono o del navegador, sin contratar nada. Falta probarla en un teléfono real.
 
 ## Desarrollo local
 
@@ -54,4 +57,4 @@ pnpm test:e2e                           # recorridos en navegador
 
 ## Documentación
 
-[Arquitectura](docs/ARCHITECTURE.md) · [Dominio](docs/DOMAIN.md) · [Decisiones](docs/DECISIONS.md) · [Seguridad](docs/SECURITY.md) · [Sin conexión](docs/OFFLINE.md) · [Asistente](docs/VOICE.md) · [Vision](docs/VISION_VALIDATION.md) · [Integraciones](docs/INTEGRATIONS.md) · [Pruebas](docs/QA.md) · [Especificación](docs/PRODUCT_SPEC.md)
+[Arquitectura](docs/ARCHITECTURE.md) · [Dominio](docs/DOMAIN.md) · [Diseño](docs/DESIGN.md) · [Decisiones](docs/DECISIONS.md) · [Seguridad](docs/SECURITY.md) · [Sin conexión](docs/OFFLINE.md) · [Asistente](docs/VOICE.md) · [Vision](docs/VISION_VALIDATION.md) · [Integraciones](docs/INTEGRATIONS.md) · [Pruebas](docs/QA.md) · [Especificación](docs/PRODUCT_SPEC.md)

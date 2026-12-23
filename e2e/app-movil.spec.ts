@@ -29,6 +29,24 @@ async function prepare(page: Page) {
     );
     await call(`${o}/warehouses`, { farmId: farm.id, name: 'Galpón norte' }, token);
     await call(`${o}/items`, { kind: 'forage', name: 'Rollo de alfalfa', unit: 'rollo' }, token);
+    const paddocks = [];
+    for (const name of ['Potrero 1', 'Potrero 7'])
+      paddocks.push(await call(`${o}/paddocks`, { farmId: farm.id, name, boundary: null }, token));
+    const send = (type: string, payload: object) =>
+      call(
+        `${o}/commands`,
+        { commandId: crypto.randomUUID(), channel: 'web', command: { type, payload } },
+        token,
+      );
+    const herd = await send('herd.create', { farmId: farm.id, name: 'Recría' });
+    await send('cattle.enter', {
+      herdId: herd.refId,
+      paddockId: paddocks[0].id,
+      category: 'novillito',
+      heads: 80,
+      reason: 'opening',
+      occurredOn: '2026-01-10',
+    });
   }, email);
   await page.getByLabel('Correo').fill(email);
   await page.getByRole('button', { name: 'Ingresar' }).click();
@@ -36,26 +54,30 @@ async function prepare(page: Page) {
 }
 const cut = (page: Page) => page.route('**/v1/**', (r) => r.abort());
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).click();
+const pending = async (page: Page) => {
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: /^Pendientes/ }).click();
+};
 
 test('sin señal: carga, cierra, reabre y se registra una sola vez', async ({ page }) => {
   await prepare(page);
   await cut(page);
   await page.getByRole('button', { name: 'Entrada de rollos' }).click();
   await page.getByLabel(/Cantidad/).fill('20');
-  await page.getByRole('button', { name: 'Guardar entrada' }).click();
+  await page.getByRole('button', { name: 'Registrar entrada' }).click();
   await expect(page.getByText('+20 rollos sin confirmar')).toBeVisible();
   await expect(page.getByText('0 rollos', { exact: true })).toBeVisible();
   await expect(page.getByText(/Sin conexión. 1 carga espera/)).toBeVisible();
 
   await page.reload();
   await expect(page.getByText('+20 rollos sin confirmar')).toBeVisible();
-  await tab(page, 'Pendientes (1)');
-  await expect(page.getByText(/Entrada de 20 rollos/)).toBeVisible();
+  await pending(page);
+  await expect(page.getByText(/Entrada de forraje.*Cantidad \(rollos\): 20/)).toBeVisible();
 
   await page.unroute('**/v1/**');
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
   await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
-  await tab(page, 'Inicio');
+  await tab(page, 'Hoy');
   await expect(page.getByText('20 rollos', { exact: true })).toBeVisible();
   await expect(page.getByText('sin confirmar')).toHaveCount(0);
 });
@@ -77,7 +99,7 @@ test('el asistente funciona sin señal y el rechazo del servidor queda a la vist
   await expect(page.getByRole('button', { name: 'Confirmar' })).toHaveCount(0);
 
   await page.unroute('**/v1/**');
-  await tab(page, /Pendientes/);
+  await pending(page);
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
   await expect(page.getByText(/No se registró. En Galpón norte hay 0 rollos/)).toBeVisible();
   await page.getByRole('button', { name: 'Descartar' }).click();
@@ -89,10 +111,55 @@ test('salir con cargas pendientes avisa antes de borrarlas', async ({ page }) =>
   await cut(page);
   await page.getByRole('button', { name: 'Entrada de rollos' }).click();
   await page.getByLabel(/Cantidad/).fill('1');
-  await page.getByRole('button', { name: 'Guardar entrada' }).click();
-  await tab(page, 'Más');
+  await page.getByRole('button', { name: 'Registrar entrada' }).click();
+  await tab(page, /^Más/);
   await page.getByRole('button', { name: 'Salir', exact: true }).click();
   await expect(page.getByText(/Hay 1 carga sin registrar/)).toBeVisible();
   await page.getByRole('button', { name: 'Salir y perder lo pendiente' }).click();
   await expect(page.getByRole('heading', { name: 'Ingresar' })).toBeVisible();
+});
+
+test('hacienda y calendario sin señal: se ve al instante y después se registra', async ({
+  page,
+}) => {
+  await prepare(page);
+  await cut(page);
+  await tab(page, 'Asistente');
+  const say = async (text: string) => {
+    await page.getByLabel('Mensaje').fill(text);
+    await page.getByRole('button', { name: 'Enviar' }).click();
+  };
+  await say('pasé 30 novillitos del potrero 1 al potrero 7');
+  await expect(page.getByText(/Voy a registrar.*30 novillitos/)).toBeVisible();
+  await say('dale');
+  await expect(page.getByText('Guardado en el teléfono')).toBeVisible();
+  await say('agendá el service del tractor para mañana');
+  await page.getByRole('button', { name: 'Confirmar' }).click();
+  await say('¿qué tenemos para esta semana?');
+  await expect(page.getByText(/tractor.*mañana/i).last()).toBeVisible();
+
+  await tab(page, 'Hacienda');
+  await expect(page.getByText('50 novillitos')).toBeVisible();
+  await expect(page.getByText('30 novillitos')).toBeVisible();
+  await page.getByRole('button', { name: 'Trasladar' }).first().click();
+  await expect(page.getByText('Hay 50 novillitos')).toBeVisible();
+  await page.getByLabel('Cabezas').fill('10');
+  await page.getByLabel('Fecha', { exact: true }).fill('31/02/2026');
+  await page.getByRole('button', { name: 'Registrar traslado' }).click();
+  await expect(page.getByRole('alert')).toContainText('día/mes/año');
+  await page.getByRole('button', { name: 'Hoy', exact: true }).click();
+  await page.getByRole('button', { name: 'Registrar traslado' }).click();
+  await expect(page.getByText('40 novillitos')).toHaveCount(2);
+
+  await page.unroute('**/v1/**');
+  await pending(page);
+  await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
+  await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
+  await tab(page, 'Hacienda');
+  await expect(page.getByText('40 novillitos')).toHaveCount(2);
+  await tab(page, 'Calendario');
+  await page.getByRole('button', { name: /tractor/i }).click();
+  await page.getByRole('button', { name: 'Marcar como hecha' }).click();
+  await page.getByRole('button', { name: 'Marcar como hecha' }).click();
+  await expect(page.getByText('El calendario está vacío')).toBeVisible();
 });

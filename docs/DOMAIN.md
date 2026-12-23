@@ -51,6 +51,28 @@ erDiagram
 
 Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el saldo actual alcanza, porque en el campo se carga tarde y desordenado.
 
+### Hacienda, sanidad y calendario
+
+9. Las cabezas se cuentan por rodeo, potrero y categoría. Un traslado no crea ni pierde animales y ningún grupo queda en negativo.
+10. Una caravana identifica a un animal ya contado; no suma cabezas. En una salida de grupo sin elegir la caravana, las caravanas pueden diferir de las cabezas hasta corregirlo.
+11. Solo un veterinario valida un protocolo. Uno validado no se edita: se da de baja y se carga otro.
+12. Las fechas sanitarias, los refuerzos y los retiros salen únicamente de protocolos validados. Una aplicación sin protocolo no informa retiro, y eso se dice.
+13. No se aplica un lote vencido ni más de lo que hay.
+14. Una venta dentro del período de retiro se frena hasta que alguien confirme que lo revisó.
+15. Vacunar, tactar, destetar o servir cierra la tarea al registrarse; no se marca a mano.
+16. Anular un registro revierte todos sus efectos, con autor y motivo.
+
+## De dónde salen las fechas del calendario
+
+| Fecha                                                    | Origen                                                                  |
+| -------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Vacunación, desparasitación, refuerzo, retiro            | Protocolo validado más la aplicación registrada                         |
+| Tacto, parición, destete                                 | Servicio, tacto y nacimientos, con los días configurados. Son estimadas |
+| Vencimiento de productos                                 | Lote cargado en el inventario                                           |
+| Pesadas, dron, rotación, labores, máquinas, vencimientos | Las agenda una persona, con repetición opcional                         |
+
+Las últimas pasarán a alimentarse solas cuando existan esos módulos.
+
 ## Estados
 
 - **Propuesta:** pendiente → confirmada o cancelada. Vence a los 10 minutos.
@@ -59,16 +81,30 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 
 ## Roles
 
-| Permiso                        | Prop. | Admin. | Encarg. | Recorr. | Vet. | Agrón. | Contrat. | Contador | Lectura |
-| ------------------------------ | :---: | :----: | :-----: | :-----: | :--: | :----: | :------: | :------: | :-----: |
-| Ver campos                     |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |    ✓     |    ✓    |
-| Archivar campos                |   ✓   |        |         |         |      |        |          |          |         |
-| Crear campos, gestionar equipo |   ✓   |   ✓    |         |         |      |        |          |          |         |
-| Potreros                       |   ✓   |   ✓    |    ✓    |         |      |   ✓    |          |          |         |
-| Depósitos y catálogo           |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
-| Ver stock                      |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |          |    ✓     |    ✓    |
-| Entradas y salidas             |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
-| Corregir                       |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
-| Ver costos y auditoría         |   ✓   |   ✓    |         |         |      |        |          |    ✓     |         |
+| Permiso                         | Prop. | Admin. | Encarg. | Recorr. | Vet. | Agrón. | Contrat. | Contador | Lectura |
+| ------------------------------- | :---: | :----: | :-----: | :-----: | :--: | :----: | :------: | :------: | :-----: |
+| Ver campos                      |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |    ✓     |    ✓    |
+| Archivar campos                 |   ✓   |        |         |         |      |        |          |          |         |
+| Crear campos, gestionar equipo  |   ✓   |   ✓    |         |         |      |        |          |          |         |
+| Potreros                        |   ✓   |   ✓    |    ✓    |         |      |   ✓    |          |          |         |
+| Depósitos y catálogo            |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
+| Ver stock                       |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |          |    ✓     |    ✓    |
+| Entradas y salidas              |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
+| Corregir                        |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
+| Ver costos y auditoría          |   ✓   |   ✓    |         |         |      |        |          |    ✓     |         |
+| Ver hacienda y sanidad          |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |          |    ✓     |    ✓    |
+| Rodeos                          |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
+| Entradas, salidas y nacimientos |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
+| Trasladar                       |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
+| Pesar                           |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |        |          |          |         |
+| Servicio, tacto y sangrado      |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |        |          |          |         |
+| Aplicar productos               |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |        |          |          |         |
+| Cargar protocolos               |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
+| Validar protocolos              |       |        |         |         |  ✓   |        |          |          |         |
+| Ver calendario                  |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |    ✓     |    ✓    |
+| Agendar y asignar               |   ✓   |   ✓    |    ✓    |         |  ✓   |   ✓    |          |    ✓     |         |
+| Cumplir tareas                  |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |          |         |
+| Configurar cálculos             |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
+| Anular registros                |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
 
 Además, cada persona puede quedar limitada a algunos campos.

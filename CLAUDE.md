@@ -21,6 +21,8 @@ Desplegar, crear infraestructura, contratar servicios, enviar WhatsApp, usar dat
 ## Mapa del código
 
 - `packages/domain`: esquemas, permisos, catálogo. Sin dependencias de plataforma.
+- `packages/design`: colores, letra, medidas y dibujos. Reglas en `docs/DESIGN.md`. Ninguna pantalla usa un color suelto.
+- `packages/forms`: formularios de operación sin interfaz, compartidos por la web y la app.
 - `packages/assistant`: interpreta frases y arma propuestas. Función pura: corre en el servidor y en el teléfono.
 - `packages/sync`: cola y copia local. `packages/api-client`: cliente tipado.
 - `apps/api`: servicios (`src/services`) y migraciones. `apps/web`: Next.js. `apps/mobile`: Expo.

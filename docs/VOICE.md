@@ -9,30 +9,43 @@ flowchart LR
   interpreta -->|no corresponde| rechazo[explica y no guarda]
 ```
 
-La transcripción se muestra editable antes de enviarla. El resumen siempre dice cantidad, forraje, depósito y fecha.
+La frase dictada se interpreta enseguida; nada se guarda sin confirmar el resumen. Se confirma con el botón o diciendo "sí" o "dale". Con **Manos libres**, la aplicación lee cada respuesta y vuelve a escuchar.
+
+## Quién reconoce la voz
+
+| Dónde    | Quién transcribe                                             | Sin señal                                      | Estado                        |
+| -------- | ------------------------------------------------------------ | ---------------------------------------------- | ----------------------------- |
+| App      | El sistema del teléfono, con los nombres de cada campo       | Sí, con el idioma instalado (se ofrece en Más) | Programado, falta un teléfono |
+| Web      | El navegador. En Chrome el audio pasa por Google, y se avisa | No                                             | Probado con dictado simulado  |
+| Respaldo | Proveedor contratado, contrato `/audio/transcriptions`       | No                                             | Bloqueado: clave              |
+
+Orden en la web: proveedor contratado si está configurado, y si no el navegador. En la app: primero el teléfono. Hablar no requiere contratar nada; un proveedor sirve para equipos sin dictado o si las pruebas de campo muestran que entiende mejor.
 
 ## Qué hace hoy
 
-Entradas, salidas y saldo de forraje en el campo elegido. Entiende cifras y números hablados, "ayer", "el lunes", "15/12", peso por rollo y aclaraciones en varios pasos.
+- **Hacienda:** crear rodeos, entradas, salidas, traslados, pesadas y su corrección; consultar cabezas, peso, ganancia y preñez.
+- **Reproducción:** servicio, inseminación, tacto, sangrado, nacimientos y destete.
+- **Sanidad:** registrar aplicaciones con lote y dosis; agendarlas desde un protocolo validado.
+- **Calendario:** consultar por período, tipo, persona o atraso y si alcanza el insumo; agendar, reprogramar, asignar, cancelar y cumplir.
+- **Forraje:** entradas, salidas y saldo.
+
+Validar un protocolo, anular un registro y configurar los cálculos no se hacen por voz: piden revisar datos en pantalla.
 
 ## Cuándo no registra
 
-Negaciones, dudas ("no sé si"), planes ("hay que", "mañana"), dos operaciones juntas, otro campo, compras que no llegaron y temas de otros módulos. Un forraje o depósito desconocido se pregunta; no se reemplaza por el parecido.
+Negaciones, dudas ("no sé si"), planes dichos como hechos, dos operaciones juntas, otro campo, compras que no llegaron y módulos que no existen. Un nombre desconocido se pregunta; no se reemplaza por el parecido.
 
 ## Frases obligatorias de la especificación
 
-| Frase                                                                                                                 | Hoy                                                      |
-| --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Agregá 20 rollos de alfalfa al galpón norte                                                                           | Completa                                                 |
-| Pasé 120 novillitos… · Vacunamos 80 vaquillonas… · Tacto de 150… · Vendimos 40 terneros · ¿Cuánto gastamos en recría? | Responde que todavía no maneja ese tema y no guarda nada |
-| ¿Cuánto llovió en mayo…? · Corregí la pesada… · Cargá el video de dron… · ¿Cuántas cabezas contó el dron…?            | Igual                                                    |
+Probadas contra los datos demo el 23/12/2026.
 
-## Dictado
-
-El circuito está programado contra el contrato habitual `/audio/transcriptions` y probado con un servidor simulado. **No se probó con un proveedor ni con audios reales.** Se activa con `STT_URL`, `STT_API_KEY` y `STT_MODEL`. Sin ellos, la aplicación dice que está pendiente.
-
-Leer respuestas en voz alta usa la voz del navegador. En la app móvil falta.
+| Frase                                                                                              | Hoy                                                                       |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Agregá 20 rollos… · Pasé 120 novillitos… · Vacunamos 80 vaquillonas… · Tacto de 150…               | Completas                                                                 |
+| Vendimos 40 terneros                                                                               | Registra la salida de hacienda; avisa que comprador y precio no se cargan |
+| Corregí la pesada…                                                                                 | Completa. Si hay varias pesadas, pregunta cuál                            |
+| ¿Cuánto llovió…? · ¿Cuánto gastamos…? · Cargá el video de dron… · ¿Cuántas cabezas contó el dron…? | Dice que ese módulo no está y no guarda nada                              |
 
 ## Siguiente paso
 
-Sumar un intérprete con modelo de lenguaje que cumpla el contrato `Interpreter`. Devuelve los mismos comandos tipados, así que no cambia permisos, confirmación ni registro. Las frases de `packages/assistant/test` son su primera vara.
+Medir el dictado con audios de campo. Después, un modelo de lenguaje detrás del mismo contrato para frases más libres: devolvería los mismos comandos, sin cambiar permisos ni confirmación.

@@ -1,37 +1,39 @@
 # Estado
 
-Última actualización: 23/12/2026. Fase 0 completa. Fase 1: la primera rebanada funciona de punta a punta; quedan los bloqueos de abajo.
+Última actualización: 23/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando.
 
 ## Resultados
 
 | Comprobación                                              | Resultado                                                       |
 | --------------------------------------------------------- | --------------------------------------------------------------- |
-| `pnpm test`                                               | 134 de 134, con PostgreSQL 16 y PostGIS 3.4                     |
-| `pnpm test:e2e`                                           | 10 de 10 en Chromium: 7 de la web y 3 de la app en vista previa |
+| `pnpm test`                                               | 239 de 239, con PostgreSQL 16 y PostGIS 3.4                     |
+| `pnpm test:e2e`                                           | 12 de 12 en Chromium: 8 de la web y 4 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check`        | Sin errores                                                     |
 | Compilación de JavaScript de la app para Android y iPhone | Correcta                                                        |
 
-PostgreSQL 17 se prueba en la integración continua. No se probó nada en un teléfono, con un proveedor de voz ni con Supabase.
+No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supabase. La integración continua todavía no corrió en GitHub: se activa con el pull request o con `main`.
 
-## Fallas encontradas y corregidas
+## Fallas encontradas y corregidas en esta etapa
 
-- El asistente cerraba la pantalla en navegadores recientes.
-- El mapa no dibujaba los potreros guardados, y la primera versión de la prueba no lo detectaba.
-- "¿Cuántos rollos entraron ayer?" se tomaba como una carga.
+- "¿Cuánto ganamos con la soja?" se respondía con el stock de rollos.
+- "¿Cuánto cosechamos?" se respondía con la agenda de labores.
+- "¿Cuándo nacen los terneros?" buscaba terneros en vez de la parición.
 
 No quedan fallas graves conocidas abiertas.
 
 ## Bloqueos
 
-| Qué                                        | Hace falta                             |
-| ------------------------------------------ | -------------------------------------- |
-| Dictado real                               | Clave de un proveedor de transcripción |
-| Ingreso con contraseña, archivos privados  | Proyecto de Supabase                   |
-| Cifrado, micrófono y corte de señal reales | Un teléfono Android o iPhone           |
-| Fondo satelital                            | Proveedor de mapas                     |
+| Qué                                                     | Hace falta                        |
+| ------------------------------------------------------- | --------------------------------- |
+| Dictado nativo, avisos, cifrado y corte de señal reales | Un teléfono Android o iPhone      |
+| Ingreso con contraseña, archivos privados               | Proyecto de Supabase              |
+| Avisos por push o correo                                | Cuentas de Apple, Google o correo |
+| Fondo satelital                                         | Proveedor de mapas                |
+
+Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el navegador.
 
 ## Próxima tarea
 
-Fase 2, primer corte: rodeos y animales en modo agregado (cantidad y categoría por potrero), con el movimiento "Pasé 120 novillitos del bajo al potrero 7" por formulario y asistente. Reglas a probar primero: un traslado no crea ni pierde animales, y dos traslados simultáneos no dejan un potrero en negativo.
+Importador de hacienda por CSV y XLSX con vista previa de errores, y sesión de manga. Después, lluvias, maquinaria y labores agrícolas, que pasan a alimentar el calendario.
 
-Para continuar: `pnpm install && pnpm db:setup && pnpm test`.
+Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.
