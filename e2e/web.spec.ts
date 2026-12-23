@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { addItem, newEmail, onboard, signIn } from './helpers.ts';
 
 test('entrada, salida y corrección de rollos por formulario', async ({ page }) => {
@@ -62,13 +62,11 @@ test('el asistente pregunta, resume, confirma y consulta', async ({ page }) => {
   await expect(
     box.getByText(/20 rollos \(Rollo de alfalfa\) en Galpón sur, último movimiento/),
   ).toBeVisible();
-  await say('Vacunamos 80 vaquillonas contra carbunclo');
-  await expect(box.getByText('Todavía no manejo sanidad')).toBeVisible();
+  await say('¿Cuánto ganamos con la soja?');
+  await expect(box.getByText(/[Tt]odavía no/)).toBeVisible();
   await say('Usamos 3 rollos de alfalfa del galpón sur');
   await box.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(box.getByText('No registré nada')).toBeVisible();
-  await box.getByRole('button', { name: 'Grabar' }).click();
-  await expect(box.getByText('pendiente de proveedor')).toBeVisible();
   await expect(page.locator('.stock .qty')).toHaveText(/20/);
 });
 
@@ -157,4 +155,83 @@ test('otra organización no se abre aunque se conozca su dirección', async ({ p
   await expect(other.getByRole('heading', { name: 'Armá tu organización' })).toBeVisible();
   await other.goto(url);
   await expect(other.getByRole('alert').filter({ hasText: 'No tenés acceso' })).toBeVisible();
+});
+
+/** El navegador de pruebas no trae dictado: se reemplaza por uno que "escucha" lo que se le indica. */
+async function fakeDictation(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.spoken = [] as string[];
+    class Fake {
+      onresult: ((e: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      start() {
+        setTimeout(() => {
+          const said = (w.spoken as string[]).shift() ?? '';
+          const result = Object.assign([{ transcript: said }], { isFinal: true });
+          if (said) this.onresult?.({ resultIndex: 0, results: [result] });
+          this.onend?.();
+        }, 50);
+      }
+      stop() {}
+      abort() {
+        this.onend?.();
+      }
+    }
+    w.SpeechRecognition = Fake;
+    w.webkitSpeechRecognition = Fake;
+  });
+}
+
+test('hacienda y calendario se cargan y se confirman hablando', async ({ page }) => {
+  await fakeDictation(page);
+  await onboard(page);
+  await page.getByRole('link', { name: 'Mapa' }).click();
+  for (const name of ['Potrero 1', 'Potrero 7']) {
+    await page.getByRole('button', { name: 'Agregar potrero' }).click();
+    await page.getByRole('dialog').getByLabel('Nombre').fill(name);
+    await page.getByRole('dialog').getByRole('button', { name: 'Agregar potrero' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await page.getByRole('link', { name: 'Hacienda' }).click();
+  await page.getByRole('button', { name: 'Crear rodeo' }).click();
+  await page.getByRole('dialog').getByLabel('Nombre').fill('Recría');
+  await page.getByRole('dialog').getByRole('button', { name: 'Crear rodeo' }).click();
+  await page.getByRole('button', { name: 'Entrada', exact: true }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Categoría').selectOption({ label: 'novillitos' });
+  await form.getByLabel('Potrero').selectOption({ label: 'Potrero 1' });
+  await form.getByLabel('Cabezas').fill('80');
+  await form.getByRole('button', { name: 'Registrar entrada' }).click();
+  await expect(page.getByText('80 cabezas en 1 rodeo')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  const speak = async (...said: string[]) => {
+    for (const text of said) {
+      await page.evaluate((t) => (window as unknown as { spoken: string[] }).spoken.push(t), text);
+      await box.getByRole('button', { name: 'Hablar' }).click();
+      await expect(box.getByText(text, { exact: true }).last()).toBeVisible();
+      await expect(box.getByRole('button', { name: 'Hablar' })).toBeEnabled();
+    }
+  };
+  await speak('pasé 30 novillitos del potrero 1 al potrero 7');
+  await expect(box.getByRole('button', { name: 'Confirmar' })).toBeVisible();
+  // Hasta que la persona dice que sí, nada cambia.
+  await expect(page.getByRole('cell', { name: 'Potrero 7' })).toHaveCount(0);
+  await speak('dale');
+  await expect(box.getByText('Listo, quedó registrado')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Potrero 7/ })).toContainText('30');
+
+  await speak('agendá el service del tractor para mañana', 'sí');
+  await expect(box.getByText('Listo, quedó registrado')).toHaveCount(2);
+  await speak('¿qué tenemos para esta semana?');
+  await expect(box.getByText(/tractor.*mañana/i).last()).toBeVisible();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('link', { name: 'Calendario' }).click();
+  await page.getByRole('button', { name: /tractor/i }).click();
+  await page.getByRole('button', { name: 'Marcar como hecha' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Marcar como hecha' }).click();
+  await expect(page.getByText('El calendario está vacío')).toBeVisible();
 });

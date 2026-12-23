@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AREA_LABELS,
-  BREEDING,
   CLOSED_BY_RECORD,
   formatDate,
   isOpen,
@@ -13,10 +12,9 @@ import {
   TASK_STATUS_LABELS,
   taskSupply,
   todayIn,
-  type Permission,
   type Task,
-  type TaskKind,
 } from '@estancia/domain';
+import { recordFor, taskFacts } from '@estancia/forms';
 import { useOrg } from '@/lib/org';
 import { useAct, type ActionName } from './actions';
 
@@ -24,20 +22,6 @@ const month = (d: string) =>
   new Intl.DateTimeFormat('es-AR', { month: 'short', timeZone: 'UTC' })
     .format(new Date(`${d}T12:00:00Z`))
     .replace('.', '');
-
-/** Con qué formulario se cumple cada tarea. */
-const RECORD: Partial<Record<TaskKind, { action: ActionName; label: string; needs: Permission }>> =
-  {
-    vaccination: { action: 'apply', label: 'Registrar aplicación', needs: 'health.write' },
-    deworming: { action: 'apply', label: 'Registrar aplicación', needs: 'health.write' },
-    treatment: { action: 'apply', label: 'Registrar aplicación', needs: 'health.write' },
-    pregnancy_check: { action: 'check', label: 'Registrar tacto', needs: 'repro.write' },
-    blood_test: { action: 'bleed', label: 'Registrar sangrado', needs: 'repro.write' },
-    service: { action: 'service', label: 'Registrar servicio', needs: 'repro.write' },
-    calving: { action: 'calving', label: 'Registrar nacimientos', needs: 'cattle.write' },
-    weaning: { action: 'weaning', label: 'Registrar destete', needs: 'cattle.write' },
-    weighing: { action: 'weigh', label: 'Registrar pesada', needs: 'weight.write' },
-  };
 
 export function TaskList({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void }) {
   const { data, farm } = useOrg();
@@ -85,14 +69,6 @@ export function TaskList({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) =
   );
 }
 
-const SOURCE: Record<Task['source'], string> = {
-  manual: 'La agendó una persona',
-  protocol: 'Sale de un protocolo validado',
-  reproduction: 'Sale de los registros de reproducción',
-  health: 'Sale de una aplicación registrada',
-  stock: 'Sale del vencimiento cargado en el inventario',
-};
-
 export function TaskDetail({ task: t, onClose }: { task: Task; onClose: () => void }) {
   const { data, farm, allowed } = useOrg();
   const act = useAct();
@@ -104,41 +80,13 @@ export function TaskDetail({ task: t, onClose }: { task: Task; onClose: () => vo
   }, []);
   const today = todayIn(farm!.timezone);
   const supply = taskSupply(t, data, today);
-  const protocol = data.protocols.find((p) => p.id === t.protocolId);
-  const record = RECORD[t.kind];
+  const record = recordFor(t, data);
   const open = isOpen(t);
   const fixed = t.source === 'stock';
   const go = (name: ActionName, preset: Record<string, string> = {}) => {
     onClose();
     act(name, { task: t.id, ...preset });
   };
-  const female = data.cattle.find((c) => c.herdId === t.herdId && BREEDING.includes(c.category));
-  const facts: [string, string | null | undefined][] = [
-    [
-      'Fecha',
-      t.dueEndOn && t.dueEndOn !== t.dueOn
-        ? `Del ${formatDate(t.dueOn)} al ${formatDate(t.dueEndOn)}`
-        : `${formatDate(t.dueOn)}, ${relativeDay(t.dueOn, today)}`,
-    ],
-    ['Estado', `${TASK_STATUS_LABELS[t.status]}${t.statusReason ? `. ${t.statusReason}` : ''}`],
-    ['Responsable', data.people.find((p) => p.userId === t.assigneeId)?.name ?? 'Sin asignar'],
-    ['Rodeo', data.herds.find((h) => h.id === t.herdId)?.name],
-    ['Potrero', data.paddocks.find((p) => p.id === t.paddockId)?.name],
-    [
-      'Protocolo',
-      protocol && `${protocol.name}, validado por ${protocol.validatedBy} (${protocol.reference})`,
-    ],
-    ['Origen', `${SOURCE[t.source]}${t.estimated ? '. La fecha es estimada' : ''}`],
-    [
-      'Avisos',
-      fixed
-        ? null
-        : t.remindDays.length > 0
-          ? t.remindDays.map((d) => (d === 0 ? 'el mismo día' : `${d} días antes`)).join(', ')
-          : 'Solo si se atrasa',
-    ],
-    ['Se repite', t.repeatDays === null ? null : `Cada ${t.repeatDays} días`],
-  ];
   return (
     <dialog ref={ref} aria-labelledby="tarea" onCancel={onClose}>
       <div className="sheet">
@@ -149,33 +97,17 @@ export function TaskDetail({ task: t, onClose }: { task: Task; onClose: () => vo
           <h2 id="tarea">{t.title}</h2>
         </div>
         <dl className="facts">
-          {facts.map(
-            ([k, v]) =>
-              v && (
-                <div key={k} style={{ display: 'contents' }}>
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ),
-          )}
+          {taskFacts(t, data, today).map(([k, v]) => (
+            <div key={k} style={{ display: 'contents' }}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
         </dl>
         {supply && <p className={supply.enough ? 'notice good' : 'notice warn'}>{supply.text}</p>}
         <div className="row">
           {open && record && allowed(record.needs) && (
-            <button
-              className="primary"
-              onClick={() =>
-                go(record.action, {
-                  ...(t.herdId ? { herd: t.herdId } : {}),
-                  ...(t.category
-                    ? { category: t.category }
-                    : t.kind === 'service' && female
-                      ? { category: female.category }
-                      : {}),
-                  ...(protocol ? { protocol: protocol.id, kind: protocol.kind } : {}),
-                })
-              }
-            >
+            <button className="primary" onClick={() => go(record.action, record.preset)}>
               {record.label}
             </button>
           )}

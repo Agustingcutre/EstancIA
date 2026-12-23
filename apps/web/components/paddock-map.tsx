@@ -4,6 +4,7 @@ import {
   AttributionControl,
   LngLatBounds,
   Map as GlMap,
+  Marker,
   NavigationControl,
   setWorkerUrl,
   type GeoJSONSource,
@@ -45,8 +46,11 @@ export function PaddockMap({
   selected,
   drawing,
   onPoint,
+  notes,
 }: {
   paddocks: Paddock[];
+  /** Texto corto debajo del nombre de cada potrero. */
+  notes: Record<string, string>;
   selected: string | null;
   drawing: Point[] | null;
   onPoint: (p: Point) => void;
@@ -99,6 +103,27 @@ export function PaddockMap({
     };
     paint.current();
   }, [paddocks, selected, drawing, onPoint]);
+
+  const names = useRef<Marker[]>([]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    names.current = paddocks.flatMap((p) => {
+      if (!p.boundary) return [];
+      const bounds = new LngLatBounds();
+      p.boundary.coordinates[0]!.forEach((c) => bounds.extend(c));
+      const element = document.createElement('div');
+      element.className = 'name';
+      element.textContent = p.name;
+      if (notes[p.id]) {
+        const note = document.createElement('span');
+        note.textContent = notes[p.id]!;
+        element.append(note);
+      }
+      return [new Marker({ element }).setLngLat(bounds.getCenter()).addTo(m)];
+    });
+    return () => names.current.forEach((n) => n.remove());
+  }, [paddocks, notes]);
 
   const first = useRef(paddocks);
   useEffect(() => {

@@ -48,7 +48,11 @@ const FORAGE_WORD = /\b(rollos?|fardos?|bolson(es)?|forrajes?|alfalfa|heno|silaj
 const OTHER_TOPICS: readonly (readonly [RegExp, string])[] = [
   [/\b(llovio|lluvias?|milimetros)\b/, 'lluvias'],
   [/\b(dron|drone|video)\b/, 'EstancIA Vision'],
-  [/\b(vendimos|venta|factura\w*|pagamos|cobramos|gastamos en|gastos?)\b/, 'ventas y finanzas'],
+  [
+    /\b(vendimos|venta|factura\w*|pagamos|cobramos|gastamos en|gastos?|gan(amos|ancias?)|margen|rentabilidad|deudas?|plata)\b/,
+    'ventas y finanzas',
+  ],
+  [/\b(soja|maiz|trigo|girasol|sorgo|cosech\w*|sembr\w*|rindes?)\b/, 'agricultura'],
   [
     /\b(vacun\w*|carbunclo|aftosa|brucelosis|antiparasit\w*|ivermectina)\b/,
     'esa consulta de sanidad',
@@ -133,6 +137,11 @@ const names = (list: readonly { name: string }[]) => list.slice(0, 6).map((x) =>
 const isForage = (intent: Draft['intent']) =>
   intent === 'forage.receive' || intent === 'forage.consume' || intent === 'stock.query';
 
+const declineTopic = (topic: string): Interpretation => ({
+  kind: 'declined',
+  text: `Todavía no manejo ${topic}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, calendario y forrajes.`,
+});
+
 export function interpret(text: string, ctx: AssistantContext, draft?: Draft): Interpretation {
   const plain = normalize(text);
   if (CANCEL.test(plain)) return { kind: 'declined', text: 'Listo, no registré nada.' };
@@ -158,6 +167,9 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
   const forage =
     FORAGE_WORD.test(plain) ||
     (draft !== undefined && isForage(draft.intent) && plain.split(' ').length <= 3);
+  // "¿Cuánto cosechamos?" pide un resultado, no lo que está agendado.
+  if (/\bcuant\w*\b.*\b(cosech(amos|aron|e)|sembr(amos|aron|e)|rindio|rinde)\b/.test(plain))
+    return declineTopic('agricultura');
   if (!forage) {
     const reply = interpretTool(text, ctx, draft && !isForage(draft.intent) ? draft : undefined);
     if (reply) return elsewhere ? away() : reply;
@@ -170,13 +182,10 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
   const previous = fresh || (draft && !isForage(draft.intent)) ? undefined : draft;
 
   if (!previous) {
-    if (!FORAGE_WORD.test(plain)) {
+    // "¿Cuánto maíz queda?" se responde solo si ese artículo está en el catálogo.
+    if (!FORAGE_WORD.test(plain) && matchItem(digitize(plain), ctx.items).kind !== 'one') {
       const topic = OTHER_TOPICS.find(([re]) => re.test(plain));
-      if (topic)
-        return {
-          kind: 'declined',
-          text: `Todavía no manejo ${topic[1]}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, calendario y forrajes.`,
-        };
+      if (topic) return declineTopic(topic[1]);
     }
     if (PURCHASE.test(plain) && !receive)
       return {

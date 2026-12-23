@@ -110,6 +110,27 @@ export const sky: Record<
   },
 };
 
+/** El horizonte del campo en una grilla de 1200 por 380: monte, molino, tanque, lomadas y alambrado. */
+export const landscape = {
+  width: 1200,
+  height: 380,
+  sun: { x: 1010, r: 34, halo: 70, y: { dawn: 214, day: 70, dusk: 226, night: 66 } },
+  far: 'M0 292h90c6-14 22-20 34-12 8-16 34-18 42-2 12-10 30-6 34 8h180c10-8 24-8 32 0h250c8-20 26-24 38-14 10-18 40-20 50 0 14-12 36-8 42 12h120c10-10 26-10 36 0h252v96H0z',
+  tower: 'M868 312 884 196h4l16 116M873 276h26M877 246h18M871 294l27-18M876 264l20-18M890 190h42',
+  wheel: {
+    x: 886,
+    y: 190,
+    r: 27,
+    blade: 'M886 185v-20',
+    angles: [...Array(12).keys()].map((i) => i * 30),
+  },
+  vane: 'M926 180h20l-7 10 7 10h-20zM916 298h62v18h-62z',
+  mid: 'M0 318c220-20 420-14 640-4s380 8 560-8v74H0z',
+  near: 'M0 350c260-22 520-10 760-4s320 2 440-8v42H0z',
+  wires: 'M0 322c260-20 520-10 760-4s320 2 440-8M0 334c260-20 520-10 760-4s320 2 440-8',
+  posts: [...Array(13).keys()].map((i) => ({ x: 20 + i * 98, y: i < 5 ? 304 : 308 })),
+} as const;
+
 const channel = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16) / 255)) as [

@@ -570,7 +570,11 @@ describe('aislamiento y permisos', () => {
 describe('asistente en el servidor', () => {
   it('propone, confirma una sola vez y usa los mismos permisos', async () => {
     await enter();
-    const message = { text: 'Pasé 20 vacas del potrero 1 al potrero 2', farmId: w.farmId, source: 'voice' };
+    const message = {
+      text: 'Pasé 20 vacas del potrero 1 al potrero 2',
+      farmId: w.farmId,
+      source: 'voice',
+    };
     const r = await w.boss.must('POST', `${w.base}/assistant/messages`, message);
     expect(r.kind).toBe('proposal');
     expect(await heads(p2)).toBe(0);

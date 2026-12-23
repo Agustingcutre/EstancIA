@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { area, color, contrast, sky } from '../src/index.ts';
 
 const c = color;
-it.each([
+it.each<readonly [string, string, string]>([
   ['texto', c.ink, c.ground],
   ['texto suave', c.inkSoft, c.ground],
   ['texto suave en hueco', c.inkSoft, c.sunken],

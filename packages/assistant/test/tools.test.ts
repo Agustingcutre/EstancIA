@@ -428,7 +428,7 @@ describe('calendario', () => {
     expect(text('¿Cuándo paren las vacas?')).toContain(
       'entre el 11/07/2027 y el 09/09/2027 (estimada)',
     );
-    expect(text('¿Qué tiene que hacer Juan esta semana?')).toMatch(/Hay una tarea.*molino/);
+    expect(text('¿Qué tiene que hacer Juan esta semana?')).toMatch(/Hay una tarea[^]*molino/);
     expect(text('¿Alcanza la vacuna para las vaquillonas?')).toContain(
       'Alcanza: hacen falta 80 dosis',
     );
@@ -484,5 +484,16 @@ describe('los forrajes siguen aparte', () => {
     expect(op('Agregá 20 rollos de alfalfa al galpón norte').command.type).toBe('forage.receive');
     expect(op('Agregá 20 rollos').command.type).toBe('forage.receive');
     expect(op('Usamos 5 rollos de alfalfa para las vacas').command.type).toBe('forage.consume');
+  });
+});
+
+describe('consultas de módulos que no existen', () => {
+  it.each([
+    ['¿Cuánto ganamos con la soja?', 'ventas y finanzas'],
+    ['¿Cuánto rindió el maíz? ¿Cuánto cosechamos?', 'agricultura'],
+  ])('%s no se responde con el stock de rollos', (said, topic) => {
+    const r = interpret(said, ctx);
+    expect(r.kind).toBe('declined');
+    expect(r.kind === 'declined' && r.text).toContain(`Todavía no manejo ${topic}`);
   });
 });

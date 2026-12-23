@@ -234,7 +234,7 @@ export async function listNotifications(ctx: TenantContext): Promise<Notificatio
         farmId: a.farmId,
         title: task.title,
         body: overdue
-          ? `Atrasada: era para ${relativeDay(task.dueEndOn ?? task.dueOn, today)}`
+          ? `Venció ${relativeDay(task.dueEndOn ?? task.dueOn, today)}`
           : `${TASK_LABELS[task.kind]} ${relativeDay(task.dueOn, today)} (${formatDate(task.dueOn)})`,
         overdue,
         createdAt: a.createdAt.toISOString(),

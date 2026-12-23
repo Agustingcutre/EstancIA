@@ -1439,9 +1439,9 @@ function queryTasks(said: Said, _s: Slots, ctx: AssistantContext): Interpretatio
     const sup = supply(x);
     return `${x.title}: ${isOverdue(x, today) ? 'atrasada, ' : ''}${range}${x.estimated ? ' (estimada)' : ''}${who ? `, a cargo de ${who}` : ''}${sup && (aboutSupply || !sup.enough) ? `. ${sup.text.replace(/\.$/, '')}` : ''}`;
   });
-  const more = list.length > 6 ? ` Y ${list.length - 6} más en el calendario.` : '';
+  const more = list.length > 6 ? `\nY ${list.length - 6} más en el calendario.` : '';
   return answer(
-    `${list.length === 1 ? 'Hay una tarea' : `Hay ${list.length} tareas`} ${scope}. ${lines.join('. ')}.${more}`,
+    `${list.length === 1 ? 'Hay una tarea' : `Hay ${list.length} tareas`} ${scope}:\n${lines.join('.\n')}.${more}`,
   );
 }
 

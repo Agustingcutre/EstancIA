@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
-import { color, mark, sky, skyAt, type Sky } from '@estancia/design';
+import { color, landscape as l, mark, sky, skyAt, type Sky } from '@estancia/design';
 
 export function Mark({ size = 30 }: { size?: number }) {
   return (
@@ -41,12 +41,10 @@ export function Horizon({ timeZone }: { timeZone?: string }) {
   useEffect(() => setNow(skyAt(hourIn(timeZone))), [timeZone]);
   const s = sky[now];
   const id = `cielo-${now}`;
-  const sunY = { dawn: 214, day: 70, dusk: 226, night: 66 }[now];
-  const blades = Array.from({ length: 12 }, (_, i) => i * 30);
   return (
     <svg
       className="horizon"
-      viewBox="0 0 1200 380"
+      viewBox={`0 0 ${l.width} ${l.height}`}
       preserveAspectRatio="xMaxYMax slice"
       aria-hidden
     >
@@ -58,35 +56,28 @@ export function Horizon({ timeZone }: { timeZone?: string }) {
         </linearGradient>
       </defs>
       <rect width="1200" height="380" fill={`url(#${id})`} />
-      <circle cx="1010" cy={sunY} r="70" fill={s.sun} opacity="0.14" />
-      <circle cx="1010" cy={sunY} r="34" fill={s.sun} />
-      {/* Monte lejano */}
-      <path
-        fill={s.far}
-        d="M0 292h90c6-14 22-20 34-12 8-16 34-18 42-2 12-10 30-6 34 8h180c10-8 24-8 32 0h250c8-20 26-24 38-14 10-18 40-20 50 0 14-12 36-8 42 12h120c10-10 26-10 36 0h252v96H0z"
-      />
-      {/* Molino y tanque */}
+      <circle cx={l.sun.x} cy={l.sun.y[now]} r={l.sun.halo} fill={s.sun} opacity="0.14" />
+      <circle cx={l.sun.x} cy={l.sun.y[now]} r={l.sun.r} fill={s.sun} />
+      <path fill={s.far} d={l.far} />
       <g stroke={s.near} strokeWidth="3" fill="none">
-        <path d="M868 312 884 196h4l16 116M873 276h26M877 246h18M871 294l27-18M876 264l20-18" />
-        <circle cx="886" cy="190" r="27" strokeWidth="2.5" />
-        {blades.map((a) => (
-          <path key={a} d="M886 185v-20" strokeWidth="5.5" transform={`rotate(${a} 886 190)`} />
-        ))}
-        <path d="M890 190h42" strokeWidth="3.5" />
-      </g>
-      <path d="M926 180h20l-7 10 7 10h-20z" fill={s.near} />
-      <path d="M916 298h62v18h-62z" fill={s.near} />
-      <path fill={s.mid} d="M0 318c220-20 420-14 640-4s380 8 560-8v74H0z" />
-      <path fill={s.near} d="M0 350c260-22 520-10 760-4s320 2 440-8v42H0z" />
-      {/* Alambrado */}
-      <g stroke={s.near} strokeWidth="1.5" fill="none" opacity="0.85">
-        <path d="M0 322c260-20 520-10 760-4s320 2 440-8M0 334c260-20 520-10 760-4s320 2 440-8" />
-      </g>
-      <g fill={s.near}>
-        {Array.from({ length: 13 }, (_, i) => (
-          <rect key={i} x={20 + i * 98} y={i < 5 ? 304 : 308} width="5" height="44" />
+        <path d={l.tower} />
+        <circle cx={l.wheel.x} cy={l.wheel.y} r={l.wheel.r} />
+        {l.wheel.angles.map((a) => (
+          <path
+            key={a}
+            d={l.wheel.blade}
+            strokeWidth="5.5"
+            transform={`rotate(${a} ${l.wheel.x} ${l.wheel.y})`}
+          />
         ))}
       </g>
+      <path d={l.vane} fill={s.near} />
+      <path fill={s.mid} d={l.mid} />
+      <path fill={s.near} d={l.near} />
+      <path stroke={s.near} strokeWidth="1.5" fill="none" opacity="0.85" d={l.wires} />
+      {l.posts.map((p) => (
+        <rect key={p.x} x={p.x} y={p.y} width="5" height="44" fill={s.near} />
+      ))}
     </svg>
   );
 }

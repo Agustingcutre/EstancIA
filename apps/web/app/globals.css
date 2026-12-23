@@ -93,6 +93,10 @@ a {
 .between {
   justify-content: space-between;
 }
+/* Un botón al lado de un título no lo corre de la línea de la columna vecina. */
+.between > button.plain {
+  margin-block: -12px;
+}
 
 /* Botones: uno principal por pantalla; el amarillo es solo del asistente. */
 button,
@@ -931,8 +935,10 @@ dialog form,
   }
   .tabs .voice {
     justify-self: center;
+    align-self: start;
     width: 72px;
-    min-height: 72px;
+    height: 72px;
+    padding: 0;
     margin-top: -20px;
     border-radius: 50%;
     background: var(--tag);
@@ -1001,4 +1007,20 @@ dialog form,
       height: 34px;
     }
   }
+}
+
+/* El nombre va como HTML: un mapa sin proveedor tampoco trae tipografías. */
+.map .name {
+  font: 600 14px/1.2 var(--font);
+  color: var(--ink);
+  text-align: center;
+  pointer-events: none;
+}
+.map .name span {
+  display: block;
+  font-weight: 450;
+  font-size: 13px;
+}
+.assistant p {
+  white-space: pre-line;
 }

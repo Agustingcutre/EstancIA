@@ -6,12 +6,12 @@ import {
   agenda,
   AREA_LABELS,
   isOpen,
-  isOverdue,
   TASK_AREA,
   todayIn,
   type Task,
   type TaskArea,
 } from '@estancia/domain';
+import { taskGroups } from '@estancia/forms';
 import { useAct } from '@/components/actions';
 import { TaskDetail, TaskList } from '@/components/tasks';
 import { useOrg } from '@/lib/org';
@@ -48,19 +48,12 @@ export default function Calendar() {
     (t) => (!area || TASK_AREA[t.kind] === area) && (!who || t.assigneeId === who),
   );
   const pending = all.filter(isOpen);
-  const groups: [string, Task[]][] = closed
-    ? [['Cerradas en los últimos 60 días', all.filter((t) => !isOpen(t)).reverse()]]
-    : [
-        ['Atrasadas', pending.filter((t) => isOverdue(t, today))],
-        ['Hoy', pending.filter((t) => !isOverdue(t, today) && t.dueOn <= today)],
-        ['Próximos 7 días', pending.filter((t) => t.dueOn > today && t.dueOn <= addDays(today, 7))],
-        [
-          'Próximos 30 días',
-          pending.filter((t) => t.dueOn > addDays(today, 7) && t.dueOn <= addDays(today, 30)),
-        ],
-        ['Más adelante', pending.filter((t) => t.dueOn > addDays(today, 30))],
-      ];
-  const shown = groups.filter(([, list]) => list.length > 0);
+  const done = all.filter((t) => !isOpen(t)).reverse();
+  const shown: [string, Task[]][] = !closed
+    ? taskGroups(all, today)
+    : done.length > 0
+      ? [['Cerradas en los últimos 60 días', done]]
+      : [];
 
   const lead = (new Date(`${month}T12:00:00Z`).getUTCDay() + 6) % 7;
   const cells = Array.from({ length: 42 }, (_, i) => addDays(month, i - lead));

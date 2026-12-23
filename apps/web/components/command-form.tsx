@@ -1,46 +1,11 @@
 'use client';
 import { useRef, useState } from 'react';
 import { ApiError } from '@estancia/api-client';
-import { commandBodySchema, type CommandResult } from '@estancia/domain';
+import { commandBodySchema } from '@estancia/domain';
+import { resolve, type Field, type FormSpec, type Values } from '@estancia/forms';
 import { api } from '@/lib/api';
 import { useOrg } from '@/lib/org';
 import { FormDialog } from './form';
-
-export type Values = Record<string, string>;
-export interface Field {
-  name: string;
-  label: string;
-  type?: 'text' | 'select' | 'integer' | 'decimal' | 'date' | 'checks' | 'check';
-  options?: readonly { value: string; label: string }[];
-  hint?: string | undefined;
-  optional?: boolean;
-  max?: string;
-  min?: string;
-  /** Va dentro del desplegable de datos opcionales. */
-  more?: boolean;
-  /** Ocupa media línea. */
-  half?: boolean;
-}
-export interface FormSpec {
-  title: string;
-  submit: string;
-  danger?: boolean;
-  more?: string;
-  intro?: string;
-  initial: Values;
-  /** Los campos dependen de lo ya elegido: nada se ofrece si no corresponde. */
-  fields: (v: Values) => (Field | false | null | undefined)[];
-  build: (v: Values) => { type: string; payload: object };
-  /** Texto de éxito. Por defecto, el resumen que devolvió el servidor. */
-  done?: (r: CommandResult) => string;
-  /** Ante cierto error del servidor, habilita lo que falta y deja reintentar. */
-  recover?: (code: string) => Values | null;
-}
-
-/** "1.234,50" y "1234.50" llegan igual a la API. */
-export const decimal = (v = '') =>
-  v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v.trim();
-export const integer = (v = '') => Number(v.replace(/\./g, '') || NaN);
 
 /** Formulario de cualquier operación. Todos terminan en la misma puerta de escritura. */
 export function CommandForm({
@@ -56,18 +21,7 @@ export function CommandForm({
   const [values, setValues] = useState<Values>(spec.initial);
   // Un identificador por contenido: reintentar después de un corte no duplica.
   const attempt = useRef<{ id: string; body: string } | null>(null);
-  const fields = spec.fields(values).filter((f): f is Field => Boolean(f));
-  const first = (f: Field) =>
-    f.type === 'select' && !f.optional ? (f.options?.[0]?.value ?? '') : '';
-  // Si una elección cambia las opciones de otra, vale la primera disponible.
-  const read = (f: Field) => {
-    const v = values[f.name] ?? first(f);
-    return f.type === 'select' && !f.options?.some((o) => o.value === v) ? first(f) : v;
-  };
-  const current: Values = {
-    ...values,
-    ...Object.fromEntries(fields.map((f) => [f.name, read(f)])),
-  };
+  const { fields, current } = resolve(spec, values);
   const set = (name: string, value: string) => setValues((v) => ({ ...v, [name]: value }));
 
   const submit = async () => {

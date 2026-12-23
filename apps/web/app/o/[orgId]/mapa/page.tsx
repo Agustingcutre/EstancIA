@@ -1,6 +1,6 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   closeRing,
   formatHeads,
@@ -22,6 +22,19 @@ const imagery = Boolean(process.env.NEXT_PUBLIC_MAP_TILES);
 export default function MapPage() {
   const { orgId, farm, data, allowed, refresh } = useOrg();
   const [selected, setSelected] = useState<string | null>(null);
+  const notes = useMemo(
+    () =>
+      Object.fromEntries(
+        data.paddocks.map((p) => [
+          p.id,
+          data.cattle
+            .filter((c) => c.paddockId === p.id)
+            .map((c) => formatHeads(c.heads, c.category))
+            .join(', '),
+        ]),
+      ),
+    [data],
+  );
   const [adding, setAdding] = useState(false);
   const [target, setTarget] = useState<Paddock | null>(null);
   const [points, setPoints] = useState<Point[]>([]);
@@ -111,6 +124,7 @@ export default function MapPage() {
           key={farm.id}
           paddocks={paddocks}
           selected={selected}
+          notes={notes}
           drawing={target ? points : null}
           onPoint={(p) => target && setPoints((old) => [...old, p])}
         />
@@ -132,10 +146,7 @@ export default function MapPage() {
                   </p>
                   {allowed('cattle.read') && (
                     <p className="small">
-                      {data.cattle
-                        .filter((c) => c.paddockId === p.id)
-                        .map((c) => formatHeads(c.heads, c.category))
-                        .join(', ') || <span className="soft">Sin hacienda</span>}
+                      {notes[p.id] || <span className="soft">Sin hacienda</span>}
                     </p>
                   )}
                 </div>

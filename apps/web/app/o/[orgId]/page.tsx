@@ -126,9 +126,12 @@ export default function Home() {
           <section className="stack">
             <div className="row between">
               <h2>
-                {late > 0
-                  ? `${late} ${late === 1 ? 'tarea atrasada' : 'tareas atrasadas'}`
-                  : 'Las próximas dos semanas'}
+                Lo que viene{' '}
+                {late > 0 && (
+                  <span className="tag bad">
+                    {late} {late === 1 ? 'atrasada' : 'atrasadas'}
+                  </span>
+                )}
               </h2>
               <Link href={`/o/${orgId}/calendario`}>Ver el calendario</Link>
             </div>
