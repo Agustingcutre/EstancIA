@@ -3,9 +3,11 @@ import {
   assistantResponseSchema,
   auditSchema,
   commandResultSchema,
+  historySchema,
   memberSchema,
   meSchema,
   movementSchema,
+  notificationSchema,
   syncResponseSchema,
   type CommandEnvelope,
   type CreateItem,
@@ -106,6 +108,12 @@ export function createClient({
       call('POST', `${org(orgId)}/farms/${farmId}/archive`, ok, b),
     movements: (orgId: string, farmId: string) =>
       call('GET', `${org(orgId)}/farms/${farmId}/movements`, z.array(movementSchema)),
+    history: (orgId: string, farmId: string) =>
+      call('GET', `${org(orgId)}/farms/${farmId}/history`, z.array(historySchema)),
+    notifications: (orgId: string) =>
+      call('GET', `${org(orgId)}/notifications`, z.array(notificationSchema)),
+    readNotifications: (orgId: string, ids: string[]) =>
+      call('POST', `${org(orgId)}/notifications/read`, ok, { ids }),
     createPaddock: (orgId: string, b: { farmId: string; name: string; boundary: Polygon | null }) =>
       call('POST', `${org(orgId)}/paddocks`, id, b),
     updatePaddock: (orgId: string, paddockId: string, boundary: Polygon | null) =>

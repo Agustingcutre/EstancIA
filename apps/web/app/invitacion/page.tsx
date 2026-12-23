@@ -1,4 +1,5 @@
 'use client';
+import { Brand, Gate } from '@/components/brand';
 import { useState } from 'react';
 import { ApiError } from '@estancia/api-client';
 import { api, messageOf } from '@/lib/api';
@@ -23,9 +24,9 @@ export default function Invitation() {
     }
   };
   return (
-    <div className="gate">
+    <Gate>
       <div className="stack">
-        <p className="brand">EstancIA</p>
+        <Brand />
         <h1>Te invitaron a un equipo</h1>
         <p>Ingresá con el mismo correo al que llegó la invitación.</p>
         {error && (
@@ -37,6 +38,6 @@ export default function Invitation() {
           Aceptar invitación
         </button>
       </div>
-    </div>
+    </Gate>
   );
 }

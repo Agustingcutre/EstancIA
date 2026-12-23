@@ -1,4 +1,5 @@
 'use client';
+import { Gate } from '@/components/brand';
 import {
   createContext,
   useCallback,
@@ -92,7 +93,7 @@ export function OrgProvider({ orgId, children }: { orgId: string; children: Reac
 
   if (!value)
     return (
-      <div className="gate">
+      <Gate>
         {problem ? (
           <div className="stack">
             <p className="notice error" role="alert">
@@ -112,7 +113,7 @@ export function OrgProvider({ orgId, children }: { orgId: string; children: Reac
             Cargando el campo…
           </p>
         )}
-      </div>
+      </Gate>
     );
   return (
     <Context value={value}>

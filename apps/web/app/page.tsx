@@ -1,4 +1,5 @@
 'use client';
+import { Brand, Gate } from '@/components/brand';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -24,9 +25,9 @@ export default function Start() {
     );
   }, [router]);
   return (
-    <div className="gate">
+    <Gate>
       <div className="stack">
-        <p className="brand">EstancIA</p>
+        <Brand />
         {problem && (
           <p className="notice error" role="alert">
             {problem}
@@ -49,6 +50,6 @@ export default function Start() {
           </>
         )}
       </div>
-    </div>
+    </Gate>
   );
 }

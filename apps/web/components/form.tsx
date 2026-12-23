@@ -25,8 +25,11 @@ export function FormDialog({
   useEffect(() => {
     const d = ref.current;
     d?.showModal();
-    // showModal enfoca el primer control; acá lo primero que se completa es un texto.
-    d?.querySelector<HTMLInputElement>('input:not([type=checkbox])')?.focus();
+    // showModal enfoca el primer control; acá lo primero que se completa es un texto vacío.
+    const inputs = [
+      ...(d?.querySelectorAll<HTMLInputElement>('input[type=text], input:not([type])') ?? []),
+    ];
+    (inputs.find((i) => !i.value) ?? inputs[0])?.focus();
     return () => d?.close();
   }, []);
   const send = async (e: FormEvent<HTMLFormElement>) => {
@@ -66,8 +69,3 @@ export function FormDialog({
 }
 
 export const text = (d: FormData, name: string) => String(d.get(name) ?? '').trim();
-/** "1.234,50" y "1234.50" llegan igual a la API. */
-export const decimalText = (d: FormData, name: string) => {
-  const v = text(d, name);
-  return v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v;
-};

@@ -11,6 +11,7 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Feature, FeatureCollection } from 'geojson';
+import { color } from '@estancia/design';
 import type { Paddock } from '@estancia/domain';
 
 setWorkerUrl('/maplibre-gl-worker.mjs');
@@ -30,7 +31,7 @@ const style: StyleSpecification = {
       }
     : {},
   layers: [
-    { id: 'suelo', type: 'background', paint: { 'background-color': '#ece7da' } },
+    { id: 'suelo', type: 'background', paint: { 'background-color': color.sunken } },
     ...(TILES ? [{ id: 'base', type: 'raster' as const, source: 'base' }] : []),
   ],
 };
@@ -119,7 +120,7 @@ export function PaddockMap({
         type: 'fill',
         source: 'potreros',
         paint: {
-          'fill-color': ['case', ['get', 'on'], '#8f4a1f', '#1f4633'],
+          'fill-color': ['case', ['get', 'on'], color.warn, color.brand],
           'fill-opacity': 0.28,
         },
       });
@@ -127,13 +128,16 @@ export function PaddockMap({
         id: 'borde',
         type: 'line',
         source: 'potreros',
-        paint: { 'line-color': ['case', ['get', 'on'], '#8f4a1f', '#1f4633'], 'line-width': 2.5 },
+        paint: {
+          'line-color': ['case', ['get', 'on'], color.warn, color.brand],
+          'line-width': 2.5,
+        },
       });
       m.addLayer({
         id: 'linea',
         type: 'line',
         source: 'trazo',
-        paint: { 'line-color': '#8f4a1f', 'line-width': 2.5, 'line-dasharray': [2, 1] },
+        paint: { 'line-color': color.warn, 'line-width': 2.5, 'line-dasharray': [2, 1] },
       });
       m.addLayer({
         id: 'puntos',
@@ -142,8 +146,8 @@ export function PaddockMap({
         filter: ['==', '$type', 'Point'],
         paint: {
           'circle-radius': 6,
-          'circle-color': '#8f4a1f',
-          'circle-stroke-color': '#fff',
+          'circle-color': color.warn,
+          'circle-stroke-color': color.surface,
           'circle-stroke-width': 2,
         },
       });

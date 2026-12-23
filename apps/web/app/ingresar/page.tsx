@@ -1,4 +1,5 @@
 'use client';
+import { Brand, Gate } from '@/components/brand';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, messageOf, signIn } from '@/lib/api';
 
@@ -26,9 +27,9 @@ export default function SignIn() {
     }
   };
   return (
-    <div className="gate">
+    <Gate>
       <div className="stack">
-        <p className="brand">EstancIA</p>
+        <Brand />
         <h1>Ingresar</h1>
         {mode === 'loading' && (
           <p className="soft" role="status">
@@ -65,6 +66,6 @@ export default function SignIn() {
           </form>
         )}
       </div>
-    </div>
+    </Gate>
   );
 }

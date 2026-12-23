@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   createItemSchema,
   formatDate,
@@ -11,9 +11,10 @@ import {
   type ItemKind,
   type Movement,
 } from '@estancia/domain';
+import { useAct } from '@/components/actions';
 import { FormDialog, text } from '@/components/form';
 import { QuickActions } from '@/components/quick-actions';
-import { StockList } from '@/components/stock-list';
+import { StockList, VetStock } from '@/components/stock-list';
 import { api, messageOf } from '@/lib/api';
 import { useOrg } from '@/lib/org';
 
@@ -24,9 +25,8 @@ export default function Inventory() {
   const [movements, setMovements] = useState<Movement[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [open, setOpen] = useState<'warehouse' | 'item' | null>(null);
-  const [fixing, setFixing] = useState<Movement | null>(null);
   const [kind, setKind] = useState<ItemKind>('forage');
-  const fixId = useRef('');
+  const act = useAct();
   const farmId = farm?.id;
 
   const load = useCallback(async () => {
@@ -42,15 +42,32 @@ export default function Inventory() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- carga asíncrona
   useEffect(() => void load(), [load, data.revision]);
 
-  if (!farm) return <p className="notice">Primero agregá un campo desde Inicio.</p>;
+  if (!farm) return <p className="notice">Primero agregá un campo desde Hoy.</p>;
   return (
     <>
-      <h1>Inventario de forraje</h1>
-      <QuickActions />
-      <section className="stack">
-        <h2>Disponible</h2>
-        <StockList />
-      </section>
+      <div className="head">
+        <h1>Inventario</h1>
+        <QuickActions />
+      </div>
+      <div className="cols">
+        <section className="stack">
+          <h2>Forraje disponible</h2>
+          <StockList />
+        </section>
+        <section className="stack">
+          <div className="row between">
+            <h2>Productos veterinarios</h2>
+            {allowed('stock.receive') &&
+              warehouses.length > 0 &&
+              data.items.some((i) => i.kind === 'veterinary') && (
+                <button className="plain" onClick={() => act('vetReceive')}>
+                  Cargar entrada
+                </button>
+              )}
+          </div>
+          <VetStock />
+        </section>
+      </div>
       <section className="stack">
         <h2>Movimientos</h2>
         {problem && (
@@ -92,17 +109,17 @@ export default function Inventory() {
                     {m.reversed && '. Anulado'}
                   </p>
                 </div>
-                {allowed('stock.correct') && !m.reversed && m.reason !== 'reversal' && (
-                  <button
-                    className="plain act"
-                    onClick={() => {
-                      fixId.current = crypto.randomUUID();
-                      setFixing(m);
-                    }}
-                  >
-                    Corregir
-                  </button>
-                )}
+                {allowed('stock.correct') &&
+                  !m.reversed &&
+                  m.reason !== 'reversal' &&
+                  !(m.batchId && out) && (
+                    <button
+                      className="plain act"
+                      onClick={() => act('reverseStock', { movement: m.id })}
+                    >
+                      Corregir
+                    </button>
+                  )}
               </li>
             );
           })}
@@ -142,8 +159,10 @@ export default function Inventory() {
             )
           );
         })}
-        {data.items.some((i) => i.kind !== 'forage') && (
-          <p className="soft small">Por ahora solo los forrajes registran movimientos.</p>
+        {data.items.some((i) => i.kind !== 'forage' && i.kind !== 'veterinary') && (
+          <p className="soft small">
+            Por ahora registran movimientos los forrajes y los productos veterinarios.
+          </p>
         )}
       </section>
 
@@ -199,34 +218,6 @@ export default function Inventory() {
                 </option>
               ))}
             </select>
-          </label>
-        </FormDialog>
-      )}
-      {fixing && (
-        <FormDialog
-          title="Corregir movimiento"
-          submit="Anular movimiento"
-          danger
-          onClose={() => setFixing(null)}
-          onSubmit={async (d) => {
-            await api.command(orgId, {
-              commandId: fixId.current,
-              channel: 'web',
-              command: {
-                type: 'stock.reverse',
-                payload: { movementId: fixing.id, reason: text(d, 'reason') },
-              },
-            });
-            await refresh();
-          }}
-        >
-          <p>
-            Se agrega un movimiento inverso y el original queda a la vista. Después cargá el dato
-            correcto.
-          </p>
-          <label>
-            ¿Qué pasó?
-            <input name="reason" required minLength={3} maxLength={300} autoFocus />
           </label>
         </FormDialog>
       )}

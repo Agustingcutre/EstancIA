@@ -1,7 +1,13 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
-import { closeRing, parseGeoJsonPolygon, type Paddock, type Polygon } from '@estancia/domain';
+import {
+  closeRing,
+  formatHeads,
+  parseGeoJsonPolygon,
+  type Paddock,
+  type Polygon,
+} from '@estancia/domain';
 import { FormDialog, text } from '@/components/form';
 import type { Point } from '@/components/paddock-map';
 import { api, messageOf } from '@/lib/api';
@@ -20,7 +26,7 @@ export default function MapPage() {
   const [target, setTarget] = useState<Paddock | null>(null);
   const [points, setPoints] = useState<Point[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
-  if (!farm) return <p className="notice">Primero agregá un campo desde Inicio.</p>;
+  if (!farm) return <p className="notice">Primero agregá un campo desde Hoy.</p>;
   const paddocks = data.paddocks.filter((p) => p.farmId === farm.id);
   const editable = allowed('paddock.write');
 
@@ -118,12 +124,20 @@ export default function MapPage() {
             {paddocks.map((p) => (
               <li key={p.id} style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
                 <div>
-                  <h2 style={{ fontSize: 18 }}>{p.name}</h2>
+                  <h3>{p.name}</h3>
                   <p className="soft small num">
                     {p.areaHa
                       ? `${Number(p.areaHa).toLocaleString('es-AR')} ha según el contorno`
                       : 'Sin contorno, superficie desconocida'}
                   </p>
+                  {allowed('cattle.read') && (
+                    <p className="small">
+                      {data.cattle
+                        .filter((c) => c.paddockId === p.id)
+                        .map((c) => formatHeads(c.heads, c.category))
+                        .join(', ') || <span className="soft">Sin hacienda</span>}
+                    </p>
+                  )}
                 </div>
                 <div className="row" style={{ gap: 4 }}>
                   {p.boundary && (

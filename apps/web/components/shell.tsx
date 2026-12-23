@@ -1,75 +1,230 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
-import { signOut } from '@/lib/api';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  Bell,
+  CalendarDots,
+  ClockCounterClockwise,
+  Cow,
+  DotsThree,
+  MapTrifold,
+  Microphone,
+  SunHorizon,
+  Syringe,
+  UsersThree,
+  Warehouse,
+} from '@phosphor-icons/react';
+import { agenda, isOverdue, todayIn, type Notification } from '@estancia/domain';
+import { api, signOut } from '@/lib/api';
 import { useOrg } from '@/lib/org';
+import { Actions } from './actions';
 import { Assistant } from './assistant';
+import { Brand } from './brand';
+import { Notifications } from './notifications';
+
+const Ask = createContext<(first?: string) => void>(() => {});
+/** Abre el asistente, con una frase ya dicha si la hay. */
+export const useAsk = () => useContext(Ask);
+
+export function useSections() {
+  const { orgId, farm, data, allowed } = useOrg();
+  const base = `/o/${orgId}`;
+  const late = farm
+    ? agenda(data, farm.id).filter((t) => isOverdue(t, todayIn(farm.timezone))).length
+    : 0;
+  return {
+    base,
+    work: [
+      { href: base, label: 'Hoy', icon: SunHorizon, show: true, count: 0 },
+      {
+        href: `${base}/calendario`,
+        label: 'Calendario',
+        icon: CalendarDots,
+        show: allowed('task.read'),
+        count: late,
+      },
+      {
+        href: `${base}/hacienda`,
+        label: 'Hacienda',
+        icon: Cow,
+        show: allowed('cattle.read'),
+        count: 0,
+      },
+      {
+        href: `${base}/sanidad`,
+        label: 'Sanidad',
+        icon: Syringe,
+        show: allowed('cattle.read'),
+        count: 0,
+      },
+      {
+        href: `${base}/inventario`,
+        label: 'Inventario',
+        icon: Warehouse,
+        show: allowed('stock.read'),
+        count: 0,
+      },
+      { href: `${base}/mapa`, label: 'Mapa', icon: MapTrifold, show: true, count: 0 },
+    ].filter((l) => l.show),
+    admin: [
+      {
+        href: `${base}/equipo`,
+        label: 'Equipo',
+        icon: UsersThree,
+        show: allowed('member.manage'),
+        count: 0,
+      },
+      {
+        href: `${base}/auditoria`,
+        label: 'Auditoría',
+        icon: ClockCounterClockwise,
+        show: allowed('audit.read'),
+        count: 0,
+      },
+    ].filter((l) => l.show),
+  };
+}
+type Section = ReturnType<typeof useSections>['work'][number];
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { orgId, farm, data, setFarm, allowed, isDemo, me } = useOrg();
-  const [asking, setAsking] = useState(false);
+  const { orgId, farm, data, setFarm, isDemo, me, allowed } = useOrg();
+  const { work, admin, base } = useSections();
+  const [asking, setAsking] = useState<{ first?: string } | null>(null);
+  const [alerts, setAlerts] = useState<Notification[]>([]);
+  const [showAlerts, setShowAlerts] = useState(false);
   const path = usePathname();
-  const base = `/o/${orgId}`;
-  const links = [
-    { href: base, label: 'Inicio', show: true },
-    { href: `${base}/inventario`, label: 'Inventario', show: allowed('stock.read') },
-    { href: `${base}/mapa`, label: 'Mapa', show: true },
-    { href: `${base}/equipo`, label: 'Equipo', show: allowed('member.manage') },
-    { href: `${base}/auditoria`, label: 'Auditoría', show: allowed('audit.read') },
-  ].filter((l) => l.show);
-  const link = (l: { href: string; label: string }) => (
-    <Link href={l.href} aria-current={path === l.href ? 'page' : undefined}>
-      {l.label}
-    </Link>
-  );
+  const seesTasks = allowed('task.read');
+
+  useEffect(() => {
+    if (!seesTasks) return;
+    const load = () => api.notifications(orgId).then(setAlerts, () => {});
+    void load();
+    const timer = setInterval(() => void load(), 5 * 60_000);
+    return () => clearInterval(timer);
+  }, [orgId, seesTasks, data.revision]);
+
+  const link = (l: Section, size = 21) => {
+    const here = path === l.href;
+    return (
+      <Link href={l.href} aria-current={here ? 'page' : undefined}>
+        <l.icon size={size} weight={here ? 'fill' : 'regular'} aria-hidden />
+        {l.label}
+        {l.count > 0 && size === 21 && (
+          <span className="count" title={`${l.count} atrasadas`}>
+            {l.count}
+          </span>
+        )}
+      </Link>
+    );
+  };
   const farms = data.farms.filter((f) => f.status === 'active');
-  const primary = links.filter((l) => ['Inicio', 'Mapa', 'Inventario'].includes(l.label));
+  const mine = alerts.filter((a) => a.farmId === farm?.id);
+  const unread = mine.filter((a) => !a.read).length;
+  const tab = (label: string) => work.find((l) => l.label === label);
+  // En el celular entran cuatro accesos además del asistente; el resto está en Más.
+  const left = [tab('Hoy')!, tab('Calendario') ?? tab('Mapa')!];
+  const right = tab('Hacienda');
   return (
-    <div className="shell">
-      <div className="side">
-        <p className="brand">EstancIA</p>
-        <nav aria-label="Principal">
-          <ul>
-            {links.map((l) => (
-              <li key={l.href}>{link(l)}</li>
-            ))}
-          </ul>
-        </nav>
-        <button className="plain out" onClick={() => void signOut()}>
-          Salir
-        </button>
-      </div>
-      <div>
-        <div className="top">
-          {farms.length > 0 && (
-            <select aria-label="Campo" value={farm?.id} onChange={(e) => setFarm(e.target.value)}>
-              {farms.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
+    <Ask value={(first) => setAsking(first ? { first } : {})}>
+      <div className="shell">
+        <div className="side">
+          <Brand />
+          <nav aria-label="Principal">
+            <ul>
+              {work.map((l) => (
+                <li key={l.href}>{link(l)}</li>
               ))}
-            </select>
-          )}
-          {isDemo && <span className="tag demo">Datos demo</span>}
-          <button className="primary ask" onClick={() => setAsking(true)} disabled={!farm}>
-            Hablar con el asistente
+            </ul>
+            {admin.length > 0 && (
+              <ul>
+                {admin.map((l) => (
+                  <li key={l.href}>{link(l)}</li>
+                ))}
+              </ul>
+            )}
+          </nav>
+          <button className="plain out" onClick={() => void signOut()}>
+            Salir
           </button>
         </div>
-        <main>{children}</main>
+        <div>
+          <div className="top">
+            {farms.length > 0 && (
+              <select aria-label="Campo" value={farm?.id} onChange={(e) => setFarm(e.target.value)}>
+                {farms.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {isDemo && <span className="tag demo">Datos demo</span>}
+            {seesTasks && (
+              <button
+                className="plain icon bell"
+                aria-label={unread ? `Avisos, ${unread} sin leer` : 'Avisos'}
+                onClick={() => setShowAlerts(true)}
+              >
+                <Bell size={23} aria-hidden />
+                {unread > 0 && <span className="count">{unread}</span>}
+              </button>
+            )}
+            <button
+              className="voice"
+              style={seesTasks ? undefined : { marginLeft: 'auto' }}
+              onClick={() => setAsking({})}
+              disabled={!farm}
+            >
+              <Microphone size={20} weight="fill" aria-hidden /> Hablar con el asistente
+            </button>
+          </div>
+          <main>
+            <Actions>{children}</Actions>
+          </main>
+        </div>
+        <nav className="tabs" aria-label="Accesos">
+          {left.map((l) => (
+            <span key={l.href} style={{ display: 'contents' }}>
+              {link(l, 24)}
+            </span>
+          ))}
+          <button
+            className="voice"
+            onClick={() => setAsking({})}
+            disabled={!farm}
+            aria-label="Asistente"
+          >
+            <Microphone size={30} weight="fill" aria-hidden />
+          </button>
+          {right ? link(right, 24) : <span />}
+          <Link href={`${base}/mas`} aria-current={path === `${base}/mas` ? 'page' : undefined}>
+            <DotsThree size={24} weight="bold" aria-hidden />
+            Más
+          </Link>
+        </nav>
+        {asking && (
+          <Assistant
+            key={farm?.id ?? me.id}
+            {...(asking.first ? { first: asking.first } : {})}
+            onClose={() => setAsking(null)}
+          />
+        )}
+        {showAlerts && (
+          <Notifications
+            list={mine}
+            onClose={() => {
+              setShowAlerts(false);
+              const ids = mine.filter((a) => !a.read).map((a) => a.id);
+              if (ids.length === 0) return;
+              void api
+                .readNotifications(orgId, ids)
+                .then(() => api.notifications(orgId))
+                .then(setAlerts, () => {});
+            }}
+          />
+        )}
       </div>
-      <nav className="tabs" aria-label="Accesos">
-        {primary[0] && link(primary[0])}
-        {link(primary.find((l) => l.label === 'Mapa')!)}
-        <button className="voice" onClick={() => setAsking(true)} disabled={!farm}>
-          Asistente
-        </button>
-        {allowed('stock.read') ? link(primary.find((l) => l.label === 'Inventario')!) : <span />}
-        <Link href={`${base}/mas`} aria-current={path === `${base}/mas` ? 'page' : undefined}>
-          Más
-        </Link>
-      </nav>
-      {asking && <Assistant key={farm?.id ?? me.id} onClose={() => setAsking(false)} />}
-    </div>
+    </Ask>
   );
 }

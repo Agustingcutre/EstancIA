@@ -8,7 +8,8 @@ mkdirSync(new URL('public/', import.meta.url), { recursive: true });
 copyFileSync(worker, new URL('public/maplibre-gl-worker.mjs', import.meta.url));
 
 const config: NextConfig = {
-  transpilePackages: ['@estancia/domain', '@estancia/api-client'],
+  transpilePackages: ['@estancia/domain', '@estancia/api-client', '@estancia/design'],
+  experimental: { optimizePackageImports: ['@phosphor-icons/react'] },
   poweredByHeader: false,
   devIndicators: false,
   headers: async () => [

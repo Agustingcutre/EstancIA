@@ -1,13 +1,11 @@
 'use client';
-import { useState } from 'react';
 import { useOrg } from '@/lib/org';
-import { MovementForm } from './movement-form';
+import { useAct } from './actions';
 
-/** Acciones frecuentes, según permisos. Si falta algo para operar, dice qué. */
-export function QuickActions({ onDone }: { onDone?: () => void }) {
+/** Entrada y salida de forraje, según permisos. Si falta algo para operar, dice qué. */
+export function QuickActions() {
   const { allowed, warehouses, forages, farm } = useOrg();
-  const [open, setOpen] = useState<'forage.receive' | 'forage.consume' | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const act = useAct();
   if (!farm || (!allowed('stock.receive') && !allowed('stock.consume'))) return null;
   if (warehouses.length === 0 || forages.length === 0)
     return (
@@ -18,34 +16,11 @@ export function QuickActions({ onDone }: { onDone?: () => void }) {
       </p>
     );
   return (
-    <div className="stack">
-      <div className="row">
-        {allowed('stock.receive') && (
-          <button className="primary" onClick={() => setOpen('forage.receive')}>
-            Entrada de rollos
-          </button>
-        )}
-        {allowed('stock.consume') && (
-          <button onClick={() => setOpen('forage.consume')}>Salida de rollos</button>
-        )}
-      </div>
-      {message && (
-        <p className="notice good" role="status">
-          {message}
-        </p>
+    <div className="row">
+      {allowed('stock.receive') && (
+        <button onClick={() => act('receive')}>Entrada de rollos</button>
       )}
-      {open && (
-        <MovementForm
-          kind={open}
-          onClose={() => setOpen(null)}
-          onDone={(r) => {
-            setMessage(
-              `Registrado. ${r.summary}. Quedan ${Number(r.balance).toLocaleString('es-AR')}.`,
-            );
-            onDone?.();
-          }}
-        />
-      )}
+      {allowed('stock.consume') && <button onClick={() => act('consume')}>Salida de rollos</button>}
     </div>
   );
 }

@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { AssistantResponse, Draft } from '@estancia/domain';
+import { Microphone, X } from '@phosphor-icons/react';
+import { decisionOf, type AssistantResponse, type Draft } from '@estancia/domain';
 import { api, messageOf } from '@/lib/api';
 import { useOrg } from '@/lib/org';
+import { canDictate, listen, speak, type Listening } from '@/lib/speech';
 
 type Entry =
   | { id: number; from: 'me'; text: string }
@@ -15,14 +17,25 @@ type Entry =
       error?: boolean;
     };
 
-export function Assistant({ onClose }: { onClose: () => void }) {
+const EXAMPLES = [
+  'Pasé 30 novillitos al potrero 7',
+  '¿Qué tenemos para esta semana?',
+  'Vacunamos 80 vaquillonas contra carbunclo',
+  'Agendá el service del tractor para el lunes',
+  'Agregá 20 rollos de alfalfa al galpón norte',
+];
+
+export function Assistant({ onClose, first }: { onClose: () => void; first?: string }) {
   const { orgId, farm, refresh } = useOrg();
   const [log, setLog] = useState<Entry[]>([]);
   const [text, setText] = useState('');
   const [source, setSource] = useState<'text' | 'voice'>('text');
   const [draft, setDraft] = useState<Draft | undefined>();
   const [busy, setBusy] = useState(false);
-  const [aloud, setAloud] = useState(false);
+  /** Manos libres: lee la respuesta y vuelve a escuchar. */
+  const [handsFree, setHandsFree] = useState(false);
+  const [listening, setListening] = useState<Listening | null>(null);
+  const [heard, setHeard] = useState('');
   const [speech, setSpeech] = useState<boolean | null>(null);
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null);
   const cancelled = useRef(false);
@@ -38,6 +51,7 @@ export function Assistant({ onClose }: { onClose: () => void }) {
     );
     return () => window.speechSynthesis?.cancel();
   }, []);
+  useEffect(() => () => listening?.discard(), [listening]);
   // Con llaves: en navegadores nuevos scrollIntoView devuelve una promesa, y React la tomaría como limpieza.
   useEffect(() => {
     void end.current?.scrollIntoView({ block: 'end' });
@@ -48,12 +62,8 @@ export function Assistant({ onClose }: { onClose: () => void }) {
   const it = (message: string, extra: { reply?: AssistantResponse; error?: boolean } = {}) => {
     const id = newId();
     setLog((l) => [...l, { id, from: 'it', text: message, ...extra }]);
-    if (aloud && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(message);
-      u.lang = 'es-AR';
-      window.speechSynthesis.speak(u);
-    }
+    // Con manos libres la conversación sigue sola: se escucha de nuevo al terminar de hablar.
+    if (handsFree) speak(message, () => again.current());
   };
   /** Solo la última respuesta conserva sus botones. */
   const closeAll = () =>
@@ -62,11 +72,18 @@ export function Assistant({ onClose }: { onClose: () => void }) {
   const say = async (message: string, from: 'text' | 'voice' = source) => {
     const clean = message.trim();
     if (!clean || busy || !farm) return;
+    const open = log.findLast((e) => e.from === 'it');
+    const waiting =
+      open?.from === 'it' && !open.closed && open.reply?.kind === 'proposal'
+        ? open.reply.proposal.id
+        : null;
+    const decision = waiting ? decisionOf(clean) : null;
     closeAll();
     const id = newId();
     setLog((l) => [...l, { id, from: 'me', text: clean }]);
     setText('');
     setSource('text');
+    if (waiting && decision) return decide(waiting, decision === 'yes');
     setBusy(true);
     try {
       const reply = await api.say(orgId, {
@@ -93,7 +110,7 @@ export function Assistant({ onClose }: { onClose: () => void }) {
         const r = await api.confirm(orgId, id);
         closeAll();
         it(
-          `Listo, quedó registrado. ${r.summary}. Saldo: ${Number(r.balance).toLocaleString('es-AR')}.`,
+          `Listo, quedó registrado. ${r.summary}.${r.balance === null ? '' : ` Saldo: ${Number(r.balance).toLocaleString('es-AR')}.`}`,
         );
         await refresh();
       } else {
@@ -109,10 +126,44 @@ export function Assistant({ onClose }: { onClose: () => void }) {
     }
   };
 
+  /** Dictado del navegador: sin proveedor y sin que el audio pase por nuestro servidor. */
+  const dictate = () => {
+    window.speechSynthesis?.cancel();
+    setHeard('');
+    setListening(
+      listen({
+        text: setHeard,
+        done: (final, trouble) => {
+          setListening(null);
+          if (trouble) it(trouble, { error: true });
+          // No hace falta revisarlo antes: nada se guarda sin confirmar el resumen.
+          else if (final) void latest.current(final, 'voice');
+        },
+      }),
+    );
+  };
+  // El dictado termina bastante después de empezar: usa siempre la última versión de `say`.
+  const latest = useRef(say);
+  const again = useRef(() => {});
+  useEffect(() => {
+    latest.current = say;
+    again.current = () => {
+      if (handsFree && canDictate()) dictate();
+    };
+  });
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (!first || started.current) return;
+    started.current = true;
+    void latest.current(first, 'text');
+  }, [first]);
+
   const record = async () => {
     if (!speech) {
+      if (canDictate()) return dictate();
       it(
-        'La transcripción de voz está pendiente de proveedor. Mientras tanto, escribí el mensaje.',
+        'Este navegador no trae dictado y la transcripción propia está pendiente de proveedor. Mientras tanto, escribí el mensaje.',
       );
       input.current?.focus();
       return;
@@ -165,11 +216,18 @@ export function Assistant({ onClose }: { onClose: () => void }) {
         <h2>Asistente</h2>
         <div className="row">
           <label className="check small">
-            <input type="checkbox" checked={aloud} onChange={(e) => setAloud(e.target.checked)} />
-            Leer en voz alta
+            <input
+              type="checkbox"
+              checked={handsFree}
+              onChange={(e) => {
+                setHandsFree(e.target.checked);
+                if (!e.target.checked) window.speechSynthesis?.cancel();
+              }}
+            />
+            Manos libres
           </label>
-          <button className="plain" onClick={onClose}>
-            Cerrar
+          <button className="plain icon" onClick={onClose} aria-label="Cerrar">
+            <X size={22} aria-hidden />
           </button>
         </div>
       </header>
@@ -180,19 +238,11 @@ export function Assistant({ onClose }: { onClose: () => void }) {
               Decime qué pasó en {farm?.name ?? 'el campo'}. Antes de registrar te muestro un
               resumen.
             </p>
-            <div className="row">
-              {['Agregá 20 rollos de alfalfa al galpón norte', '¿Cuántos rollos quedan?'].map(
-                (s) => (
-                  <button
-                    key={s}
-                    onClick={() => void say(s, 'text')}
-                    style={{ height: 'auto', padding: '10px 14px', textAlign: 'left' }}
-                  >
-                    {s}
-                  </button>
-                ),
-              )}
-            </div>
+            {EXAMPLES.map((s) => (
+              <button key={s} className="try" onClick={() => void say(s, 'text')}>
+                {s}
+              </button>
+            ))}
           </div>
         )}
         {log.map((e) =>
@@ -201,7 +251,10 @@ export function Assistant({ onClose }: { onClose: () => void }) {
               {e.text}
             </p>
           ) : (
-            <div key={e.id} className="it">
+            <div
+              key={e.id}
+              className={!e.closed && e.reply?.kind === 'proposal' ? 'it plan' : 'it'}
+            >
               <p className={e.error ? 'notice error' : undefined}>{e.text}</p>
               {!e.closed && e.reply?.kind === 'question' && (
                 <div className="row">
@@ -245,7 +298,25 @@ export function Assistant({ onClose }: { onClose: () => void }) {
           void say(text);
         }}
       >
-        {recorder ? (
+        {listening ? (
+          <div className="listening">
+            <span className="wave" aria-hidden>
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <p role="status" style={{ flex: 1 }}>
+              {heard || 'Te escucho…'}
+            </p>
+            <button type="button" className="plain" onClick={() => listening.discard()}>
+              Descartar
+            </button>
+            <button type="button" className="primary" onClick={() => listening.finish()}>
+              Listo
+            </button>
+          </div>
+        ) : recorder ? (
           <div className="row">
             <button type="button" className="rec" onClick={() => recorder.stop()}>
               Terminar
@@ -287,8 +358,8 @@ export function Assistant({ onClose }: { onClose: () => void }) {
               />
             </label>
             <div className="row">
-              <button type="button" disabled={busy} onClick={() => void record()}>
-                Grabar
+              <button type="button" className="voice" disabled={busy} onClick={() => void record()}>
+                <Microphone size={20} weight="fill" aria-hidden /> Hablar
               </button>
               <button
                 type="submit"
@@ -299,6 +370,11 @@ export function Assistant({ onClose }: { onClose: () => void }) {
                 {busy ? 'Un momento…' : 'Enviar'}
               </button>
             </div>
+            {speech === false && canDictate() && (
+              <p className="hint">
+                El dictado lo hace tu navegador; en Chrome, el audio pasa por Google.
+              </p>
+            )}
           </>
         )}
       </form>

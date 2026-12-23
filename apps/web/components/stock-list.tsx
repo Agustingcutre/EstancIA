@@ -1,11 +1,13 @@
 'use client';
-import { formatDate, formatQuantity } from '@estancia/domain';
+import { addDays, formatDate, formatQuantity, relativeDay, todayIn } from '@estancia/domain';
 import { useOrg } from '@/lib/org';
 
 export function StockList() {
   const { data, warehouses, allowed } = useOrg();
   if (!allowed('stock.read')) return <p className="notice">Tu rol no incluye ver el inventario.</p>;
-  const rows = data.stock.filter((s) => warehouses.some((w) => w.id === s.warehouseId));
+  const rows = data.stock.filter(
+    (s) => s.batchId === null && warehouses.some((w) => w.id === s.warehouseId),
+  );
   if (rows.length === 0)
     return (
       <div className="empty">
@@ -20,7 +22,7 @@ export function StockList() {
         return (
           <li key={s.warehouseId + s.itemId}>
             <div>
-              <h3 style={{ fontSize: 18 }}>{item.name}</h3>
+              <h3>{item.name}</h3>
               <p className="soft small">
                 {warehouses.find((w) => w.id === s.warehouseId)!.name}. Último movimiento{' '}
                 {formatDate(s.lastMovementOn)}
@@ -35,6 +37,54 @@ export function StockList() {
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+/** Productos veterinarios por lote. Un lote vencido se ve, pero no cuenta como disponible. */
+export function VetStock() {
+  const { data, warehouses, farm, allowed } = useOrg();
+  if (!allowed('stock.read') || !farm) return null;
+  const today = todayIn(farm.timezone);
+  const rows = data.stock.flatMap((s) => {
+    const batch = data.batches.find((b) => b.id === s.batchId);
+    const place = warehouses.find((w) => w.id === s.warehouseId);
+    const item = data.items.find((i) => i.id === s.itemId);
+    return batch && place && item && Number(s.quantity) > 0 ? [{ s, batch, place, item }] : [];
+  });
+  if (rows.length === 0)
+    return (
+      <div className="empty">
+        <p>No hay productos veterinarios en stock. Se cargan con el lote y el vencimiento.</p>
+      </div>
+    );
+  return (
+    <ul className="stock">
+      {rows
+        .sort((a, b) => a.batch.expiresOn.localeCompare(b.batch.expiresOn))
+        .map(({ s, batch, place, item }) => {
+          const expired = batch.expiresOn < today;
+          return (
+            <li key={place.id + batch.id}>
+              <div>
+                <h3>{item.name}</h3>
+                <p className="soft small">
+                  Lote {batch.code}, {place.name}
+                </p>
+                <p className="small">
+                  {expired ? (
+                    <span className="tag bad">Vencido el {formatDate(batch.expiresOn)}</span>
+                  ) : batch.expiresOn <= addDays(today, 30) ? (
+                    <span className="tag warn">Vence {relativeDay(batch.expiresOn, today)}</span>
+                  ) : (
+                    <span className="soft">Vence el {formatDate(batch.expiresOn)}</span>
+                  )}
+                </p>
+              </div>
+              <p className="qty num">{formatQuantity(s.quantity, item.unit)}</p>
+            </li>
+          );
+        })}
     </ul>
   );
 }

@@ -65,3 +65,23 @@ export const assistantResponseSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('declined'), text: z.string() }),
 ]);
 export type AssistantResponse = z.infer<typeof assistantResponseSchema>;
+
+/** Respuesta hablada a "¿Confirmás?". Null: es otra cosa y se interpreta como un mensaje nuevo. */
+export function decisionOf(text: string): 'yes' | 'no' | null {
+  const t = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (
+    /^(si|dale|ok|okey|listo|correcto|exacto|confirm\w*|registral[oa]|guardal[oa])( (dale|confirm\w*|registral[oa]|guardal[oa]|correcto|por favor))?$/.test(
+      t,
+    )
+  )
+    return 'yes';
+  if (/^(no|cancela\w*|deja\w*|para|nada)( (cancela\w*|deja\w*|gracias|eso no|no))?$/.test(t))
+    return 'no';
+  return null;
+}

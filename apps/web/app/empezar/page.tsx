@@ -1,4 +1,5 @@
 'use client';
+import { Brand, Gate } from '@/components/brand';
 import { useState, type FormEvent } from 'react';
 import { api, messageOf } from '@/lib/api';
 
@@ -22,9 +23,9 @@ export default function Onboarding() {
     }
   };
   return (
-    <div className="gate">
+    <Gate>
       <form className="stack" onSubmit={(e) => void submit(e)}>
-        <p className="brand">EstancIA</p>
+        <Brand />
         <h1>Armá tu organización</h1>
         <p>Dos datos y entrás. Los campos y el equipo se agregan después.</p>
         <label>
@@ -45,6 +46,6 @@ export default function Onboarding() {
           {busy ? 'Creando…' : 'Crear organización'}
         </button>
       </form>
-    </div>
+    </Gate>
   );
 }
