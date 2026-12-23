@@ -1,0 +1,44 @@
+import { z } from 'zod';
+import { UNITS } from './catalog.ts';
+import { stockSchema } from './resources.ts';
+
+export const INTENTS = ['forage.receive', 'forage.consume', 'stock.query'] as const;
+
+/** Lo que el asistente ya entendió mientras espera una aclaración. El servidor lo revalida entero. */
+export const draftSchema = z.strictObject({
+  intent: z.enum(INTENTS),
+  quantity: z.string().max(20).optional(),
+  unit: z.enum(UNITS).optional(),
+  itemId: z.uuid().optional(),
+  warehouseId: z.uuid().optional(),
+  occurredOn: z.iso.date().optional(),
+  unitWeightKg: z.string().max(10).optional(),
+  asking: z.enum(['quantity', 'item', 'warehouse', 'date']).optional(),
+});
+export type Draft = z.infer<typeof draftSchema>;
+
+export const assistantRequestSchema = z.strictObject({
+  text: z.string().trim().min(1, 'Escribí o dictá un mensaje').max(500),
+  farmId: z.uuid(),
+  source: z.enum(['text', 'voice']),
+  draft: draftSchema.optional(),
+});
+
+export const proposalSchema = z.object({
+  id: z.uuid(),
+  summary: z.string(),
+  expiresAt: z.string(),
+});
+
+export const assistantResponseSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('question'),
+    text: z.string(),
+    options: z.array(z.string()),
+    draft: draftSchema,
+  }),
+  z.object({ kind: z.literal('proposal'), text: z.string(), proposal: proposalSchema }),
+  z.object({ kind: z.literal('answer'), text: z.string(), sources: z.array(stockSchema) }),
+  z.object({ kind: z.literal('declined'), text: z.string() }),
+]);
+export type AssistantResponse = z.infer<typeof assistantResponseSchema>;

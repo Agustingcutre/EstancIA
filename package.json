@@ -1,0 +1,35 @@
+{
+  "name": "estancia",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": { "node": ">=24.3.0 <25" },
+  "scripts": {
+    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:db": "vitest run --project db",
+    "test:e2e": "playwright test",
+    "db:setup": "pnpm --filter @estancia/api db:setup",
+    "db:migrate": "pnpm --filter @estancia/api db:migrate",
+    "db:seed": "pnpm --filter @estancia/api db:seed",
+    "dev:api": "pnpm --filter @estancia/api dev",
+    "dev:web": "pnpm --filter @estancia/web dev",
+    "dev:mobile": "pnpm --filter @estancia/mobile start"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

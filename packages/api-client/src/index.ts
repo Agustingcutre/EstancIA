@@ -1,0 +1,103 @@
+import { z, type ZodType } from 'zod';
+import {
+  assistantResponseSchema, auditSchema, commandResultSchema, memberSchema, meSchema, movementSchema, syncResponseSchema,
+  type CommandEnvelope, type CreateItem, type Draft, type ErrorCode, type Polygon, type Role,
+} from '@estancia/domain';
+
+/** Error que devolvió la API, con un mensaje listo para mostrar. */
+export class ApiError extends Error {
+  readonly code: ErrorCode;
+  readonly status: number;
+  constructor(code: ErrorCode, message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
+/** No hubo respuesta: no se sabe si el servidor llegó a registrar. */
+export class NetworkError extends Error {
+  constructor() {
+    super('Sin conexión con el servidor');
+    this.name = 'NetworkError';
+  }
+}
+
+export interface ClientOptions {
+  baseUrl: string;
+  client: 'web' | 'mobile';
+  token?: () => string | null;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+}
+
+const id = z.object({ id: z.string() });
+const ok = z.object({ ok: z.literal(true) });
+const problem = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+
+export function createClient({ baseUrl, client, token, fetch: send = fetch, timeoutMs = 20_000 }: ClientOptions) {
+  async function call<T>(method: string, path: string, schema: ZodType<T>, body?: unknown, raw?: Blob): Promise<T> {
+    const headers: Record<string, string> = { 'x-estancia-client': client };
+    const bearer = token?.();
+    if (bearer) headers.authorization = `Bearer ${bearer}`;
+    if (raw) headers['content-type'] = raw.type || 'application/octet-stream';
+    else if (body !== undefined) headers['content-type'] = 'application/json';
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), timeoutMs);
+    let status: number;
+    let data: unknown;
+    try {
+      const init: RequestInit = { method, headers, signal: abort.signal };
+      if (raw) init.body = raw;
+      else if (body !== undefined) init.body = JSON.stringify(body);
+      const r = await send(`${baseUrl}${path}`, init);
+      status = r.status;
+      data = await r.json();
+    } catch {
+      throw new NetworkError();
+    } finally {
+      clearTimeout(timer);
+    }
+    if (status >= 200 && status < 300) return schema.parse(data);
+    const e = problem.safeParse(data);
+    throw e.success
+      ? new ApiError(e.data.error.code as ErrorCode, e.data.error.message, status)
+      : new ApiError('internal', 'El servidor respondió algo inesperado', status);
+  }
+  const org = (orgId: string) => `/v1/organizations/${orgId}`;
+  return {
+    capabilities: () => call('GET', '/v1/capabilities', z.object({ devLogin: z.boolean(), speech: z.boolean() })),
+    devLogin: (email: string) => call('POST', '/v1/auth/dev-login', z.object({ token: z.string() }), { email }),
+    me: () => call('GET', '/v1/me', meSchema),
+    createOrganization: (b: { name: string; companyName: string }) => call('POST', '/v1/organizations', id, b),
+    acceptInvitation: (invitation: string) => call('POST', '/v1/invitations/accept', id, { token: invitation }),
+    sync: (orgId: string, since?: string) =>
+      call('GET', `${org(orgId)}/sync${since ? `?since=${since}` : ''}`, syncResponseSchema),
+    createFarm: (orgId: string, b: { companyId: string; name: string }) => call('POST', `${org(orgId)}/farms`, id, b),
+    archiveFarm: (orgId: string, farmId: string, b: { confirmName: string; reason: string }) =>
+      call('POST', `${org(orgId)}/farms/${farmId}/archive`, ok, b),
+    movements: (orgId: string, farmId: string) =>
+      call('GET', `${org(orgId)}/farms/${farmId}/movements`, z.array(movementSchema)),
+    createPaddock: (orgId: string, b: { farmId: string; name: string; boundary: Polygon | null }) =>
+      call('POST', `${org(orgId)}/paddocks`, id, b),
+    updatePaddock: (orgId: string, paddockId: string, boundary: Polygon | null) =>
+      call('PUT', `${org(orgId)}/paddocks/${paddockId}`, ok, { boundary }),
+    createWarehouse: (orgId: string, b: { farmId: string; name: string }) => call('POST', `${org(orgId)}/warehouses`, id, b),
+    createItem: (orgId: string, b: CreateItem) => call('POST', `${org(orgId)}/items`, id, b),
+    command: (orgId: string, b: CommandEnvelope) => call('POST', `${org(orgId)}/commands`, commandResultSchema, b),
+    audit: (orgId: string) => call('GET', `${org(orgId)}/audit`, z.array(auditSchema)),
+    members: (orgId: string) => call('GET', `${org(orgId)}/members`, z.array(memberSchema)),
+    updateMember: (orgId: string, userId: string, b: { role: Role; farmIds: string[] | null; active: boolean }) =>
+      call('PUT', `${org(orgId)}/members/${userId}`, ok, b),
+    invite: (orgId: string, b: { email: string; role: Role; farmIds: string[] | null }) =>
+      call('POST', `${org(orgId)}/invitations`, z.object({ token: z.string(), expiresAt: z.string() }), b),
+    say: (orgId: string, b: { text: string; farmId: string; source: 'text' | 'voice'; draft?: Draft }) =>
+      call('POST', `${org(orgId)}/assistant/messages`, assistantResponseSchema, b),
+    transcribe: (orgId: string, audio: Blob) =>
+      call('POST', `${org(orgId)}/assistant/audio`, z.object({ transcript: z.string() }), undefined, audio),
+    confirm: (orgId: string, proposalId: string) =>
+      call('POST', `${org(orgId)}/proposals/${proposalId}/confirm`, commandResultSchema),
+    cancel: (orgId: string, proposalId: string) => call('POST', `${org(orgId)}/proposals/${proposalId}/cancel`, ok),
+  };
+}
+export type ApiClient = ReturnType<typeof createClient>;

@@ -1,0 +1,262 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import {
+  can, canAssignRole, DomainError, ROLE_LABELS, type AuditEntry, type Channel, type CreateItem, type Me,
+  type Member, type Paddock, type Polygon, type Role, type Snapshot, type SyncResponse,
+} from '@estancia/domain';
+import type { Database, TenantContext } from '../db.ts';
+import * as t from '../schema.ts';
+
+export const me = (db: Database, userId: string): Promise<Me> =>
+  db.asUser(userId, async (tx) => {
+    const [user] = await tx.select().from(t.appUser).where(eq(t.appUser.id, userId));
+    const organizations = await tx
+      .select({ id: t.organization.id, name: t.organization.name, isDemo: t.organization.isDemo, role: t.membership.role })
+      .from(t.membership)
+      .innerJoin(t.organization, eq(t.organization.id, t.membership.orgId))
+      .where(and(eq(t.membership.userId, userId), eq(t.membership.active, true)))
+      .orderBy(asc(t.organization.name));
+    return { ...user!, organizations };
+  });
+
+export const createOrganization = (db: Database, userId: string, input: { name: string; companyName: string }) =>
+  db.asUser(userId, async (tx) => {
+    const r = await tx.execute<{ id: string }>(
+      sql`select app.create_organization(${input.name}, ${input.companyName}) as id`,
+    );
+    return { id: r.rows[0]!.id };
+  });
+
+const wholeOrg = (ctx: TenantContext) => {
+  if (ctx.farmIds !== null)
+    throw new DomainError('forbidden', 'Tu acceso está limitado a algunos campos: esto lo hace quien administra toda la organización');
+};
+
+export async function createFarm(
+  ctx: TenantContext,
+  input: { companyId: string; name: string; timezone: string },
+  channel: Channel,
+) {
+  ctx.require('farm.create');
+  wholeOrg(ctx);
+  await ctx.lock();
+  const [row] = await ctx.tx.insert(t.farm).values({ orgId: ctx.orgId, ...input }).returning({ id: t.farm.id });
+  await ctx.record({ type: 'farm.created', summary: `Campo ${input.name} creado`, payload: input, farmId: row!.id, channel });
+  return row!;
+}
+
+/** Acto administrativo excepcional: solo el propietario, escribiendo el nombre y un motivo. */
+export async function archiveFarm(ctx: TenantContext, farmId: string, input: { confirmName: string; reason: string }) {
+  ctx.require('farm.archive');
+  await ctx.lock();
+  const farm = await getFarm(ctx, farmId);
+  if (farm.name !== input.confirmName.trim())
+    throw new DomainError('validation', 'El nombre no coincide. Escribilo exactamente igual para archivar.');
+  await ctx.tx.update(t.farm).set({ status: 'archived' }).where(eq(t.farm.id, farmId));
+  await ctx.record({
+    type: 'farm.archived',
+    summary: `Campo ${farm.name} archivado. Motivo: ${input.reason}`,
+    payload: { farmId, reason: input.reason },
+    farmId,
+    channel: 'web',
+  });
+}
+
+export async function getFarm(ctx: TenantContext, farmId: string) {
+  const [farm] = await ctx.tx.select().from(t.farm).where(eq(t.farm.id, farmId));
+  if (!farm) throw new DomainError('not_found', 'No encontré ese campo');
+  return farm;
+}
+
+async function activeFarm(ctx: TenantContext, farmId: string) {
+  const farm = await getFarm(ctx, farmId);
+  if (farm.status === 'archived') throw new DomainError('farm_archived', 'El campo está archivado y no admite cambios');
+  return farm;
+}
+
+const geometry = (p: Polygon | null) =>
+  p === null ? sql`null` : sql`st_setsrid(st_geomfromgeojson(${JSON.stringify(p)}), 4326)`;
+
+export async function createPaddock(
+  ctx: TenantContext,
+  input: { farmId: string; name: string; boundary: Polygon | null },
+  channel: Channel,
+) {
+  ctx.require('paddock.write');
+  await ctx.lock();
+  await activeFarm(ctx, input.farmId);
+  const r = await ctx.tx.execute<{ id: string }>(sql`
+    insert into app.paddock (org_id, farm_id, name, boundary)
+    values (${ctx.orgId}, ${input.farmId}, ${input.name}, ${geometry(input.boundary)}) returning id`);
+  await ctx.record({ type: 'paddock.created', summary: `Potrero ${input.name} creado`, payload: input, farmId: input.farmId, channel });
+  return { id: r.rows[0]!.id };
+}
+
+export async function updatePaddock(ctx: TenantContext, id: string, boundary: Polygon | null, channel: Channel) {
+  ctx.require('paddock.write');
+  await ctx.lock();
+  const old = await ctx.tx.execute<{ farm_id: string; name: string; boundary: unknown }>(
+    sql`select farm_id, name, st_asgeojson(boundary)::json as boundary from app.paddock where id = ${id}`,
+  );
+  const row = old.rows[0];
+  if (!row) throw new DomainError('not_found', 'No encontré ese potrero');
+  await activeFarm(ctx, row.farm_id);
+  await ctx.tx.execute(sql`update app.paddock set boundary = ${geometry(boundary)} where id = ${id}`);
+  await ctx.record({
+    type: 'paddock.boundary_changed',
+    summary: `Contorno del potrero ${row.name} modificado`,
+    payload: { id, before: row.boundary, after: boundary },
+    farmId: row.farm_id,
+    channel,
+  });
+}
+
+export async function createWarehouse(ctx: TenantContext, input: { farmId: string; name: string }, channel: Channel) {
+  ctx.require('warehouse.write');
+  await ctx.lock();
+  await activeFarm(ctx, input.farmId);
+  const [row] = await ctx.tx.insert(t.warehouse).values({ orgId: ctx.orgId, ...input }).returning({ id: t.warehouse.id });
+  await ctx.record({ type: 'warehouse.created', summary: `Depósito ${input.name} creado`, payload: input, farmId: input.farmId, channel });
+  return row!;
+}
+
+export async function createItem(ctx: TenantContext, input: CreateItem, channel: Channel) {
+  ctx.require('item.write');
+  await ctx.lock();
+  const [row] = await ctx.tx.insert(t.item).values({ orgId: ctx.orgId, ...input }).returning({ id: t.item.id });
+  await ctx.record({ type: 'item.created', summary: `Artículo ${input.name} agregado al catálogo`, payload: input, channel });
+  return row!;
+}
+
+export async function snapshot(ctx: TenantContext, since?: string): Promise<SyncResponse> {
+  ctx.require('farm.read');
+  const { tx } = ctx;
+  const [org] = await tx
+    .select({ revision: t.organization.revision })
+    .from(t.organization)
+    .where(eq(t.organization.id, ctx.orgId));
+  const revision = String(org!.revision);
+  if (since === revision) return { revision, snapshot: null };
+  const paddocks = await tx.execute<Paddock & Record<string, unknown>>(sql`
+    select id, farm_id as "farmId", name, st_asgeojson(boundary)::json as boundary, area_ha::text as "areaHa"
+      from app.paddock order by name`);
+  const seesStock = can(ctx.role, 'stock.read');
+  const data: Snapshot = {
+    revision,
+    role: ctx.role,
+    serverTime: new Date().toISOString(),
+    companies: await tx.select().from(t.company).orderBy(asc(t.company.name)),
+    farms: await tx.select().from(t.farm).orderBy(asc(t.farm.name)),
+    paddocks: paddocks.rows,
+    warehouses: await tx.select().from(t.warehouse).orderBy(asc(t.warehouse.name)),
+    items: seesStock ? await tx.select().from(t.item).orderBy(asc(t.item.name)) : [],
+    stock: seesStock ? await tx.select().from(t.stockBalance) : [],
+  };
+  return { revision, snapshot: data };
+}
+
+export async function listAudit(ctx: TenantContext): Promise<AuditEntry[]> {
+  ctx.require('audit.read');
+  const rows = await ctx.tx
+    .select({ e: t.domainEvent, actorName: t.appUser.name })
+    .from(t.domainEvent)
+    .innerJoin(t.appUser, eq(t.appUser.id, t.domainEvent.actorId))
+    .orderBy(desc(t.domainEvent.revision))
+    .limit(200);
+  return rows.map(({ e, actorName }) => ({ ...e, actorName, createdAt: e.createdAt.toISOString() }));
+}
+
+export async function listMembers(ctx: TenantContext): Promise<Member[]> {
+  ctx.require('member.manage');
+  return ctx.tx
+    .select({
+      userId: t.membership.userId,
+      name: t.appUser.name,
+      email: t.appUser.email,
+      role: t.membership.role,
+      farmIds: t.membership.farmIds,
+      active: t.membership.active,
+    })
+    .from(t.membership)
+    .innerJoin(t.appUser, eq(t.appUser.id, t.membership.userId))
+    .where(eq(t.membership.orgId, ctx.orgId))
+    .orderBy(asc(t.appUser.name));
+}
+
+async function checkFarms(ctx: TenantContext, farmIds: string[] | null) {
+  for (const id of farmIds ?? []) await getFarm(ctx, id);
+}
+const checkRole = (ctx: TenantContext, role: Role) => {
+  if (!canAssignRole(ctx.role, role)) throw new DomainError('forbidden', 'Solo un propietario puede asignar ese rol');
+};
+export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/** Devuelve el enlace una sola vez. En la base queda solo su huella. */
+export async function invite(ctx: TenantContext, input: { email: string; role: Role; farmIds: string[] | null }) {
+  ctx.require('member.manage');
+  wholeOrg(ctx);
+  checkRole(ctx, input.role);
+  await ctx.lock();
+  await checkFarms(ctx, input.farmIds);
+  const token = randomBytes(24).toString('base64url');
+  const expiresAt = new Date(Date.now() + 7 * 864e5);
+  await ctx.tx
+    .insert(t.invitation)
+    .values({ orgId: ctx.orgId, ...input, tokenHash: hashToken(token), expiresAt, createdBy: ctx.userId });
+  await ctx.record({
+    type: 'member.invited',
+    summary: `Invitación a ${input.email} como ${ROLE_LABELS[input.role]}`,
+    payload: input,
+    channel: 'web',
+  });
+  return { token, expiresAt: expiresAt.toISOString() };
+}
+
+export const acceptInvitation = (db: Database, userId: string, token: string) =>
+  db.asUser(userId, async (tx) => {
+    const r = await tx.execute<{ id: string | null }>(sql`select app.accept_invitation(${hashToken(token)}) as id`);
+    const id = r.rows[0]!.id;
+    if (!id) throw new DomainError('not_found', 'La invitación venció, ya se usó o es para otro correo');
+    return { id };
+  });
+
+export async function updateMember(
+  ctx: TenantContext,
+  userId: string,
+  input: { role: Role; farmIds: string[] | null; active: boolean },
+) {
+  ctx.require('member.manage');
+  wholeOrg(ctx);
+  await ctx.lock();
+  const target = and(eq(t.membership.orgId, ctx.orgId), eq(t.membership.userId, userId));
+  const [current] = await ctx.tx.select().from(t.membership).where(target);
+  if (!current) throw new DomainError('not_found', 'No encontré a esa persona');
+  checkRole(ctx, current.role);
+  checkRole(ctx, input.role);
+  await checkFarms(ctx, input.farmIds);
+  const keepsControl = input.role === 'owner' && input.active && input.farmIds === null;
+  if (current.role === 'owner' && !keepsControl) {
+    const others = await ctx.tx
+      .select({ id: t.membership.userId })
+      .from(t.membership)
+      .where(
+        and(
+          eq(t.membership.orgId, ctx.orgId),
+          ne(t.membership.userId, userId),
+          eq(t.membership.role, 'owner'),
+          eq(t.membership.active, true),
+          sql`${t.membership.farmIds} is null`,
+        ),
+      );
+    if (others.length === 0)
+      throw new DomainError('validation', 'La organización necesita al menos un propietario con acceso a todos los campos');
+  }
+  // El evento va primero: después de quitarse el propio acceso, la base ya no deja escribirlo.
+  await ctx.record({
+    type: 'member.updated',
+    summary: input.active ? `Permisos actualizados: ${ROLE_LABELS[input.role]}` : 'Acceso revocado',
+    payload: { userId, before: { role: current.role, farmIds: current.farmIds, active: current.active }, after: input },
+    channel: 'web',
+  });
+  await ctx.tx.update(t.membership).set(input).where(target);
+}

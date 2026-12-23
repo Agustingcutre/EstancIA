@@ -1,0 +1,367 @@
+import {
+  formatDate,
+  formatQuantity,
+  isWholeUnit,
+  type CommandBody,
+  type Draft,
+  type Item,
+  type Stock,
+  type Unit,
+  type Warehouse,
+} from '@estancia/domain';
+import { extractDate } from './dates.ts';
+import { contentTokens, digitize, normalize, singular } from './text.ts';
+
+export interface AssistantContext {
+  /** Fecha de hoy en el huso horario del campo. */
+  today: string;
+  farmName: string;
+  otherFarmNames: readonly string[];
+  /** Solo los depósitos del campo elegido. */
+  warehouses: readonly Warehouse[];
+  items: readonly Item[];
+}
+
+export interface StockQuery {
+  itemIds: string[];
+  warehouseId: string | null;
+}
+
+export type Interpretation =
+  | { kind: 'question'; text: string; options: string[]; draft: Draft }
+  | { kind: 'operation'; command: CommandBody; summary: string; notices: string[] }
+  | { kind: 'query'; query: StockQuery }
+  | { kind: 'declined'; text: string };
+
+/** Contrato que también debe cumplir un intérprete basado en un modelo de lenguaje. */
+export interface Interpreter {
+  interpret(text: string, context: AssistantContext, draft?: Draft): Promise<Interpretation>;
+}
+
+const RECEIVE =
+  /\b(agrega\w*|carga(r|me|mos|le)?|carguen?|cargue|suma(r|me|mos)?|entraron|entro|ingresa\w*|ingreso|llegaron|llego|recibi(mos|eron)?|guarda(mos|r|ron)?|guarde)\b/;
+const CONSUME =
+  /\b(usamos|use|usaron|gastamos|gaste|consumi(mos|eron)?|saca(mos|r|ron|me)?|saque|dimos|repartimos|reparti|descont\w*|suministramos)\b/;
+const QUERY = /\b(cuant[oa]s?|que stock|cual es el stock|decime el stock|quedan?|tenemos|hay)\b/;
+const NEGATED =
+  /\b(no|nunca|tampoco)( (me|le|lo|los|las|la|se|te|nos))*( (hay que|vayas a|quiero que|quiero))? (agreg|carg|cargu|sum|entr|ingres|lleg|recib|guard|us|gast|consum|sac|saq|dimos|repart|descont|suministr)\w*/;
+const CANCEL = /^(no )?(cancela\w*|olvidate|dejalo|deja|nada|no importa|para)( todo| eso)?$/;
+const PURCHASE = /\b(compramos|compre|compraron)\b/;
+const MONEY = /(\$|\busd\b)\s*\d+(\.\d+)?|\b\d+(\.\d+)? ?(mil )?(pesos|dolares|usd)\b/g;
+const FORAGE_WORD = /\b(rollos?|fardos?|bolson(es)?|forrajes?|alfalfa|heno|silaje|racion)\b/;
+
+const OTHER_TOPICS: readonly (readonly [RegExp, string])[] = [
+  [/\b(vacun\w*|carbunclo|aftosa|brucelosis|antiparasit\w*|ivermectina)\b/, 'sanidad'],
+  [/\b(tacto|sangrado|prenad\w*|vientres?|paricion\w*|servicio)\b/, 'reproducción'],
+  [/\b(pesada|pesamos|caravana)\b/, 'pesadas'],
+  [/\b(llovio|lluvias?|milimetros)\b/, 'lluvias'],
+  [/\b(dron|drone|video)\b/, 'EstancIA Vision'],
+  [/\b(vendimos|venta|factura\w*|pagamos|cobramos)\b/, 'ventas y finanzas'],
+  [/\b(novill\w*|terner\w*|vaquillonas?|vacas?|toros?|cabezas|recria|rodeo)\b/, 'hacienda'],
+];
+
+const UNIT_WORDS: readonly (readonly [RegExp, Unit])[] = [
+  [/\brollos?\b/, 'rollo'],
+  [/\bfardos?\b/, 'fardo'],
+  [/\bbolson(es)?\b/, 'bolson'],
+];
+const UNIT_TOKENS = new Set(['rollo', 'fardo', 'bolson', 'kg', 'kilo']);
+const PLACE = 'galpon|deposito|tinglado|silo|playa';
+const PLACE_TOKENS = new Set(PLACE.split('|'));
+
+type Match<T> =
+  | { kind: 'none' }
+  | { kind: 'one'; value: T; words: string[] }
+  | { kind: 'many'; values: T[] }
+  | { kind: 'unknown' };
+
+function matchWarehouse(text: string, warehouses: readonly Warehouse[]): Match<Warehouse> {
+  const said = new Set(text.split(' ').map(singular));
+  const full = warehouses
+    .map((w) => ({ w, tokens: contentTokens(w.name) }))
+    .filter(({ tokens }) => tokens.length > 0 && tokens.every((t) => said.has(t)));
+  if (full.length > 0) {
+    // "Galpón norte chico" también contiene "Galpón norte": gana el nombre que contiene a los otros.
+    const best = full.filter(({ tokens }) =>
+      full.every((o) => o.tokens.every((t) => tokens.includes(t))),
+    );
+    if (best.length === 1) return { kind: 'one', value: best[0]!.w, words: best[0]!.tokens };
+    return { kind: 'many', values: full.map(({ w }) => w) };
+  }
+  const partial = warehouses
+    .map((w) => ({ w, tokens: contentTokens(w.name).filter((t) => !PLACE_TOKENS.has(t)) }))
+    .filter(({ tokens }) => tokens.some((t) => said.has(t)));
+  const whole = partial.filter(({ tokens }) => tokens.every((t) => said.has(t)));
+  if (whole.length === 1) return { kind: 'one', value: whole[0]!.w, words: whole[0]!.tokens };
+  if (partial.length > 0) return { kind: 'many', values: partial.map(({ w }) => w) };
+  if (new RegExp(`\\b(${PLACE})\\b`).test(text)) return { kind: 'unknown' };
+  return { kind: 'none' };
+}
+
+const saidUnits = (text: string) => UNIT_WORDS.filter(([re]) => re.test(text)).map(([, u]) => u);
+
+function matchItem(text: string, items: readonly Item[], known?: Unit): Match<Item> {
+  const now = saidUnits(text);
+  const units = now.length > 0 ? now : known ? [known] : [];
+  const pool = units.length > 0 ? items.filter((i) => units.includes(i.unit)) : items;
+  const words = text.split(' ').map(singular);
+  const said = new Set(words);
+  const own = (i: Item) => contentTokens(i.name).filter((t) => !UNIT_TOKENS.has(t));
+  const described = pool.filter((i) => own(i).some((t) => said.has(t)));
+  const complete = described.filter((i) => own(i).every((t) => said.has(t)));
+  const best = (complete.length > 0 ? complete : described).filter((i, _, all) =>
+    // Entre "alfalfa" y "alfalfa segunda", si se dijeron las dos palabras gana la más específica.
+    complete.length === 0 ? true : own(i).length === Math.max(...all.map((o) => own(o).length)),
+  );
+  if (best.length === 1 && complete.length > 0)
+    return { kind: 'one', value: best[0]!, words: own(best[0]!) };
+  if (best.length > 0) return { kind: 'many', values: best };
+  // Se nombró algo que no está en el catálogo ("rollos de moha"): no se adivina.
+  const named = /\b(?:rollo|fardo|bolson)(?:e?s)? de ([a-z]+)/.exec(text);
+  if (named) return { kind: 'unknown' };
+  if (units.length === 0) return { kind: 'none' };
+  if (pool.length === 1) return { kind: 'one', value: pool[0]!, words: [] };
+  return pool.length === 0 ? { kind: 'unknown' } : { kind: 'many', values: [...pool] };
+}
+
+/** Números que hablan de cantidad, sin los que forman parte de un lugar ("potrero 7"). */
+function quantities(text: string): string[] {
+  const clean = text.replace(/\b(galpon|deposito|potrero|lote|silo|tinglado|campo|ruta) \d+\b/g, ' ');
+  return [...new Set(clean.match(/\b\d+(\.\d+)?\b/g) ?? [])];
+}
+
+const names = (list: readonly { name: string }[]) => list.slice(0, 6).map((x) => x.name);
+
+export function interpret(text: string, ctx: AssistantContext, draft?: Draft): Interpretation {
+  const plain = normalize(text);
+  if (CANCEL.test(plain)) return { kind: 'declined', text: 'Listo, no registré nada.' };
+  if (NEGATED.test(plain))
+    return { kind: 'declined', text: 'Entendí que no hay que registrarlo. No guardé nada.' };
+
+  const receive = RECEIVE.test(plain);
+  const consume = CONSUME.test(plain);
+  const query = QUERY.test(plain) && !receive;
+  const fresh = receive || consume || query;
+  const previous = fresh ? undefined : draft;
+
+  if (!previous) {
+    if (!FORAGE_WORD.test(plain)) {
+      const topic = OTHER_TOPICS.find(([re]) => re.test(plain));
+      if (topic)
+        return {
+          kind: 'declined',
+          text: `Todavía no manejo ${topic[1]}. No guardé nada. Por ahora registro y consulto rollos y otros forrajes.`,
+        };
+    }
+    if (PURCHASE.test(plain) && !receive)
+      return {
+        kind: 'declined',
+        text: 'Una compra no suma stock hasta que llega. Cuando la recibas, decime por ejemplo "llegaron 20 rollos de alfalfa al galpón".',
+      };
+    if (receive && consume)
+      return { kind: 'declined', text: 'Decime una operación por vez, así no confundo cantidades.' };
+    if (!fresh)
+      return {
+        kind: 'declined',
+        text: 'No entendí qué querés hacer. Probá con "agregá 20 rollos de alfalfa al galpón norte" o "cuántos rollos quedan".',
+      };
+  }
+
+  const elsewhere = ctx.otherFarmNames.find((f) => {
+    const said = new Set(plain.split(' ').map(singular));
+    const tokens = contentTokens(f);
+    return tokens.length > 0 && tokens.every((t) => said.has(t));
+  });
+  if (elsewhere)
+    return {
+      kind: 'declined',
+      text: `Estás trabajando en ${ctx.farmName}. Para operar en ${elsewhere}, cambiá de campo primero. No guardé nada.`,
+    };
+
+  const intent: Draft['intent'] = previous
+    ? previous.intent
+    : query && !(consume && !/\bcuant/.test(plain))
+      ? 'stock.query'
+      : receive
+        ? 'forage.receive'
+        : 'forage.consume';
+
+  const notices: string[] = [];
+  let working = digitize(plain);
+  if (working.match(MONEY)) {
+    notices.push('El costo no lo cargo desde el asistente: agregalo desde el formulario.');
+    working = working.replace(MONEY, ' ').replace(/\s+/g, ' ');
+  }
+  const date = extractDate(working, ctx.today);
+  working = date.rest;
+
+  const warehouse = matchWarehouse(working, ctx.warehouses);
+  const item = matchItem(working, ctx.items, previous?.unit);
+
+  const next: Draft = { intent, ...(previous ?? {}) };
+  delete next.asking;
+  const ask = (
+    asking: NonNullable<Draft['asking']>,
+    question: string,
+    options: string[],
+  ): Interpretation => ({ kind: 'question', text: question, options, draft: { ...next, asking } });
+
+  const units = saidUnits(working);
+  if (units.length === 1) next.unit = units[0]!;
+  if (item.kind === 'one') next.itemId = item.value.id;
+  if (warehouse.kind === 'one') next.warehouseId = warehouse.value.id;
+
+  if (intent === 'stock.query') {
+    if (date.kind !== 'none' && !(date.kind === 'date' && date.date === ctx.today))
+      return {
+        kind: 'declined',
+        text: 'Por ahora respondo con el stock actual, no con el de otra fecha. Los movimientos anteriores están en Inventario.',
+      };
+    if (item.kind === 'unknown')
+      return ask('item', 'No encontré ese forraje en el catálogo. ¿Cuál querés consultar?', names(ctx.items));
+    if (warehouse.kind === 'unknown' || warehouse.kind === 'many')
+      return ask('warehouse', '¿De qué depósito?', names(ctx.warehouses));
+    const itemIds = next.itemId
+      ? [next.itemId]
+      : item.kind === 'many'
+        ? item.values.map((i) => i.id)
+        : ctx.items.map((i) => i.id);
+    return { kind: 'query', query: { itemIds, warehouseId: next.warehouseId ?? null } };
+  }
+
+  if (date.kind === 'date') next.occurredOn = date.date;
+  if (date.kind === 'future')
+    return {
+      kind: 'declined',
+      text: 'Registro lo que ya pasó, no lo que está por venir. No guardé nada.',
+    };
+
+  // El nombre del depósito puede traer números ("Galpón 2"): no son cantidades.
+  let numeric = working;
+  if (warehouse.kind === 'one')
+    for (const w of warehouse.words)
+      if (/^\d+$/.test(w)) numeric = numeric.replace(new RegExp(`\\b${w}\\b(?! (rollo|fardo|bolson|kilo|kg))`), ' ');
+  let weight: string | undefined;
+  const weightRe = /\b(rollos?|fardos?|bolson(?:es)?)\b(.*?)\bde (\d+(?:\.\d+)?) ?(?:kilos?|kg)\b/;
+  const w = weightRe.exec(numeric);
+  if (w && intent === 'forage.receive') {
+    weight = w[3];
+    numeric = numeric.replace(`de ${w[3]}`, ' ');
+  }
+  if (weight) next.unitWeightKg = weight;
+  const found = quantities(numeric);
+  if (found.length === 1) next.quantity = found[0]!;
+
+  const verb = intent === 'forage.receive' ? 'entraron' : 'se usaron';
+  if (found.length > 1)
+    return ask('quantity', 'Escuché más de una cantidad. ¿Cuál es la correcta?', found);
+  if (!next.quantity) return ask('quantity', `¿Qué cantidad? Decime cuántos ${verb}.`, []);
+  if (!(Number(next.quantity) > 0))
+    return ask('quantity', 'La cantidad tiene que ser mayor que cero. ¿Cuántos son?', []);
+
+  if (!next.itemId) {
+    const options = item.kind === 'many' ? item.values : ctx.items;
+    if (options.length === 0)
+      return {
+        kind: 'declined',
+        text: 'Todavía no hay forrajes en el catálogo. Agregá uno desde Inventario y volvé a decírmelo.',
+      };
+    return ask(
+      'item',
+      item.kind === 'unknown'
+        ? 'No encontré ese forraje en el catálogo. ¿Es alguno de estos?'
+        : '¿De qué forraje?',
+      names(options),
+    );
+  }
+  const chosen = ctx.items.find((i) => i.id === next.itemId);
+  if (!chosen) return ask('item', '¿De qué forraje?', names(ctx.items));
+  if (isWholeUnit(chosen.unit) && !/^\d+$/.test(next.quantity))
+    return ask('quantity', `${chosen.name} se cuenta en unidades enteras. ¿Cuántos son?`, []);
+
+  if (!next.warehouseId && warehouse.kind === 'none' && ctx.warehouses.length === 1)
+    next.warehouseId = ctx.warehouses[0]!.id;
+  const place = ctx.warehouses.find((x) => x.id === next.warehouseId);
+  if (!place) {
+    if (ctx.warehouses.length === 0)
+      return {
+        kind: 'declined',
+        text: `${ctx.farmName} todavía no tiene depósitos. Creá uno desde Inventario y volvé a decírmelo.`,
+      };
+    return ask(
+      'warehouse',
+      warehouse.kind === 'unknown'
+        ? 'No encontré ese depósito en este campo. ¿Es alguno de estos?'
+        : intent === 'forage.receive'
+          ? '¿En qué depósito los guardaron?'
+          : '¿De qué depósito salieron?',
+      names(warehouse.kind === 'many' ? warehouse.values : ctx.warehouses),
+    );
+  }
+  if (date.kind === 'unclear')
+    return ask('date', '¿Qué día fue? Por ejemplo "ayer" o "15/12".', ['Hoy', 'Ayer']);
+
+  const occurredOn = next.occurredOn ?? ctx.today;
+  const base = {
+    warehouseId: place.id,
+    itemId: chosen.id,
+    quantity: next.quantity,
+    occurredOn,
+  };
+  const command: CommandBody =
+    intent === 'forage.receive'
+      ? {
+          type: 'forage.receive',
+          payload: { ...base, ...(next.unitWeightKg ? { unitWeightKg: next.unitWeightKg } : {}) },
+        }
+      : { type: 'forage.consume', payload: base };
+  return { kind: 'operation', command, summary: summarize(command, ctx), notices };
+}
+
+export function summarize(
+  command: CommandBody,
+  ctx: Pick<AssistantContext, 'items' | 'warehouses'>,
+): string {
+  if (command.type === 'stock.reverse') return `Corregir un movimiento: ${command.payload.reason}`;
+  const { itemId, warehouseId, quantity, occurredOn } = command.payload;
+  const item = ctx.items.find((i) => i.id === itemId);
+  const place = ctx.warehouses.find((w) => w.id === warehouseId);
+  const amount = item ? formatQuantity(quantity, item.unit) : quantity;
+  const weight =
+    command.type === 'forage.receive' && command.payload.unitWeightKg
+      ? `, de ${formatQuantity(command.payload.unitWeightKg, 'kg')} cada uno`
+      : '';
+  const action = command.type === 'forage.receive' ? 'Entrada' : 'Salida';
+  const link = command.type === 'forage.receive' ? 'en' : 'de';
+  return `${action} de ${amount} (${item?.name ?? 'artículo desconocido'}${weight}) ${link} ${place?.name ?? 'depósito desconocido'}, ${formatDate(occurredOn)}`;
+}
+
+/** Respuesta hablable a una consulta. Siempre dice de dónde y de cuándo sale el número. */
+export function answerStock(
+  query: StockQuery,
+  ctx: Pick<AssistantContext, 'items' | 'warehouses' | 'farmName'>,
+  stock: readonly Stock[],
+): { text: string; sources: Stock[] } {
+  const local = new Set(ctx.warehouses.map((w) => w.id));
+  const sources = stock.filter(
+    (s) =>
+      local.has(s.warehouseId) &&
+      query.itemIds.includes(s.itemId) &&
+      (query.warehouseId === null || s.warehouseId === query.warehouseId),
+  );
+  const where = query.warehouseId
+    ? (ctx.warehouses.find((w) => w.id === query.warehouseId)?.name ?? ctx.farmName)
+    : ctx.farmName;
+  if (sources.length === 0)
+    return { text: `No hay movimientos registrados de ese forraje en ${where}.`, sources };
+  const lines = sources.map((s) => {
+    const item = ctx.items.find((i) => i.id === s.itemId)!;
+    const place = ctx.warehouses.find((w) => w.id === s.warehouseId)!;
+    return `${formatQuantity(s.quantity, item.unit)} (${item.name}) en ${place.name}, último movimiento ${formatDate(s.lastMovementOn)}`;
+  });
+  return { text: `Según los movimientos registrados: ${lines.join('; ')}.`, sources };
+}
+
+export const rulesInterpreter: Interpreter = {
+  interpret: async (text, context, draft) => interpret(text, context, draft),
+};
