@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "EstancIA",
+    "slug": "estancia",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios", "android", "web"],
+    "ios": { "bundleIdentifier": "local.estancia.app", "supportsTablet": true },
+    "android": { "package": "local.estancia.app", "allowBackup": false },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": [
+      ["expo-sqlite", { "useSQLCipher": true }],
+      "expo-secure-store",
+      ["expo-audio", { "microphonePermission": "EstancIA usa el micrófono para que registres tareas hablando." }]
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 import { ApiError, type ApiClient } from '@estancia/api-client';
-import { snapshotSchema, type CommandBody, type CommandEnvelope, type Snapshot } from '@estancia/domain';
+import { snapshotSchema, type Channel, type CommandBody, type CommandEnvelope, type Snapshot } from '@estancia/domain';
 
 /** Lo mínimo que hace falta de SQLite. En el celular es expo-sqlite; en las pruebas, node:sqlite. */
 export interface SqlDriver {
@@ -97,9 +97,9 @@ export class OfflineStore {
   }
 
   /** Cuando esta promesa se resuelve, la carga ya sobrevive al cierre de la aplicación. */
-  async enqueue(command: CommandBody, summary: string): Promise<string> {
+  async enqueue(command: CommandBody, summary: string, channel: Channel = 'mobile'): Promise<string> {
     const commandId = this.#newId();
-    const envelope: CommandEnvelope = { commandId, channel: 'mobile', command };
+    const envelope: CommandEnvelope = { commandId, channel, command };
     await this.#db.run(
       'insert into queue (command_id, user_id, org_id, envelope, summary, created_at) values (?, ?, ?, ?, ?, ?)',
       [commandId, ...this.#scope, JSON.stringify(envelope), summary, new Date().toISOString()],

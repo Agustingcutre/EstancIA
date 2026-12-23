@@ -55,7 +55,7 @@ export type CommandType = CommandBody['type'];
 
 export const commandEnvelopeSchema = z.strictObject({
   commandId: z.uuid(),
-  channel: z.enum(['web', 'mobile']),
+  channel: z.enum(CHANNELS),
   command: commandBodySchema,
 });
 export type CommandEnvelope = z.infer<typeof commandEnvelopeSchema>;
