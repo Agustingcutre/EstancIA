@@ -104,27 +104,6 @@ export function PaddockMap({
     paint.current();
   }, [paddocks, selected, drawing, onPoint]);
 
-  const names = useRef<Marker[]>([]);
-  useEffect(() => {
-    const m = map.current;
-    if (!m) return;
-    names.current = paddocks.flatMap((p) => {
-      if (!p.boundary) return [];
-      const bounds = new LngLatBounds();
-      p.boundary.coordinates[0]!.forEach((c) => bounds.extend(c));
-      const element = document.createElement('div');
-      element.className = 'name';
-      element.textContent = p.name;
-      if (notes[p.id]) {
-        const note = document.createElement('span');
-        note.textContent = notes[p.id]!;
-        element.append(note);
-      }
-      return [new Marker({ element }).setLngLat(bounds.getCenter()).addTo(m)];
-    });
-    return () => names.current.forEach((n) => n.remove());
-  }, [paddocks, notes]);
-
   const first = useRef(paddocks);
   useEffect(() => {
     const m = new GlMap({
@@ -187,6 +166,27 @@ export function PaddockMap({
     );
     return () => m.remove();
   }, []);
+
+  // Va después del efecto que crea el mapa: los nombres necesitan que ya exista.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const names = paddocks.flatMap((p) => {
+      if (!p.boundary) return [];
+      const bounds = new LngLatBounds();
+      p.boundary.coordinates[0]!.forEach((c) => bounds.extend(c));
+      const element = document.createElement('div');
+      element.className = 'name';
+      element.textContent = p.name;
+      if (notes[p.id]) {
+        const note = document.createElement('span');
+        note.textContent = notes[p.id]!;
+        element.append(note);
+      }
+      return [new Marker({ element }).setLngLat(bounds.getCenter()).addTo(m)];
+    });
+    return () => names.forEach((n) => n.remove());
+  }, [paddocks, notes]);
 
   useEffect(() => {
     const p = paddocks.find((x) => x.id === selected);

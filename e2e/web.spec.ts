@@ -113,10 +113,12 @@ test('dibujar un potrero en el mapa calcula su superficie', async ({ page }) => 
   }
   await page.getByRole('button', { name: 'Guardar contorno' }).click();
   await expect(page.getByText(/ha según el contorno/)).toBeVisible();
+  await expect(map.getByText('Potrero 7')).toBeVisible();
   // Con el trazo ya cerrado, solo el potrero guardado puede cambiar la imagen del mapa.
   await expect.poll(async () => (await map.screenshot()).equals(blank)).toBe(false);
   await page.reload();
   await expect(page.locator('.map[data-ready]')).toBeVisible();
+  await expect(map.getByText('Potrero 7')).toBeVisible();
   await expect.poll(async () => (await map.screenshot()).equals(blank)).toBe(false);
   await page.getByLabel('Importar contorno de Potrero 7').setInputFiles({
     name: 'x.geojson',
