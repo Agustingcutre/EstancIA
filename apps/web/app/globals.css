@@ -1011,7 +1011,10 @@ dialog form,
 
 /* El nombre va como HTML: un mapa sin proveedor tampoco trae tipografías. */
 .map .name {
-  font: 600 14px/1.2 var(--font);
+  font-family: 'Archivo Variable', sans-serif;
+  font-size: 14px;
+  font-weight: 640;
+  line-height: 1.25;
   color: var(--ink);
   text-align: center;
   pointer-events: none;
