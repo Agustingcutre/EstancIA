@@ -749,3 +749,42 @@ test('extracto: se importa, marca lo que coincide, carga lo que falta y concilia
   await save.click();
   await expect(page.getByText('No queda nada por conciliar')).toBeVisible();
 });
+
+test('cotizaciones: se comparan y la elegida pasa a pedido con su precio', async ({ page }) => {
+  await ranch(page);
+  await page.getByRole('link', { name: 'Inventario' }).click();
+  await addItem(page, 'Insumo agrícola', 'Urea', 'kg');
+  await page.getByRole('link', { name: 'Compras y ventas' }).click();
+  const form = page.getByRole('dialog');
+  for (const name of ['Agro ficticio', 'Cooperativa ficticia']) {
+    await page.getByRole('button', { name: /^Agregar (proveedor|a la agenda)/ }).click();
+    await form.getByLabel('Nombre').fill(name);
+    await form.getByRole('button', { name: 'Agregar', exact: true }).click();
+    await expect(form).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Cotizaciones', exact: true }).click();
+  for (const [name, price] of [
+    ['Agro ficticio', '940'],
+    ['Cooperativa ficticia', '905,5'],
+  ] as const) {
+    await page.getByRole('button', { name: 'Cargar cotización' }).click();
+    await form.getByLabel('Proveedor').selectOption({ label: name });
+    await form.getByLabel('Artículo').selectOption({ label: 'Urea' });
+    await form.getByLabel(/^Precio/).fill(price);
+    await form.getByRole('button', { name: 'Guardar cotización' }).click();
+    await expect(form).toHaveCount(0);
+  }
+  const best = page.getByRole('listitem').filter({ hasText: 'Precio más bajo' });
+  await expect(best).toHaveCount(1);
+  await expect(best).toContainText('Cooperativa ficticia');
+  await best.getByRole('button', { name: 'Hacer el pedido' }).click();
+  await expect(form.getByLabel(/^Precio/)).toHaveValue('905,5');
+  await form.getByLabel('Cantidad').fill('1000');
+  await form.getByRole('button', { name: 'Guardar pedido' }).click();
+  await expect(form).toHaveCount(0);
+  await expect(best).toContainText('Ya pedido');
+  await page.getByRole('button', { name: 'Pedidos', exact: true }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Pedido el' })).toContainText(
+    '1.000 kg',
+  );
+});

@@ -490,6 +490,21 @@ if (me.organizations.some((o) => o.isDemo)) {
       currency: 'ARS',
       lines: [{ itemId, quantity, unitPrice }],
     });
+  const rival = await send('partner.create', { name: 'Cooperativa ficticia' });
+  const quote = (partnerId: string, itemId: string, unitPrice: string, extra: object) =>
+    send('purchase.quote', {
+      farmId,
+      partnerId,
+      itemId,
+      unitPrice,
+      currency: 'ARS',
+      quotedOn: on(-2),
+      validUntil: on(6),
+      ...extra,
+    });
+  await quote(supplier, urea, '940', { delivered: true, paymentDays: 30, quantity: '3000' });
+  await quote(rival, urea, '905', { delivered: false, paymentDays: 0 });
+  await quote(rival, seed, '1310', {});
   const rolls = await order(alfalfa, '100', '32000', -6, 4);
   await order(fuel, '2000', '1150', -2, 2);
   const { orders } = (

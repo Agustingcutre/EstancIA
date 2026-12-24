@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import {
+  compareQuotes,
   formatDate,
   formatMoney,
   formatQuantity,
@@ -7,13 +8,17 @@ import {
   isPaid,
   owed,
   pendingOf,
+  quotePrice,
+  quoteTerms,
   relativeDay,
+  UNIT_LABELS,
   monthName,
   negate,
   toCents,
   vatPosition,
   type Bill,
 } from '@estancia/domain';
+import { fromQuotePreset } from '@estancia/forms';
 import { useFarm, type Act } from './screens';
 import { Button, Heading, Notice, s, Tag, Title } from './ui';
 
@@ -22,6 +27,12 @@ export function OrdersScreen({ act }: { act: Act }) {
   const { data, farm, allowed, today } = useFarm();
   if (!allowed('stock.read')) return <Notice>Tu rol no incluye las compras.</Notice>;
   const open = data.orders.filter((o) => o.farmId === farm.id && o.status === 'open');
+  const quotes = compareQuotes(
+    (data.quotes ?? []).filter((q) => q.farmId === farm.id),
+    today,
+  )
+    .map((g) => ({ ...g, offers: g.offers.filter((o) => !o.expired) }))
+    .filter((g) => g.offers.length > 0);
   const name = (id: string) => data.partners.find((p) => p.id === id)?.name ?? '';
   return (
     <>
@@ -30,7 +41,10 @@ export function OrdersScreen({ act }: { act: Act }) {
         (data.partners.length === 0 ? (
           <Button primary title="Agregar proveedor" onPress={() => act('partner')} />
         ) : (
-          <Button primary title="Cargar pedido" onPress={() => act('order')} />
+          <View style={s.row}>
+            <Button primary title="Cargar pedido" onPress={() => act('order')} />
+            <Button title="Cargar cotización" onPress={() => act('quote')} />
+          </View>
         ))}
       {open.length === 0 && (
         <Text style={s.body}>
@@ -71,6 +85,47 @@ export function OrdersScreen({ act }: { act: Act }) {
             })}
         </View>
       ))}
+      {quotes.length > 0 && (
+        <View style={{ gap: 4 }}>
+          <Heading>Cotizaciones</Heading>
+          <Text style={s.soft}>
+            Sin IVA. Pesos y dólares no se comparan entre sí, y no se suma un flete que falta.
+          </Text>
+        </View>
+      )}
+      {quotes.map((g) => {
+        const item = data.items.find((i) => i.id === g.itemId);
+        return (
+          item && (
+            <View key={g.itemId} style={[s.line, { gap: 12 }]}>
+              <Text style={s.label}>{item.name}</Text>
+              {g.offers.map((o) => (
+                <View key={o.id} style={{ gap: 4 }}>
+                  <Text style={s.body}>
+                    {`${name(o.partnerId)}: ${quotePrice(o)} cada ${UNIT_LABELS[item.unit].one}`}
+                  </Text>
+                  <Text style={s.soft}>{quoteTerms(o).join(', ')}</Text>
+                  {(o.lowest || o.ordered) && (
+                    <View style={s.row}>
+                      {o.lowest && <Tag tone="good">Precio más bajo</Tag>}
+                      {o.ordered && <Tag>Ya pedido</Tag>}
+                    </View>
+                  )}
+                  {allowed('purchase.write') && (
+                    <View style={[s.row, { marginLeft: -8 }]}>
+                      <Button
+                        plain
+                        title="Hacer el pedido"
+                        onPress={() => act('order', fromQuotePreset(o))}
+                      />
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          )
+        );
+      })}
     </>
   );
 }

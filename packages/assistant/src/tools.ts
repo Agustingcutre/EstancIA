@@ -61,6 +61,7 @@ import { detectDocuments, DOCUMENT_TOOLS } from './documents.ts';
 import { deliverReserved, detectSales, SALE_TOOLS } from './sales.ts';
 import { detectGrain, GRAIN_TOOLS } from './grain.ts';
 import { detectMoney, MONEY_TOOLS } from './money.ts';
+import { detectQuotes, QUOTE_TOOLS } from './quotes.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
 import { detectStorage, STORAGE_TOOLS } from './storage.ts';
 import { contentTokens, digitize, normalize } from './text.ts';
@@ -167,6 +168,7 @@ export function interpretTool(
     detectGrain(new Said(raw, plain, ctx), ctx) ??
     detectStorage(new Said(raw, plain, ctx), ctx) ??
     detectTreasury(new Said(raw, plain, ctx), ctx) ??
+    detectQuotes(new Said(raw, plain, ctx), ctx) ??
     detectMoney(new Said(raw, plain, ctx), ctx) ??
     detectPens(new Said(raw, plain, ctx), ctx) ??
     detectField(new Said(raw, plain, ctx), ctx) ??
@@ -1373,6 +1375,7 @@ const TOOLS_BY_INTENT: Record<
   ...FIELD_TOOLS,
   ...PEN_TOOLS,
   ...MONEY_TOOLS,
+  ...QUOTE_TOOLS,
   ...TREASURY_TOOLS,
   ...COST_TOOLS,
   ...STORAGE_TOOLS,

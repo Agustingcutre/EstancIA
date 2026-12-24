@@ -97,6 +97,12 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 22. Forraje, producto veterinario e insumo tienen servicios separados: ninguno acepta un artículo de otro tipo.
 23. EstancIA no recomienda productos ni dosis agrícolas: las indica quien planifica.
 
+Cotizaciones:
+
+- Una cotización no es un pedido: no mueve stock ni genera deuda. El pedido puede decir de cuál salió, y entonces es del mismo proveedor, artículo y moneda.
+- Se compara la última de cada proveedor. Una vencida no compite. Lo que el proveedor no aclaró se muestra como no aclarado.
+- Con un pedido hecho no se anula: primero se anula el pedido.
+
 Aguadas, alambrados e instalaciones:
 
 - Tienen un potrero de su mismo campo; una máquina no, porque se mueve.

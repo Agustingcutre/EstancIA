@@ -64,6 +64,8 @@ export const TOOLS = [
   'pen.open',
   'pen.close',
   'partner.create',
+  'purchase.quote',
+  'quote.query',
   'purchase.order',
   'purchase.receive',
   'purchase.query',

@@ -30,6 +30,7 @@ Orden en la web: proveedor contratado si está configurado, y si no el navegador
 - **Manga:** abrir, registrar animales de a uno ("la 204, 412 kilos, preñada") y cerrar.
 - **Lluvias:** registrar y consultar por período.
 - **Maquinaria:** altas, estado, lecturas, cambio de medidor, mantenimiento programado y hecho, consultas.
+- **Cotizaciones:** "Agro del Sur cotizó la urea a 900 pesos el kilo, puesta en el campo, vale hasta el 30", "¿Quién tiene la urea más barata?". Un pedido sin precio propone el que cotizó ese proveedor.
 - **Aguadas e instalaciones:** "Agregá un bebedero en el potrero 7", "El alambrado sur está en el potrero 7", "Se rompió el molino del bajo, hay que arreglarlo mañana", "¿Cómo están las aguadas?", "¿Hay hacienda sin agua?".
 - **Ventas:** reservar hacienda o grano con precio y fecha, cerrar una reserva, programar un viaje, registrar cómo llegó, cancelarlo y consultar. Si se vende algo reservado, pregunta si es esa venta.
 - **Agricultura:** campañas, cultivos, órdenes de labor ("leeme la orden 12"), labores hechas y dónde quedó la cosecha, entregas con carta de porte, pase de grano a alimento, liquidación de los viajes, grano guardado y margen de cada cultivo.

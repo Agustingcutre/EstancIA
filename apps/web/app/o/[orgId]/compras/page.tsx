@@ -16,10 +16,11 @@ import {
 import { useState } from 'react';
 import { useAct } from '@/components/actions';
 import { History } from '@/components/history';
+import { Quotes } from '@/components/quotes';
 import { Hauls, Reservations } from '@/components/sales';
 import { useOrg } from '@/lib/org';
 
-type Tab = 'orders' | 'purchase' | 'reserved' | 'hauls' | 'sale';
+type Tab = 'orders' | 'quotes' | 'purchase' | 'reserved' | 'hauls' | 'sale';
 
 export default function Trade() {
   const { data, farm, allowed } = useOrg();
@@ -37,6 +38,7 @@ export default function Trade() {
   const trips = finance?.unbilledGrain.filter((x) => x.farmId === farm.id) ?? [];
   const unbilled = finance?.unbilled.filter((x) => x.farmId === farm.id) ?? [];
   const tabs: [Tab, string][] = [
+    ...(data.quotes ? ([['quotes', 'Cotizaciones']] as [Tab, string][]) : []),
     ['orders', 'Pedidos'],
     ...(finance ? ([['purchase', 'Facturas de compra']] as [Tab, string][]) : []),
     ['reserved', 'Reservas'],
@@ -57,26 +59,32 @@ export default function Trade() {
             Agregar proveedor o comprador
           </button>
         )
-      : tab === 'orders'
+      : tab === 'quotes'
         ? canOrder && (
-            <button className="primary" onClick={() => act('order')}>
-              Cargar pedido
+            <button className="primary" onClick={() => act('quote')}>
+              Cargar cotización
             </button>
           )
-        : tab === 'reserved' || tab === 'hauls'
-          ? allowed('sale.write') && (
-              <button
-                className="primary"
-                onClick={() => act(tab === 'hauls' ? 'haulPlan' : 'saleReserve')}
-              >
-                {tab === 'hauls' ? 'Programar viaje' : 'Reservar una venta'}
+        : tab === 'orders'
+          ? canOrder && (
+              <button className="primary" onClick={() => act('order')}>
+                Cargar pedido
               </button>
             )
-          : canBill && (
-              <button className="primary" onClick={() => act('bill', { direction: tab })}>
-                Cargar factura
-              </button>
-            );
+          : tab === 'reserved' || tab === 'hauls'
+            ? allowed('sale.write') && (
+                <button
+                  className="primary"
+                  onClick={() => act(tab === 'hauls' ? 'haulPlan' : 'saleReserve')}
+                >
+                  {tab === 'hauls' ? 'Programar viaje' : 'Reservar una venta'}
+                </button>
+              )
+            : canBill && (
+                <button className="primary" onClick={() => act('bill', { direction: tab })}>
+                  Cargar factura
+                </button>
+              );
   const list = (direction: 'purchase' | 'sale') => {
     const bills = (finance?.bills ?? []).filter((b) => b.direction === direction);
     if (bills.length === 0)
@@ -254,6 +262,7 @@ export default function Trade() {
             ))}
           </ul>
         ))}
+      {tab === 'quotes' && <Quotes />}
       {tab === 'purchase' && list('purchase')}
       {tab === 'reserved' && <Reservations />}
       {tab === 'hauls' && <Hauls />}

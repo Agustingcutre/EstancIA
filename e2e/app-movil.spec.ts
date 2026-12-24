@@ -479,3 +479,50 @@ test('una aguada se agrega desde Maquinaria, sin mezclarla con las máquinas', a
   await expect(page.getByText('Molino viejo', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cambiar de lugar' })).toBeVisible();
 });
+
+test('cotizaciones en la app: se comparan y la más baja pasa a pedido', async ({ page }) => {
+  const email = await prepare(page);
+  await page.evaluate(async (who) => {
+    let token = '';
+    const call = async (path: string, body?: object) => {
+      const r = await fetch(`/v1${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      if (!r.ok) throw new Error(`${path} ${r.status} ${await r.text()}`);
+      return r.json();
+    };
+    token = (await call('/auth/dev-login', { email: who })).token;
+    const o = `/organizations/${(await call('/me')).organizations[0].id}`;
+    const { snapshot } = await call(`${o}/sync`);
+    const send = (type: string, payload: object) =>
+      call(`${o}/commands`, {
+        commandId: crypto.randomUUID(),
+        channel: 'web',
+        command: { type, payload },
+      });
+    for (const [name, unitPrice] of [
+      ['Agro ficticio', '940'],
+      ['Cooperativa ficticia', '905'],
+    ])
+      await send('purchase.quote', {
+        farmId: snapshot.farms[0].id,
+        partnerId: (await send('partner.create', { name })).refId,
+        itemId: snapshot.items[0].id,
+        unitPrice,
+        currency: 'ARS',
+        quotedOn: '2026-01-10',
+      });
+  }, email);
+  await page.reload();
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Pedidos' }).click();
+  await expect(page.getByText('Precio más bajo')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Hacer el pedido' }).first().click();
+  await expect(page.getByLabel(/^Precio/)).toHaveValue('905');
+  await page.getByLabel('Cantidad').fill('100');
+  await page.getByRole('button', { name: 'Guardar pedido' }).click();
+  await expect(page.getByText('Ya pedido')).toBeVisible();
+  await expect(page.getByText(/Faltan 100 rollos/)).toBeVisible();
+});

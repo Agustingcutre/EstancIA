@@ -637,6 +637,25 @@ export const partner = app.table('partner', {
   taxId: text('tax_id'),
   eventId: eventId(),
 });
+export const purchaseQuote = app.table('purchase_quote', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  partnerId: uuid('partner_id').notNull(),
+  itemId: uuid('item_id').notNull(),
+  itemKind: itemKind('item_kind').notNull(),
+  unit: unit('unit').notNull(),
+  quantity: numeric('quantity'),
+  unitPrice: numeric('unit_price').notNull(),
+  currency: currencyOf(),
+  quotedOn: date('quoted_on').notNull(),
+  validUntil: date('valid_until'),
+  delivered: boolean('delivered'),
+  paymentDays: integer('payment_days'),
+  note: text('note'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
 export const purchaseOrder = app.table('purchase_order', {
   id: id(),
   orgId: orgId(),
@@ -660,6 +679,7 @@ export const purchaseOrderLine = app.table('purchase_order_line', {
   unit: unit('unit').notNull(),
   quantity: numeric('quantity').notNull(),
   unitPrice: numeric('unit_price'),
+  quoteId: uuid('quote_id'),
 });
 export const moneyAccount = app.table('money_account', {
   id: id(),

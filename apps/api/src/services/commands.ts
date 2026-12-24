@@ -27,6 +27,7 @@ import * as livestock from './livestock.ts';
 import * as machinery from './machinery.ts';
 import { recordRain } from './rain.ts';
 import * as reproduction from './reproduction.ts';
+import * as quotes from './quotes.ts';
 import * as sales from './sales.ts';
 import * as stock from './stock.ts';
 import * as treasury from './treasury.ts';
@@ -110,6 +111,7 @@ const HANDLERS: Handlers = {
   'haul.plan': sales.planHaul,
   'haul.arrive': sales.arriveHaul,
   'haul.cancel': sales.cancelHaul,
+  'purchase.quote': quotes.recordQuote,
   'purchase.order': finance.createOrder,
   'purchase.receive': finance.receiveOrder,
   'purchase.close': finance.closeOrder,

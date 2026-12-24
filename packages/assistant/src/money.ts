@@ -2,6 +2,7 @@ import {
   addCosts,
   addDays,
   billTotals,
+  compareQuotes,
   CROP_LABELS,
   CROPS,
   CURRENCIES,
@@ -188,7 +189,7 @@ export function detectMoney(said: Said, ctx: AssistantContext): Tool | null {
   return null;
 }
 
-const catalog = (ctx: AssistantContext): Item[] => [
+export const catalog = (ctx: AssistantContext): Item[] => [
   ...ctx.items,
   ...ctx.data.supplies,
   ...ctx.data.veterinary,
@@ -322,54 +323,73 @@ function createPartner(said: Said, _s: Slots): Interpretation {
   );
 }
 
-function order(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
-  said.date(s, 'purchase.order');
-  const text = digitizeMoney(said.plain);
+/** El artículo dicho o elegido. */
+export function itemSaid(said: Said, s: Slots, ctx: AssistantContext, question: string): Item {
   const found = pick(said.text, catalog(ctx), true);
   if (found.length === 1) s.item = found[0]!.id;
   const item = catalog(ctx).find((i) => i.id === s.item);
-  if (!item)
-    throw ask(
-      'item',
-      '¿Qué se pidió?',
-      (found.length > 1 ? found : catalog(ctx)).map((i) => i.name),
-    );
+  if (item) return item;
+  throw ask(
+    'item',
+    question,
+    (found.length > 1 ? found : catalog(ctx)).map((i) => i.name),
+  );
+}
+/** Guarda la cantidad con su unidad y devuelve la frase sin ella. */
+export function quantitySaid(text: string, s: Slots, item: Item): string {
   const q = new RegExp(`\\b(\\d+(?:\\.\\d+)?) ?(${UNIT})\\b`).exec(text);
+  if (!q) return text;
+  const unit = /^(k|t)/.test(q[2]!)
+    ? 'kg'
+    : /^l/.test(q[2]!)
+      ? 'litro'
+      : /^unid/.test(q[2]!)
+        ? 'unidad'
+        : /^dosis/.test(q[2]!)
+          ? 'dosis'
+          : q[2]!.replace(/(?:e?s)$/, '');
+  if (unit !== item.unit)
+    throw ask(
+      'quantity',
+      `${item.name} se cuenta en ${UNIT_LABELS[item.unit].many}. ¿Cuántos son?`,
+    );
+  s.quantity = /^t/.test(q[2]!) ? String(Number(q[1]) * 1000) : q[1]!;
+  return text.replace(q[0], ' ');
+}
+/** "A 1.150", "1.150 pesos el litro". */
+export const priceSaid = (text: string): string | undefined => {
+  const m =
+    /\ba \$? ?(\d+(?:\.\d+)?)\b|\b(\d+(?:\.\d+)?)(?: (?:pesos|dolares))? (?:cada un[oa]|por|el|la) (?:rollo|kilo|kg|litro|dosis|unidad|fardo|bolson)/.exec(
+      text,
+    );
+  return m?.[1] ?? m?.[2];
+};
+
+function order(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  said.date(s, 'purchase.order');
+  const text = digitizeMoney(said.plain);
+  const item = itemSaid(said, s, ctx, '¿Qué se pidió?');
+  let rest = text;
   if (said.asking === 'quantity') said.number('quantity', /\b(\d+(?:\.\d+)?)\b/, s);
-  else if (q) {
-    const ton = /^t/.test(q[2]!);
-    const unit = /^(k|t)/.test(q[2]!)
-      ? 'kg'
-      : /^l/.test(q[2]!)
-        ? 'litro'
-        : /^unid/.test(q[2]!)
-          ? 'unidad'
-          : /^dosis/.test(q[2]!)
-            ? 'dosis'
-            : q[2]!.replace(/(?:e?s)$/, '');
-    if (unit !== item.unit)
-      throw ask(
-        'quantity',
-        `${item.name} se cuenta en ${UNIT_LABELS[item.unit].many}. ¿Cuántos son?`,
-      );
-    s.quantity = ton ? String(Number(q[1]) * 1000) : q[1]!;
-  }
+  else rest = quantitySaid(text, s, item);
   if (!s.quantity || !(Number(s.quantity) > 0))
     throw ask('quantity', `¿Cuántos ${UNIT_LABELS[item.unit].many}?`);
   if (isWholeUnit(item.unit) && Number(s.quantity) % 1 !== 0)
     throw ask('quantity', `${item.name} se cuenta en unidades enteras. ¿Cuántos?`);
   const c = currencySaid(said.plain);
   if (c) s.currency = c;
-  const rest = q ? text.replace(q[0], ' ') : text;
-  const each =
-    /\ba \$? ?(\d+(?:\.\d+)?)\b|\b(\d+(?:\.\d+)?)(?: (?:pesos|dolares))? (?:cada un[oa]|por|el|la) (?:rollo|kilo|kg|litro|dosis|unidad|fardo|bolson)/.exec(
-      rest,
-    );
-  if (each && said.asking !== 'quantity') s.price = (each[1] ?? each[2])!;
+  const each = priceSaid(rest);
+  if (each && said.asking !== 'quantity') s.price = each;
   const partner = partnerSaid(said, s, ctx, '¿A quién se lo pidieron?');
   if (s.price && !s.currency)
     throw ask('currency', '¿El precio es en pesos o en dólares?', ['Pesos', 'Dólares']);
-  const currency = (s.currency as Currency | undefined) ?? 'ARS';
+  // Sin precio dicho, vale el que ese proveedor cotizó, si hay uno solo vigente. Se muestra antes.
+  const live = compareQuotes(ctx.data.quotes ?? [], ctx.today)
+    .flatMap((g) => g.offers)
+    .filter((q) => q.itemId === item.id && q.partnerId === partner.id && !q.expired);
+  const quote = !s.price && live.length === 1 ? live[0] : undefined;
+  const price = quote ? String(Number(quote.unitPrice)) : s.price;
+  const currency = quote?.currency ?? (s.currency as Currency | undefined) ?? 'ARS';
   const orderedOn = when(s, ctx);
   return operation(
     {
@@ -380,11 +400,16 @@ function order(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
         orderedOn,
         currency,
         lines: [
-          { itemId: item.id, quantity: s.quantity, ...(s.price ? { unitPrice: s.price } : {}) },
+          {
+            itemId: item.id,
+            quantity: s.quantity,
+            ...(price ? { unitPrice: price } : {}),
+            ...(quote ? { quoteId: quote.id } : {}),
+          },
         ],
       },
     },
-    `Pedido a ${partner.name}: ${formatQuantity(s.quantity, item.unit)} (${item.name})${s.price ? ` a ${formatMoney(s.price, currency)} cada ${UNIT_LABELS[item.unit].one}, ${formatMoney(lineTotal(s.quantity, s.price), currency)} en total` : ', sin precio'}, ${formatDate(orderedOn)}`,
+    `Pedido a ${partner.name}: ${formatQuantity(s.quantity, item.unit)} (${item.name})${price ? ` a ${formatMoney(price, currency)} cada ${UNIT_LABELS[item.unit].one}, ${formatMoney(lineTotal(s.quantity, price), currency)} en total${quote ? `, el precio que cotizó el ${formatDate(quote.quotedOn)}` : ''}` : ', sin precio'}, ${formatDate(orderedOn)}`,
     ['No suma al stock hasta que llegue ni genera deuda hasta que cargues la factura.'],
   );
 }

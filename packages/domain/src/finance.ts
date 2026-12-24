@@ -101,7 +101,15 @@ export const purchaseOrderSchema = z.strictObject({
   expectedOn: date.optional(),
   currency,
   lines: z
-    .array(z.strictObject({ itemId: uuid, quantity: amount, unitPrice: price.optional() }))
+    .array(
+      z.strictObject({
+        itemId: uuid,
+        quantity: amount,
+        unitPrice: price.optional(),
+        /** La cotización de la que sale. */
+        quoteId: uuid.optional(),
+      }),
+    )
     .min(1, 'Elegí al menos un artículo')
     .max(10)
     .refine((l) => new Set(l.map((x) => x.itemId)).size === l.length, 'Hay un artículo repetido'),

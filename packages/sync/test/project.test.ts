@@ -40,6 +40,7 @@ const base = {
   penLots: [],
   partners: [],
   orders: [],
+  quotes: [],
   reservations: [],
   hauls: [],
   finance: null,

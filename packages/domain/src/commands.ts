@@ -36,6 +36,7 @@ import {
   costRuleSchema,
   costUnitSchema,
 } from './costs.ts';
+import { purchaseQuoteSchema } from './quotes.ts';
 import {
   haulArriveSchema,
   haulCancelSchema,
@@ -227,6 +228,7 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('haul.plan', haulPlanSchema),
   command('haul.arrive', haulArriveSchema),
   command('haul.cancel', haulCancelSchema),
+  command('purchase.quote', purchaseQuoteSchema),
   command('purchase.order', purchaseOrderSchema),
   command('purchase.receive', purchaseReceiveSchema),
   command('purchase.close', purchaseCloseSchema),
@@ -330,6 +332,7 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'pen.close': 'cattle.write',
   'partner.create': 'partner.write',
   'account.open': 'finance.write',
+  'purchase.quote': 'purchase.write',
   'purchase.order': 'purchase.write',
   'purchase.receive': 'stock.receive',
   'purchase.close': 'purchase.write',

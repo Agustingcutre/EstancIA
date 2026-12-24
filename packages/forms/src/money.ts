@@ -24,6 +24,7 @@ import {
   type Direction,
   type Farm,
   type Order,
+  type Quote,
   type Snapshot,
   type VatRate,
 } from '@estancia/domain';
@@ -114,6 +115,15 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
         ? { cropId: v.center.slice(2) }
         : {};
 
+  /** Si cambió el proveedor, el artículo o la moneda, el pedido ya no sale de esa cotización. */
+  const fromQuote = (v: Values) =>
+    (data.quotes ?? []).some(
+      (q) =>
+        q.id === v.quote &&
+        q.partnerId === v.partner &&
+        q.itemId === v.item0 &&
+        q.currency === v.currency,
+    );
   const loadOf = (v: Values) =>
     tripOptions(data, farmId, v.partner ?? partners[0]?.id).find((x) => x.value === v.load);
   const tonsOf = (kilos: string) =>
@@ -233,6 +243,79 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
         payload: { name: v.name, ...(v.taxId ? { taxId: v.taxId } : {}) },
       }),
     }),
+    quote: () => ({
+      title: 'Cargar una cotización',
+      submit: 'Guardar cotización',
+      more: 'Cantidad y nota',
+      intro: 'No es un pedido: sirve para comparar lo que pide cada proveedor.',
+      initial: { date: today },
+      fields: (v) => {
+        const item = itemOf(v.item ?? items[0]?.id);
+        return [
+          { name: 'partner', label: 'Proveedor', type: 'select', options: pick(partners) },
+          { name: 'item', label: 'Artículo', type: 'select', options: pick(items) },
+          {
+            name: 'price',
+            label: `Precio${item ? ` por ${UNIT_LABELS[item.unit].one}` : ''}, sin IVA`,
+            type: 'decimal',
+            half: true,
+          },
+          CURRENCY,
+          {
+            name: 'freight',
+            label: 'Flete',
+            type: 'select',
+            half: true,
+            options: [
+              { value: 'unknown', label: 'No lo aclaró' },
+              { value: 'in', label: 'Puesto en el campo' },
+              { value: 'apart', label: 'Aparte' },
+            ],
+          },
+          {
+            name: 'days',
+            label: 'Días para pagar',
+            type: 'integer',
+            half: true,
+            optional: true,
+            hint: '0 si es al contado',
+          },
+          { ...DATE, label: 'La pasaron el' },
+          {
+            name: 'valid',
+            label: 'Vale hasta',
+            type: 'date',
+            half: true,
+            optional: true,
+            min: v.date ?? today,
+          },
+          {
+            name: 'quantity',
+            label: `Para qué cantidad${item ? `, en ${UNIT_LABELS[item.unit].many}` : ''}`,
+            type: 'decimal',
+            optional: true,
+            more: true,
+          },
+          NOTE,
+        ];
+      },
+      build: (v) => ({
+        type: 'purchase.quote',
+        payload: {
+          farmId,
+          partnerId: v.partner,
+          itemId: v.item,
+          unitPrice: decimal(v.price),
+          currency: v.currency,
+          quotedOn: v.date,
+          ...(v.valid ? { validUntil: v.valid } : {}),
+          ...(v.freight === 'unknown' ? {} : { delivered: v.freight === 'in' }),
+          ...(v.days ? { paymentDays: Number(v.days) } : {}),
+          ...(v.quantity ? { quantity: decimal(v.quantity) } : {}),
+          ...note(v),
+        },
+      }),
+    }),
     order: () => ({
       title: 'Cargar un pedido',
       submit: 'Guardar pedido',
@@ -307,6 +390,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
                     itemId: v[`item${i}`],
                     quantity: quantityOf(itemOf(v[`item${i}`]), v, `qty${i}`, String(i)),
                     ...(v[`price${i}`] ? { unitPrice: decimal(v[`price${i}`]) } : {}),
+                    ...(i === 0 && fromQuote(v) ? { quoteId: v.quote } : {}),
                   },
                 ]
               : [],
@@ -697,3 +781,13 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
     }),
   } satisfies Record<string, (preset: Values) => FormSpec>;
 }
+
+/** Un pedido con lo que cotizó el proveedor ya puesto. */
+export const fromQuotePreset = (q: Quote): Values => ({
+  quote: q.id,
+  partner: q.partnerId,
+  item0: q.itemId,
+  price0: String(Number(q.unitPrice)).replace('.', ','),
+  currency: q.currency,
+  ...(q.quantity ? { qty0: String(Number(q.quantity)).replace('.', ',') } : {}),
+});

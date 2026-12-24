@@ -32,6 +32,7 @@ import {
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import { haulsToBill, unbilledHauls } from './sales.ts';
+import { checkQuotes } from './quotes.ts';
 import { addTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
 import { conversionPrices, unbilledGrain } from './grain.ts';
@@ -135,6 +136,7 @@ export async function createOrder(run: Run, p: Payload<'purchase.order'>): Promi
       throw new DomainError('validation', `${item.name} se cuenta en unidades enteras`);
     lines.push({ ...l, item });
   }
+  await checkQuotes(ctx, p);
   // Sin precios: el resumen lo lee gente que no ve costos.
   const summary = `Pedido a ${partner.name}: ${lines.map((l) => `${formatQuantity(l.quantity, l.item.unit)} (${l.item.name})`).join(', ')}, ${formatDate(p.orderedOn)}`;
   const eventId = await run.record(farm.id, summary);
@@ -161,6 +163,7 @@ export async function createOrder(run: Run, p: Payload<'purchase.order'>): Promi
       unit: l.item.unit,
       quantity: l.quantity,
       unitPrice: l.unitPrice ?? null,
+      quoteId: l.quoteId ?? null,
     })),
   );
   return { refId: row!.id, balance: null, summary };
