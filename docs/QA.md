@@ -12,7 +12,7 @@ En las pruebas de voz de la web, el dictado del navegador se reemplaza por uno s
 
 ## Para revisar en un teléfono
 
-1. Instalar una versión de desarrollo e ingresar con señal.
+1. Abrir la API a la red con `HOST=0.0.0.0`, solo con datos demo y en una red de confianza: el ingreso de desarrollo no pide contraseña. Instalar una versión de desarrollo e ingresar con señal.
 2. Tocar el botón amarillo, dar permiso y decir "pasé 30 novillitos del bajo al potrero 7". Confirmar diciendo "dale".
 3. En Más, instalar el idioma. Poner modo avión y repetir.
 4. Activar Manos libres y mantener una charla de tres turnos. Comprobar que no se escuche a sí mismo.

@@ -6,7 +6,7 @@
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 866 de 866, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test`                                        | 867 de 867, con PostgreSQL 16 y PostGIS 3.4                       |
 | `pnpm test:e2e`                                    | 43 de 43 en Chromium: 29 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
@@ -15,6 +15,7 @@ No se probó nada en un teléfono, con audio real ni con Supabase. La integraci�
 
 ## Fallas encontradas y corregidas en esta etapa
 
+- La API y la web de desarrollo atendían a toda la red, con un ingreso que no pide contraseña: ahora solo a la propia computadora.
 - Con más de mil pesadas, un animal pesado hace tiempo figuraba sin peso, y los pedidos y ventas por facturar más viejos podían no aparecer.
 - La sincronización viajaba sin comprimir.
 - Las tablas anchas no se podían correr con el teclado, y algunos botones no decían lo mismo que se lee en pantalla.
