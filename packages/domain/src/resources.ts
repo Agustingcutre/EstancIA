@@ -2,6 +2,7 @@ import { grainTestRowSchema, grainTripSchema } from './contracts.ts';
 import { economicsSchema } from './costs.ts';
 import { documentSchema } from './documents.ts';
 import { missionSchema } from './missions.ts';
+import { weightStudySchema } from './vision-weight.ts';
 import { marketStateSchema } from './market.ts';
 import { planStateSchema } from './plans.ts';
 import { adjustmentSchema, minimumSchema } from './storage.ts';
@@ -303,6 +304,8 @@ export const snapshotSchema = z.object({
   economics: economicsSchema.nullable(),
   documents: z.array(documentSchema),
   missions: z.array(missionSchema),
+  /** Cuánto falta para estimar peso desde el video, o con qué error se hace. */
+  weightStudy: weightStudySchema,
   /** Null si el rol o el acceso por campo no lo alcanzan. */
   market: marketStateSchema.nullable(),
   plan: planStateSchema.nullable(),

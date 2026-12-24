@@ -5,8 +5,10 @@ import {
   MISSION_LABELS,
   MISSION_PURPOSES,
   missionGap,
+  type AutoCount,
   type Farm,
   type Mark,
+  type Marked,
   type Mission,
   type Snapshot,
 } from '@estancia/domain';
@@ -46,7 +48,7 @@ export function missionSpecs(
     missionCreate: (preset: Values): FormSpec => ({
       title: 'Nueva misión de dron',
       submit: 'Crear misión',
-      intro: 'Anotá el vuelo. Después subís el video y contás sobre él.',
+      intro: 'Anotá el vuelo. Después subís el video.',
       initial: { id: newId(), date: today },
       fields: () => {
         const tasks = data.tasks.filter(
@@ -107,6 +109,7 @@ export function missionSpecs(
     /** `marks` llega armado desde el video; sin él, se escribe el total. */
     missionCount: (preset: Values): FormSpec => {
       const marks = preset.marks ? (JSON.parse(preset.marks) as Mark[]) : null;
+      const auto = preset.auto ? (JSON.parse(preset.auto) as AutoCount) : null;
       return {
         title: 'Guardar conteo',
         submit: 'Guardar conteo',
@@ -149,10 +152,46 @@ export function missionSpecs(
             heads: marks ? marks.length : integer(v.heads),
             ...(v.video ? { videoId: v.video } : {}),
             ...(marks ? { marks } : {}),
+            ...(marks && auto ? { auto } : {}),
             ...(v.note ? { note: v.note } : {}),
           },
         }),
       };
     },
+    /** `points` llega con los toques sobre el video: referencia, largo y ancho. */
+    missionMeasure: (preset: Values): FormSpec => ({
+      title: 'Guardar medida',
+      submit: 'Guardar medida',
+      intro:
+        'Si ese animal se pesó en la balanza el mismo día del vuelo, elegí su caravana: con esos pares se aprende a estimar.',
+      initial: {},
+      fields: () => {
+        const m = data.missions.find((x) => x.id === preset.mission);
+        const known = data.animals.filter(
+          (a) => a.farmId === farm?.id && (!m?.herdId || a.herdId === m.herdId),
+        );
+        return [
+          {
+            name: 'animal',
+            label: 'Caravana',
+            type: 'select',
+            optional: true,
+            options: known.map((a) => ({ value: a.id, label: a.visualTag ?? a.eid ?? '' })),
+            hint: 'Solo si la reconocés sin dudas.',
+          },
+          { name: 'note', label: 'Nota', optional: true, more: true },
+        ];
+      },
+      build: (v) => ({
+        type: 'mission.measure',
+        payload: {
+          missionId: v.mission,
+          videoId: v.video,
+          ...(JSON.parse(v.points ?? '{}') as Marked & { t: number }),
+          ...(v.animal ? { animalId: v.animal } : {}),
+          ...(v.note ? { note: v.note } : {}),
+        },
+      }),
+    }),
   };
 }

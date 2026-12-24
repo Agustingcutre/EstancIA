@@ -174,6 +174,94 @@ describe('misiones de dron', () => {
     expect((await see()).missions).toEqual([]);
     expect(await state()).toBe('open');
   });
+  it('guarda qué propuso el modelo y qué confirmó la persona', async () => {
+    const { missionId } = await create();
+    const videoId = await full(missionId);
+    const marks = [1, 2, 3].map((t) => ({ t, x: 0.5, y: 0.5 }));
+    const auto = { model: 'prueba-1', proposed: 4, kept: 2 };
+    const r = await count(missionId, 3, { videoId, marks, auto });
+    expect(r.body.summary).toContain('4 propuestas, 2 confirmadas');
+    expect((await see()).missions[0]!.counts[0]).toMatchObject({ heads: 3, auto });
+    expect((await count(missionId, 3, { videoId, marks, auto: { ...auto, kept: 5 } })).status).toBe(
+      400,
+    );
+    await count(missionId, 3, { videoId });
+    expect((await see()).missions[0]!.counts[0]!.auto).toBeNull();
+  });
+  const at = (x: number, y: number) => ({ x, y });
+  /** 2 cm por píxel: 140 cm de largo y 50 de ancho. */
+  const points = {
+    ...{ t: 3, frame: { width: 1000, height: 500 }, scaleMeters: '2' },
+    scale: [at(0.1, 0.1), at(0.2, 0.1)],
+    length: [at(0.5, 0.2), at(0.5, 0.34)],
+    width: [at(0.48, 0.3), at(0.505, 0.3)],
+  };
+  const measure = (missionId: string, videoId: string, extra: object = {}, who = w.boss) =>
+    w.send(who, { type: 'mission.measure', payload: { missionId, videoId, ...points, ...extra } });
+  const undo = (eventId: string) =>
+    w.send(w.boss, { type: 'record.reverse', payload: { eventId, reason: 'Me equivoqué' } });
+  it('mide un animal y lo cruza con la balanza del mismo día, sin inventar kilos', async () => {
+    await cows(5, today);
+    const herdId = (await see()).herds[0]!.id;
+    const { body: animal } = await w.send(w.boss, {
+      type: 'animal.identify',
+      payload: { herdId, category: 'vaca', visualTag: 'A12' },
+    });
+    const { missionId } = await create({ purpose: 'weight' });
+    const videoId = await full(missionId);
+    const r = await measure(missionId, videoId, { animalId: animal.refId });
+    expect(r.body.summary).toContain('caravana A12');
+    expect(r.body.summary).toContain('140 cm de largo y 50 de ancho');
+    const row = async () => (await see()).missions[0]!.measures[0];
+    expect(await row()).toMatchObject({ lengthCm: 140, widthCm: 50, scaleKilos: null });
+    const weigh = (occurredOn: string, kilos: string) =>
+      w.send(w.boss, {
+        type: 'weight.record',
+        payload: { animalId: animal.refId, kilos, occurredOn },
+      });
+    expect((await weigh(addDays(today, -1), '390')).status).toBe(200);
+    expect((await row())!.scaleKilos).toBeNull();
+    const { body: weight } = await weigh(today, '402.5');
+    expect(await row()).toMatchObject({ scaleKilos: 402.5, estimate: null });
+    const fixed = await w.send(w.boss, {
+      type: 'weight.correct',
+      payload: { weightId: weight.refId, kilos: '412.5', reason: 'Se leyó mal' },
+    });
+    expect(fixed.status).toBe(200);
+    expect((await row())!.scaleKilos).toBe(412.5);
+    expect((await see()).weightStudy).toMatchObject({ animals: 1, days: 1, ready: false });
+    const [m] = (await see()).missions;
+    expect((await undo(m!.eventId)).body.error.message).toContain('medidas');
+    expect((await undo(m!.measures[0]!.eventId)).status).toBe(200);
+    expect(await row()).toBeUndefined();
+    expect((await see()).weightStudy.animals).toBe(0);
+  });
+  it('rechaza medidas imposibles, videos ajenos, roles sin permiso y otra organización', async () => {
+    const { missionId } = await create({ purpose: 'weight' });
+    const videoId = await full(missionId);
+    expect((await measure(missionId, videoId, { scaleMeters: '9' })).status).toBe(400);
+    const second = await create({ purpose: 'weight' });
+    expect((await measure(second.missionId, videoId)).status).toBe(404);
+    expect((await measure(missionId, videoId, { animalId: randomUUID() })).status).toBe(404);
+    expect((await measure(missionId, videoId, {}, await w.join('contractor', null))).status).toBe(
+      403,
+    );
+    const vet = await w.join('veterinarian', [w.farm2Id]);
+    expect((await measure(missionId, videoId, {}, vet)).status).not.toBe(200);
+    expect((await measure(missionId, videoId)).status).toBe(200);
+    const other = await world();
+    const r = await other.send(other.boss, {
+      type: 'mission.measure',
+      payload: { missionId, videoId, ...points },
+    });
+    expect(r.status).toBe(404);
+    expect((await see(other.boss).catch(() => null))?.missions ?? []).toEqual([]);
+    // La base también lo impide, aunque la API se equivocara.
+    const rows = await owner.query(
+      "select count(*)::int n from pg_policies where tablename = 'mission_measure'",
+    );
+    expect(rows.rows[0].n).toBe(1);
+  });
   it('permisos, campo y organización', async () => {
     const { missionId } = await create();
     const videoId = await full(missionId);

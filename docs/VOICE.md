@@ -54,25 +54,26 @@ Negaciones, dudas ("no sé si"), planes dichos como hechos, dos operaciones junt
 
 Probadas contra los datos demo el 23/12/2026.
 
-| Frase                                                                                | Hoy                                                                                                    |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Agregá 20 rollos… · Pasé 120 novillitos… · Vacunamos 80 vaquillonas… · Tacto de 150… | Completas                                                                                              |
-| Vendimos 40 terneros                                                                 | Registra la salida de hacienda. La factura de venta se carga aparte, desde esa salida                  |
-| Corregí la pesada…                                                                   | Completa. Si hay varias pesadas, pregunta cuál                                                         |
-| ¿Cuánto llovió…?                                                                     | Completa, con lo cargado a mano                                                                        |
-| ¿Cuánto gastamos…?                                                                   | Completa, según lo facturado y los gastos cargados                                                     |
-| Cargá el video de dron…                                                              | Anota el vuelo, pregunta qué recorrió si falta y lleva a elegir el archivo. Aclara que no analizó nada |
-| ¿Cuántas cabezas contó el dron…?                                                     | Dice quién contó, cuántas, de qué día, y la diferencia con el stock de ese día                         |
-| Contamos 118 cabezas en el video del potrero 7                                       | Guarda el conteo en esa misión, sin cambiar el stock                                                   |
-| ¿Cuánto pesan según el dron?                                                         | Dice que la estimación de peso todavía no está                                                         |
-| ¿Cuándo vence el seguro del tractor? · ¿Qué papeles vencen?                          | Completa, sobre los papeles que el rol puede ver                                                       |
-| Guardá la póliza…                                                                    | Lleva a Documentos: el archivo se elige en pantalla y aclara que todavía no guardó nada                |
-| Agregá la subcuenta Lubricantes dentro de Combustible                                | Propone el primer número libre y lo muestra antes de confirmar                                         |
-| Hacé un asiento de 50 mil pesos, debe otros gastos, haber saldos iniciales, por…     | Asiento manual; pregunta lo que falte y rechaza cajas y deudas                                         |
-| Factura… con percepción de IVA de 6000                                               | Separa la percepción del neto y del IVA                                                                |
-| ¿Cuántas percepciones nos hicieron? ¿Cuál es el saldo de IVA crédito fiscal?         | Lee las facturas y el libro diario                                                                     |
-| Quiero importar el plano del campo                                                   | Lleva a Mapa, Importar plano: el archivo o la foto se elige en pantalla                                |
-| Mostrame el informe del mes pasado                                                   | Abre Reportes en ese período. No lo envía solo: falta proveedor                                        |
+| Frase                                                                                | Hoy                                                                                                         |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Agregá 20 rollos… · Pasé 120 novillitos… · Vacunamos 80 vaquillonas… · Tacto de 150… | Completas                                                                                                   |
+| Vendimos 40 terneros                                                                 | Registra la salida de hacienda. La factura de venta se carga aparte, desde esa salida                       |
+| Corregí la pesada…                                                                   | Completa. Si hay varias pesadas, pregunta cuál                                                              |
+| ¿Cuánto llovió…?                                                                     | Completa, con lo cargado a mano                                                                             |
+| ¿Cuánto gastamos…?                                                                   | Completa, según lo facturado y los gastos cargados                                                          |
+| Cargá el video de dron…                                                              | Anota el vuelo, pregunta qué recorrió si falta y lleva a elegir el archivo. Aclara que no analizó nada      |
+| ¿Cuántas cabezas contó el dron…?                                                     | Dice quién contó, cuántas, de qué día, y la diferencia con el stock de ese día                              |
+| ¿Cuánto pesan los novillos según el dron?                                            | Kilos estimados con su margen, o cuántos animales medidos y pesados faltan. Nunca los mezcla con la balanza |
+| Contamos 118 cabezas en el video del potrero 7                                       | Guarda el conteo en esa misión, sin cambiar el stock                                                        |
+| ¿Cuánto pesan según el dron?                                                         | Dice que la estimación de peso todavía no está                                                              |
+| ¿Cuándo vence el seguro del tractor? · ¿Qué papeles vencen?                          | Completa, sobre los papeles que el rol puede ver                                                            |
+| Guardá la póliza…                                                                    | Lleva a Documentos: el archivo se elige en pantalla y aclara que todavía no guardó nada                     |
+| Agregá la subcuenta Lubricantes dentro de Combustible                                | Propone el primer número libre y lo muestra antes de confirmar                                              |
+| Hacé un asiento de 50 mil pesos, debe otros gastos, haber saldos iniciales, por…     | Asiento manual; pregunta lo que falte y rechaza cajas y deudas                                              |
+| Factura… con percepción de IVA de 6000                                               | Separa la percepción del neto y del IVA                                                                     |
+| ¿Cuántas percepciones nos hicieron? ¿Cuál es el saldo de IVA crédito fiscal?         | Lee las facturas y el libro diario                                                                          |
+| Quiero importar el plano del campo                                                   | Lleva a Mapa, Importar plano: el archivo o la foto se elige en pantalla                                     |
+| Mostrame el informe del mes pasado                                                   | Abre Reportes en ese período. No lo envía solo: falta proveedor                                             |
 
 ## Siguiente paso
 

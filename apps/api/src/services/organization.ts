@@ -1,6 +1,6 @@
 import { listDocuments } from './documents.ts';
 import { marketRevision, marketState, seesMarket } from './market.ts';
-import { listMissions } from './missions.ts';
+import { listMissions, weighFromAir } from './missions.ts';
 import { checkPlan, checkSeat, planState, seesPlan } from './plans.ts';
 import type { Outcome, Run } from './commands.ts';
 import { createHash, randomBytes } from 'node:crypto';
@@ -9,6 +9,7 @@ import {
   can,
   canAssignRole,
   DomainError,
+  NO_STUDY,
   ROLE_LABELS,
   type AuditEntry,
   type Channel,
@@ -330,6 +331,7 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
   const seesCattle = can(ctx.role, 'cattle.read');
   const seesTasks = can(ctx.role, 'task.read');
   const costs = seesFinance(ctx) ? await stockCosts(ctx) : null;
+  const weigher = seesCattle ? await weighFromAir(ctx) : null;
   const occupied = seesCattle ? await occupancyByPaddock(ctx) : null;
   const vet = alias(t.appUser, 'vet');
   const data: Snapshot = {
@@ -409,7 +411,8 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     documents: await listDocuments(ctx),
     market: seesMarket(ctx) ? await marketState(ctx) : null,
     plan: seesPlan(ctx) ? await planState(ctx) : null,
-    missions: seesCattle ? await listMissions(ctx) : [],
+    missions: weigher ? await listMissions(ctx, weigher) : [],
+    weightStudy: weigher?.study ?? NO_STUDY,
     reproduction: seesCattle ? await reproStatus(ctx) : [],
     tasks: seesTasks ? await listTasks(ctx) : [],
     people: seesTasks

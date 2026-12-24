@@ -896,7 +896,7 @@ test('misión de dron: se anota por voz, se sube el video, se cuenta encima y se
   await box.getByRole('button', { name: 'Cerrar' }).click();
 
   await page.getByRole('link', { name: 'EstancIA Vision' }).click();
-  await expect(page.getByText(/conteo automático todavía no está/)).toBeVisible();
+  await expect(page.getByRole('list', { name: /^Pasos de/ })).toContainText('Subir el video');
   const pick = async (file: Parameters<ReturnType<Page['locator']>['setInputFiles']>[0]) => {
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: /^Subir video/ }).click();
@@ -940,6 +940,68 @@ test('misión de dron: se anota por voz, se sube el video, se cuenta encima y se
   await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
   await say('¿Cuántas cabezas contó el dron hoy y qué diferencia hay con nuestro stock?');
   await expect(box.getByText(/contó 8 cabezas mirando el video.*había 10/)).toBeVisible();
+});
+
+test('vision: el modelo propone, la persona corrige y queda medido cuánto acertó', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await ranch(page);
+  await page.getByRole('link', { name: 'EstancIA Vision' }).click();
+  await page.getByRole('button', { name: /^Contar hacienda/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Crear misión' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /^Subir video/ }).click();
+  await (await chooser).setFiles('e2e/fixtures/dos-vacas.mp4');
+  await page.getByRole('button', { name: 'Contar', exact: true }).click();
+  await page.getByRole('button', { name: 'Contar automáticamente' }).click();
+  await expect(page.getByText('Buscando animales')).toBeVisible();
+  // El modelo de verdad, en el navegador: dos vacas que se ven muchas veces son dos.
+  await expect(page.getByText('El conteo automático propuso 2')).toBeVisible({ timeout: 90_000 });
+  const marks = page.locator('.film circle');
+  await expect(marks.first()).toBeVisible();
+  const spot = await marks.first().boundingBox();
+  const before = await marks.count();
+  await page.mouse.click(spot!.x + spot!.width / 2, spot!.y + spot!.height / 2);
+  await expect(marks).toHaveCount(before - 1);
+  await page.getByRole('button', { name: 'Deshacer el último cambio' }).click();
+  const film = await page.locator('video').boundingBox();
+  await page.mouse.click(film!.x + film!.width * 0.1, film!.y + film!.height * 0.1);
+  await page.getByRole('button', { name: 'Guardar conteo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar conteo' }).click();
+  await expect(page.getByText(/3 contadas.*revisó las 2 del conteo automático/)).toBeVisible();
+  await expect(
+    page.getByText(/propuso 2 animales\. Quedaron 3 después de corregir, 2/),
+  ).toBeVisible();
+});
+
+test('vision: medir un animal pide referencia, largo y ancho, y no inventa kilos', async ({
+  page,
+}) => {
+  await ranch(page);
+  await page.getByRole('link', { name: 'EstancIA Vision' }).click();
+  await page.getByRole('button', { name: /^Medir para estimar peso/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Crear misión' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /^Subir video/ }).click();
+  await (await chooser).setFiles(FLIGHT);
+  await page.getByRole('button', { name: 'Medir animales' }).click();
+  await expect(page.locator('.film svg')).toBeVisible();
+  const film = await page.locator('video').boundingBox();
+  // Cuadro de 640 × 360: la referencia de 2 m ocupa 128 puntos.
+  const touch = async (x: number, y: number) =>
+    page.mouse.click(film!.x + film!.width * x, film!.y + film!.height * y);
+  for (const [x, y] of [[0.1, 0.1], [0.3, 0.1], [0.4, 0.5], [0.54, 0.5], [0.47, 0.4], [0.47, 0.5]] as const) await touch(x, y); // prettier-ignore
+  await page.getByLabel('Largo real de la referencia, en metros').fill('2');
+  await expect(page.getByText(/Mide 1(39|40|41)[,\d]* cm de largo y 5[5-7][,\d]* cm de ancho/)).toBeVisible(); // prettier-ignore
+  await page.getByLabel('Largo real de la referencia, en metros').fill('9');
+  await expect(page.getByText(/no son las de un vacuno/)).toBeVisible();
+  await page.getByLabel('Largo real de la referencia, en metros').fill('2');
+  await page.getByRole('button', { name: 'Guardar medida' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar medida' }).click();
+  await page.getByRole('button', { name: 'Volver a las misiones' }).click();
+  await expect(page.getByRole('cell', { name: 'No disponible' })).toBeVisible();
+  await expect(page.getByText(/van 0 de 30 animales/).first()).toBeVisible();
 });
 
 test('mercado: dos empresas publican, negocian, acuerdan y se califican', async ({

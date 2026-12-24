@@ -151,8 +151,8 @@ Pruebas: motor y permisos en `apps/api/test/costs.test.ts`, voz en `packages/ass
 | 6       | Intérprete con modelo de lenguaje                                                              |  2   |     4      | bloqueado: proveedor                                                 |
 | 5.6     | Contratos de grano y calidad de la mercadería                                                  |  4   |     3      | probado                                                              |
 | 5.5     | Misiones, carga de video, conteo de una persona sobre el video y diferencia con el stock       |  3   |     4      | probado                                                              |
-| 5.5     | Conteo automático                                                                              |  3   |     5      | bloqueado: videos contados y modelo validado                         |
-| 5.5     | Estimación de peso                                                                             |  3   |     5+     | bloqueado: pesadas con imágenes                                      |
+| 5.5     | Conteo automático como propuesta que una persona corrige, en el navegador                      |  3   |     5      | probado en su funcionamiento; precisión sin validar en campos        |
+| 5.5     | Medición sobre el video y cuenta de peso por organización                                      |  3   |     5+     | probado; sin kilos hasta tener 30 animales medidos y pesados         |
 | 5.10    | Transporte, liquidaciones y reservas de venta                                                  |  4   |    3-4     | probado                                                              |
 | 5.12    | Documentos y reportes: hechos. Envío automático por correo o WhatsApp: bloqueado por proveedor |  4   |     2      | parcial                                                              |
 | 6       | WhatsApp                                                                                       |  4   |     3      | bloqueado: cuenta                                                    |

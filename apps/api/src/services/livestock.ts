@@ -88,7 +88,8 @@ export const standing = (
     | typeof t.budgetLine.eventId
     | typeof t.document.eventId
     | typeof t.mission.eventId
-    | typeof t.missionCount.eventId,
+    | typeof t.missionCount.eventId
+    | typeof t.missionMeasure.eventId,
 ) =>
   notExists(
     ctx.tx

@@ -6,7 +6,7 @@ import { ctx as base, FARM, id, P7 } from './fixture.ts';
 const mission = (extra: Partial<Mission> = {}): Mission => ({
   ...{ id: id(800), eventId: id(801), farmId: FARM, purpose: 'count', paddockId: P7 },
   ...{ herdId: null, flownOn: '2026-12-22', note: null, by: 'Ana', stock: 120 },
-  ...{ videos: [], counts: [] },
+  ...{ videos: [], counts: [], measures: [] },
   ...extra,
 });
 const video: Mission['videos'][number] = {
@@ -14,7 +14,7 @@ const video: Mission['videos'][number] = {
   ...{ received: 1, parts: 1, ready: true },
 };
 const count: Mission['counts'][number] = {
-  ...{ id: id(820), eventId: id(821), videoId: id(810), heads: 118, marked: true },
+  ...{ id: id(820), eventId: id(821), videoId: id(810), heads: 118, marked: true, auto: null },
   ...{ note: null, by: 'Ana' },
 };
 const withMissions = (...missions: Mission[]): AssistantContext => ({
@@ -59,7 +59,7 @@ describe('misiones de dron por voz', () => {
       /22\/12\/2026, Ana contó 118 cabezas mirando el video.*120.*2 menos/,
     );
     expect(text(said, withMissions(mission({ videos: [video] })))).toMatch(
-      /todavía no hay un conteo.*conteo automático todavía no está/,
+      /todavía no hay un conteo.*conteo automático propone marcas/,
     );
     expect(text(said)).toContain('No hay una misión de dron');
   });
@@ -82,7 +82,7 @@ describe('misiones de dron por voz', () => {
   it('no inventa kilos', () => {
     const c = withMissions(mission({ videos: [video], counts: [count] }));
     expect(text('¿Cuánto pesan los novillos según el dron?', c)).toContain(
-      'estimación de peso todavía no está',
+      'Todavía no hay kilos: van 0 de 30 animales',
     );
   });
   it.each([

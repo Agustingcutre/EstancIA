@@ -1,11 +1,11 @@
 import { Text, View } from 'react-native';
 import {
-  AUTO_COUNT_PENDING,
   formatDate,
   MISSION_LABELS,
   MISSION_STATE_LABELS,
   missionGap,
   missionState,
+  studyText,
 } from '@estancia/domain';
 import { missionPlace, missionResult } from '@estancia/forms';
 import { useFarm, type Act } from './screens';
@@ -20,8 +20,10 @@ export function VisionScreen({ act }: { act: Act }) {
     <>
       <Title>EstancIA Vision</Title>
       {write && <Button primary title="Nueva misión" onPress={() => act('missionCreate')} />}
-      <Text style={s.soft}>El video se sube y se cuenta desde la web.</Text>
-      <Notice>{AUTO_COUNT_PENDING}</Notice>
+      <Notice>
+        Anotá el vuelo acá. El video se sube desde la web, que cuenta los animales sola y te deja
+        corregir.
+      </Notice>
       {list.length === 0 && (
         <Text style={s.body}>
           Todavía no hay misiones. Anotá un vuelo y compará lo contado con tu stock.
@@ -41,6 +43,14 @@ export function VisionScreen({ act }: { act: Act }) {
               {[MISSION_LABELS[m.purpose], m.note].filter(Boolean).join(' · ')}
             </Text>
             {result && <Text style={s.body}>{result}</Text>}
+            {m.measures.length > 0 && (
+              <Text style={s.body}>
+                {m.measures.length === 1
+                  ? 'Un animal medido'
+                  : `${m.measures.length.toLocaleString('es-AR')} animales medidos`}
+              </Text>
+            )}
+            {m.purpose === 'weight' && <Text style={s.soft}>{studyText(data.weightStudy)}</Text>}
             <View style={s.row}>
               <Tag tone={gap ? 'warn' : 'plain'}>
                 {gap ? 'Hay diferencia para revisar' : MISSION_STATE_LABELS[missionState(m)]}

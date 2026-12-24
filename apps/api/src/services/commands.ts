@@ -17,7 +17,7 @@ import * as costs from './costs.ts';
 import { addDocument } from './documents.ts';
 import * as market from './market.ts';
 import * as plans from './plans.ts';
-import { countMission, createMission } from './missions.ts';
+import { countMission, createMission, measureAnimal } from './missions.ts';
 import { deliverGrain, feedGrain } from './grain.ts';
 import * as farming from './farming.ts';
 import * as finance from './finance.ts';
@@ -54,6 +54,7 @@ const HANDLERS: Handlers = {
   'document.add': addDocument,
   'mission.create': createMission,
   'mission.count': countMission,
+  'mission.measure': measureAnimal,
   'market.profile': market.saveProfile,
   'market.truck': market.saveTruck,
   'market.publish': market.publish,

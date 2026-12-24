@@ -17,3 +17,4 @@ playwright-report/
 .archivos/
 .DS_Store
 apps/web/public/maplibre-gl-worker.mjs
+apps/web/public/vision/

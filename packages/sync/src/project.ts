@@ -231,7 +231,7 @@ export function project(
             ...{ id, eventId: commandId, farmId: p.farmId, purpose: p.purpose, flownOn: p.flownOn },
             ...{ paddockId: p.paddockId ?? null, herdId: p.herdId ?? null, note: p.note ?? null },
             // El stock de ese día lo calcula el servidor con todos los movimientos.
-            ...{ by: '', stock: null, videos: [], counts: [] },
+            ...{ by: '', stock: null, videos: [], counts: [], measures: [] },
           },
           ...missions,
         ];
@@ -247,6 +247,7 @@ export function project(
                   {
                     ...{ id: commandId, eventId: commandId, heads: p.heads, by: '' },
                     ...{ videoId: p.videoId ?? null, marked: !!p.marks, note: p.note ?? null },
+                    auto: p.auto ?? null,
                   },
                   ...m.counts,
                 ],

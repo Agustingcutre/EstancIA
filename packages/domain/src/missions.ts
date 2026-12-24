@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { missionMeasureRowSchema } from './vision-weight.ts';
 
 /**
- * EstancIA Vision, hasta donde se puede sin modelo: misión, video y conteo de una persona sobre el
- * video. No hay conteo automático ni kilos estimados: ver docs/VISION_VALIDATION.md.
+ * EstancIA Vision: misión, video y conteo. El modelo propone marcas y una persona las corrige y
+ * confirma; nunca escribe solo. Los kilos salen de vision-weight.ts. Ver docs/VISION_VALIDATION.md.
  */
 export const MISSION_PURPOSES = ['count', 'weight'] as const;
 export type MissionPurpose = (typeof MISSION_PURPOSES)[number];
@@ -10,10 +11,10 @@ export const MISSION_LABELS: Record<MissionPurpose, string> = {
   count: 'Contar hacienda',
   weight: 'Estimar peso',
 };
-export const AUTO_COUNT_PENDING =
-  'El conteo automático todavía no está: hace falta un modelo entrenado y probado con videos contados por personas.';
-export const WEIGHT_PENDING =
-  'La estimación de peso todavía no está: hacen falta videos con la pesada de balanza de los mismos animales.';
+export const AUTO_COUNT_NOTE =
+  'El conteo automático propone marcas sobre el video. Todavía no se probó en campos argentinos: revisalas y corregilas antes de guardar.';
+export const AUTO_COUNT_MISSING =
+  'El conteo automático no está instalado en este servidor. Podés contar tocando cada animal.';
 
 const uuid = z.uuid();
 const note = z.string().trim().max(300).optional();
@@ -39,6 +40,13 @@ export const markSchema = z.strictObject({
   y: fraction,
 });
 export type Mark = z.infer<typeof markSchema>;
+/** Lo que propuso el modelo y lo que quedó en pie después de la revisión de una persona. */
+export const autoCountSchema = z.strictObject({
+  model: z.string().trim().min(1).max(80),
+  proposed: z.int().min(0).max(MAX_MARKS),
+  kept: z.int().min(0).max(MAX_MARKS),
+});
+export type AutoCount = z.infer<typeof autoCountSchema>;
 export const missionCountSchema = z
   .strictObject({
     missionId: uuid,
@@ -46,12 +54,19 @@ export const missionCountSchema = z
     videoId: uuid.optional(),
     heads: z.int('Escribí cuántas cabezas').min(0).max(100_000),
     marks: z.array(markSchema).min(1).max(MAX_MARKS).optional(),
+    /** Solo si partió de una propuesta del modelo. */
+    auto: autoCountSchema.optional(),
     note,
   })
   .refine((v) => !v.marks || (v.videoId !== undefined && v.marks.length === v.heads), {
     path: ['marks'],
     message: 'Las marcas son sobre un video, y una por cabeza',
-  });
+  })
+  .refine(
+    (v) =>
+      !v.auto || (v.videoId !== undefined && v.auto.kept <= Math.min(v.auto.proposed, v.heads)),
+    { path: ['auto'], message: 'La propuesta no coincide con las marcas' },
+  );
 
 /** Los videos viajan en partes: si se corta la señal, se sigue desde donde quedó. */
 export const PART_BYTES = 8 * 1024 * 1024;
@@ -108,6 +123,7 @@ export const missionCountRowSchema = z.object({
   heads: z.number(),
   /** Quedaron marcados los animales sobre el video. */
   marked: z.boolean(),
+  auto: autoCountSchema.nullable(),
   note: z.string().nullable(),
   by: z.string(),
 });
@@ -126,14 +142,17 @@ export const missionSchema = z.object({
   videos: z.array(missionVideoSchema),
   /** De lo más nuevo a lo más viejo. */
   counts: z.array(missionCountRowSchema),
+  /** Animales medidos sobre el video, para estimar peso. */
+  measures: z.array(missionMeasureRowSchema),
 });
 export type Mission = z.infer<typeof missionSchema>;
 export type MissionVideo = z.infer<typeof missionVideoSchema>;
 
 /** En qué está una misión y qué falta. */
-export function missionState(m: Pick<Mission, 'videos' | 'counts' | 'purpose'>) {
+export function missionState(m: Pick<Mission, 'videos' | 'counts' | 'purpose' | 'measures'>) {
+  if (m.purpose === 'weight' && m.measures.length > 0) return 'measured' as const;
   if (m.counts.length > 0) return 'counted' as const;
-  if (m.videos.some((v) => v.ready)) return m.purpose === 'weight' ? 'stored' : 'review';
+  if (m.videos.some((v) => v.ready)) return m.purpose === 'weight' ? 'measure' : 'review';
   if (m.videos.length > 0) return 'uploading' as const;
   return 'empty' as const;
 }
@@ -141,9 +160,46 @@ export const MISSION_STATE_LABELS: Record<ReturnType<typeof missionState>, strin
   empty: 'Falta el video',
   uploading: 'Falta terminar de subir el video',
   review: 'Lista para contar',
-  stored: 'Video guardado, sin estimación',
+  measure: 'Lista para medir',
   counted: 'Contada',
+  measured: 'Medida',
 };
+
+/** Cómo le fue a un modelo, según lo que corrigieron las personas al guardar cada conteo. */
+export interface ModelRecord {
+  model: string;
+  /** Conteos revisados, y animales que quedaron en ellos. */
+  counts: number;
+  heads: number;
+  proposed: number;
+  kept: number;
+  /** Diferencia media entre lo propuesto y lo confirmado, por conteo. */
+  error: number;
+}
+/** El último conteo revisado de cada video: repetirlo no infla la muestra. */
+export function modelRecords(missions: readonly Pick<Mission, 'counts'>[]): ModelRecord[] {
+  const by = new Map<string, { list: (AutoCount & { heads: number })[] }>();
+  for (const m of missions) {
+    const seen = new Set<string>();
+    for (const c of m.counts) {
+      if (!c.auto || !c.videoId || seen.has(c.videoId)) continue;
+      seen.add(c.videoId);
+      const e = by.get(c.auto.model) ?? { list: [] };
+      e.list.push({ ...c.auto, heads: c.heads });
+      by.set(c.auto.model, e);
+    }
+  }
+  const total = (l: readonly number[]) => l.reduce((a, b) => a + b, 0);
+  return [...by].map(([model, { list }]) => ({
+    model,
+    counts: list.length,
+    heads: total(list.map((x) => x.heads)),
+    proposed: total(list.map((x) => x.proposed)),
+    kept: total(list.map((x) => x.kept)),
+    error:
+      total(list.map((x) => Math.abs(x.proposed - x.heads) / Math.max(1, x.heads))) / list.length,
+  }));
+}
 /** Lo contado menos lo que dice el stock. Null si falta alguno de los dos. */
 export function missionGap(m: Pick<Mission, 'counts' | 'stock'>): number | null {
   const last = m.counts[0];
