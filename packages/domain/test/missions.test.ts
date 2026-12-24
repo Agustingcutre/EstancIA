@@ -4,6 +4,7 @@ import {
   missionCountSchema,
   missionGap,
   missionState,
+  modelRecords,
   partCount,
   partSize,
   PART_BYTES,
@@ -37,9 +38,32 @@ describe('misiones', () => {
     expect(ok({ heads: 1, marks: [mark] })).toBe(false);
     expect(ok({ videoId: M, heads: 1, marks: [{ ...mark, x: 1.2 }] })).toBe(false);
   });
+  it('la propuesta del modelo no puede confirmar más de lo que propuso ni de lo que quedó', () => {
+    const marks = [{ t: 1, x: 0.5, y: 0.5 }];
+    const ok = (auto: object, extra: object = { videoId: M, marks }) =>
+      missionCountSchema.safeParse({ missionId: M, heads: 1, auto, ...extra }).success;
+    expect(ok({ model: 'm', proposed: 3, kept: 1 })).toBe(true);
+    expect(ok({ model: 'm', proposed: 3, kept: 2 })).toBe(false);
+    expect(ok({ model: 'm', proposed: 0, kept: 1 })).toBe(false);
+    expect(ok({ model: 'm', proposed: 3, kept: 1 }, {})).toBe(false);
+  });
+  it('mide al modelo con lo que corrigió la gente, un conteo por video', () => {
+    const row = (videoId: string, heads: number, proposed: number, kept: number) => ({
+      ...{ id: M, eventId: M, videoId, heads, marked: true, note: null, by: '' },
+      auto: { model: 'm', proposed, kept },
+    });
+    const other = M.replace('1', '2');
+    // El primero de la lista es el más nuevo: el repetido del mismo video no suma.
+    const counts = [row(M, 10, 8, 8), row(M, 10, 1, 1), row(other, 20, 22, 19)];
+    expect(modelRecords([{ counts }])).toEqual([
+      { model: 'm', counts: 2, heads: 30, proposed: 30, kept: 27, error: expect.closeTo(0.15) },
+    ]);
+    expect(modelRecords([{ counts: [] }])).toEqual([]);
+  });
   it('compara el último conteo y dice en qué está', () => {
     const count = (heads: number) => ({
       ...{ id: M, eventId: M, videoId: null, marked: false, note: null, by: '' },
+      auto: null,
       heads,
     });
     expect(missionGap({ counts: [count(118), count(90)], stock: 120 })).toBe(-2);
@@ -54,11 +78,20 @@ describe('misiones', () => {
       ...{ id: M, name: 'a.mp4', bytes: 1, seconds: null, width: null, height: null },
       ...{ received: 1, parts: 1, ready: true },
     };
-    expect(missionState({ purpose: 'count', videos: [], counts: [] })).toBe('empty');
-    expect(missionState({ purpose: 'count', videos: [video], counts: [] })).toBe('review');
-    expect(missionState({ purpose: 'weight', videos: [video], counts: [] })).toBe('stored');
+    expect(missionState({ purpose: 'count', videos: [], counts: [], measures: [] })).toBe('empty');
+    expect(missionState({ purpose: 'count', videos: [video], counts: [], measures: [] })).toBe(
+      'review',
+    );
+    expect(missionState({ purpose: 'weight', videos: [video], counts: [], measures: [] })).toBe(
+      'measure',
+    );
     expect(
-      missionState({ purpose: 'count', videos: [{ ...video, ready: false }], counts: [] }),
+      missionState({
+        purpose: 'count',
+        videos: [{ ...video, ready: false }],
+        counts: [],
+        measures: [],
+      }),
     ).toBe('uploading');
   });
 });

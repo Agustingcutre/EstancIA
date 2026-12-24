@@ -1,6 +1,6 @@
 import {
   addDays,
-  AUTO_COUNT_PENDING,
+  AUTO_COUNT_NOTE,
   formatDate,
   gapText,
   isOpen,
@@ -8,7 +8,7 @@ import {
   MISSION_STATE_LABELS,
   missionGap,
   missionState,
-  WEIGHT_PENDING,
+  studyText,
   type Mission,
   type Tool,
 } from '@estancia/domain';
@@ -130,7 +130,7 @@ function create(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
     `Misión de dron en ${placeOf({ paddockId: s.paddock ?? null, herdId: s.herd ?? null }, ctx)}, ${formatDate(flownOn)}: ${MISSION_LABELS[purpose].toLowerCase()}`,
     [
       'Esto anota el vuelo. El video se elige después en EstancIA Vision, desde la web: todavía no subí ni analicé nada.',
-      ...(purpose === 'weight' ? [WEIGHT_PENDING] : []),
+      ...(purpose === 'weight' ? [studyText(ctx.data.weightStudy)] : []),
       ...(task ? [`Queda cumplida la tarea "${task.title}" del ${formatDate(task.dueOn)}.`] : []),
     ],
   );
@@ -178,25 +178,38 @@ function query(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   said.date(s, 'mission.query');
   where(said, s);
   const say = (text: string): Interpretation => ({ kind: 'answer', text, open });
-  if (WEIGHT.test(said.plain)) return say(`${WEIGHT_PENDING} No tengo kilos sacados de un video.`);
   const list = matching(s, ctx);
+  if (WEIGHT.test(said.plain)) return say(weights(list, ctx));
   const [m] = list;
-  if (!m) return say(`${none(s, ctx)}. ${AUTO_COUNT_PENDING}`);
+  if (!m) return say(`${none(s, ctx)}. ${AUTO_COUNT_NOTE}`);
   const name = `${placeOf(m, ctx)}, vuelo del ${formatDate(m.flownOn)}`;
   const last = m.counts[0];
   const more = list.length > 1 ? ` Hay ${list.length - 1} más en EstancIA Vision.` : '';
   if (!last)
     return say(
-      `En ${name}, todavía no hay un conteo: ${MISSION_STATE_LABELS[missionState(m)].toLowerCase()}. ${AUTO_COUNT_PENDING}${more}`,
+      `En ${name}, todavía no hay un conteo: ${MISSION_STATE_LABELS[missionState(m)].toLowerCase()}. ${AUTO_COUNT_NOTE}${more}`,
     );
   const gap = missionGap(m);
   return say(
-    `En ${name}, ${last.by || 'una persona'} contó ${n(last.heads)} cabezas ${last.videoId ? 'mirando el video' : 'en el terreno'}. ${
+    `En ${name}, ${last.by || 'una persona'} contó ${n(last.heads)} cabezas ${last.auto ? `revisando las ${n(last.auto.proposed)} que propuso el conteo automático` : last.videoId ? 'mirando el video' : 'en el terreno'}. ${
       gap === null
         ? 'La comparación con el stock aparece cuando haya señal.'
         : `Según los movimientos, ese día había ${n(m.stock!)}: ${gap === 0 ? 'coincide' : gapText(gap)}. El stock no cambió.`
     }${more}`,
   );
+}
+
+/** Kilos del último vuelo con estimación, siempre con su margen y nunca mezclados con la balanza. */
+function weights(list: readonly Mission[], ctx: AssistantContext) {
+  const study = studyText(ctx.data.weightStudy);
+  for (const m of list) {
+    const got = m.measures.flatMap((x) => x.estimate ?? []);
+    if (got.length === 0) continue;
+    const mean = (f: (e: (typeof got)[number]) => number) =>
+      n(Math.round(got.reduce((a, e) => a + f(e), 0) / got.length));
+    return `En ${placeOf(m, ctx)}, vuelo del ${formatDate(m.flownOn)}, ${got.length === 1 ? 'el animal medido da' : `los ${n(got.length)} animales medidos promedian`} ${mean((e) => e.kilos)} kg estimados, entre ${mean((e) => e.low)} y ${mean((e) => e.high)}. No son una pesada. ${study}`;
+  }
+  return `No tengo kilos sacados de un video. ${study}`;
 }
 
 export const MISSION_TOOLS = {

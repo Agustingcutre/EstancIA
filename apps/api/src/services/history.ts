@@ -91,6 +91,7 @@ const REVERSIBLE: readonly CommandType[] = [
   'document.add',
   'mission.create',
   'mission.count',
+  'mission.measure',
 ];
 const SHOWN = [
   ...REVERSIBLE,

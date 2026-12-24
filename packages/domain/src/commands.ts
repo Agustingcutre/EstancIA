@@ -132,6 +132,7 @@ import {
 } from './market.ts';
 import { planCancelSchema, planChooseSchema, planResumeSchema } from './plans.ts';
 import { missionCountSchema, missionCreateSchema } from './missions.ts';
+import { missionMeasureSchema } from './vision-weight.ts';
 import type { Permission } from './permissions.ts';
 
 /** Decimales como texto: nunca pasan por coma flotante antes de llegar a la base. */
@@ -286,6 +287,7 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('document.add', documentAddSchema),
   command('mission.create', missionCreateSchema),
   command('mission.count', missionCountSchema),
+  command('mission.measure', missionMeasureSchema),
   command('market.profile', marketProfileSchema),
   command('market.truck', marketTruckSchema),
   command('market.publish', marketPublishSchema),
@@ -412,6 +414,7 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'document.add': 'document.write',
   'mission.create': 'cattle.write',
   'mission.count': 'cattle.write',
+  'mission.measure': 'cattle.write',
   // Comprometen a la organización ante terceros: además, piden acceso a todos los campos.
   'market.profile': 'sale.write',
   'market.truck': 'sale.write',

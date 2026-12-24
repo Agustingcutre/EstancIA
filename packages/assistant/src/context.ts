@@ -36,6 +36,7 @@ type Collections =
   | 'economics'
   | 'documents'
   | 'missions'
+  | 'weightStudy'
   | 'market'
   | 'plan';
 /** Lo que el asistente conoce, ya recortado al campo elegido y a lo que el rol puede ver. */
@@ -115,6 +116,7 @@ export function contextFrom(
       economics: s.economics,
       documents: local(s.documents),
       missions: local(s.missions),
+      weightStudy: s.weightStudy,
       market: s.market,
       plan: s.plan,
       protocols: s.protocols,

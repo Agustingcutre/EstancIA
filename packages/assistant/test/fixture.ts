@@ -68,6 +68,7 @@ export const ctx: AssistantContext = {
     farmId: FARM,
     documents: [],
     missions: [],
+    weightStudy: { animals: 0, days: 0, error: null, bias: null, ready: false },
     market: null,
     plan: null,
     supplies: [],

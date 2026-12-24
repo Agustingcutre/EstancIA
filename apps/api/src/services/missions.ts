@@ -5,18 +5,21 @@ import {
   formatDate,
   gapText,
   isOpen,
+  measured,
   MISSION_LABELS,
   partCount,
   partSize,
   PART_BYTES,
   sniffVideo,
+  studyWeights,
   VIDEO_TYPES,
   type Mark,
   type Mission,
   type Payload,
   type VideoStart,
 } from '@estancia/domain';
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, notExists, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Database, TenantContext } from '../db.ts';
 import type { FileStore } from '../files.ts';
 import * as t from '../schema.ts';
@@ -112,7 +115,12 @@ export async function countMission(run: Run, p: Payload<'mission.count'>): Promi
       throw new DomainError('validation', 'Ese video todavía no terminó de subir');
   }
   const gap = p.heads - (await stockOf(ctx, m));
-  const summary = `Conteo ${p.videoId ? 'sobre video' : 'en el terreno'}: ${await placeName(ctx, m)}, ${formatDate(m.flownOn)}. ${p.heads.toLocaleString('es-AR')} cabezas. ${gapText(gap)}`;
+  const how = p.auto
+    ? `con propuesta automática (${p.auto.proposed.toLocaleString('es-AR')} propuestas, ${p.auto.kept.toLocaleString('es-AR')} confirmadas)`
+    : p.videoId
+      ? 'sobre video'
+      : 'en el terreno';
+  const summary = `Conteo ${how}: ${await placeName(ctx, m)}, ${formatDate(m.flownOn)}. ${p.heads.toLocaleString('es-AR')} cabezas. ${gapText(gap)}`;
   // Las marcas ya quedan en el conteo: no se repiten en la auditoría.
   const eventId = await run.record(m.farmId, summary, { marks: undefined });
   const [row] = await ctx.tx
@@ -124,12 +132,87 @@ export async function countMission(run: Run, p: Payload<'mission.count'>): Promi
       videoId: p.videoId ?? null,
       heads: p.heads,
       marks: p.marks ?? null,
+      autoModel: p.auto?.model ?? null,
+      autoProposed: p.auto?.proposed ?? null,
+      autoKept: p.auto?.kept ?? null,
       note: p.note || null,
       countedBy: ctx.userId,
       eventId,
     })
     .returning({ id: t.missionCount.id });
   return { refId: row!.id, balance: null, summary };
+}
+
+/** Las medidas de un animal sobre el video. No guarda kilos: se calculan al mirar, si se puede. */
+export async function measureAnimal(run: Run, p: Payload<'mission.measure'>): Promise<Outcome> {
+  const { ctx } = run;
+  const m = await getMission(ctx, p.missionId);
+  await activeFarm(ctx, m.farmId);
+  const v = await getVideo(ctx, p.videoId);
+  if (v.missionId !== m.id) throw new DomainError('not_found', 'Ese video no es de esta misión');
+  if (!v.completedAt) throw new DomainError('validation', 'Ese video todavía no terminó de subir');
+  let who = 'un animal sin identificar';
+  if (p.animalId) {
+    const [animal] = await ctx.tx.select().from(t.animal).where(eq(t.animal.id, p.animalId));
+    if (!animal || animal.farmId !== m.farmId || animal.status === 'void')
+      throw new DomainError('not_found', 'No encontré esa caravana en este campo');
+    who = `la caravana ${animal.visualTag ?? animal.eid}`;
+  }
+  const { lengthCm, widthCm } = measured(p);
+  const cm = (n: number) => n.toLocaleString('es-AR');
+  const summary = `Medida sobre video de ${who}, vuelo del ${formatDate(m.flownOn)}: ${cm(lengthCm)} cm de largo y ${cm(widthCm)} de ancho`;
+  const eventId = await run.record(m.farmId, summary);
+  const [row] = await ctx.tx
+    .insert(t.missionMeasure)
+    .values({
+      ...{ orgId: ctx.orgId, farmId: m.farmId, missionId: m.id, videoId: v.id },
+      animalId: p.animalId ?? null,
+      lengthCm: lengthCm.toFixed(1),
+      widthCm: widthCm.toFixed(1),
+      points: {
+        ...{ t: p.t, frame: p.frame, scale: p.scale, scaleMeters: p.scaleMeters },
+        ...{ length: p.length, width: p.width },
+      },
+      note: p.note || null,
+      measuredBy: ctx.userId,
+      eventId,
+    })
+    .returning({ id: t.missionMeasure.id });
+  return { refId: row!.id, balance: null, summary };
+}
+
+/** Los pares de medida y balanza de la organización, y la cuenta que sale de ellos si alcanza. */
+export async function weighFromAir(ctx: TenantContext) {
+  const [w, x] = [t.weightRecord, t.missionMeasure];
+  const newer = alias(w, 'newer');
+  const rows = await ctx.tx
+    .selectDistinctOn([x.id], {
+      id: x.id,
+      animalId: sql<string>`${x.animalId}`,
+      day: t.mission.flownOn,
+      lengthCm: x.lengthCm,
+      widthCm: x.widthCm,
+      kilos: w.kilos,
+    })
+    .from(x)
+    .innerJoin(t.mission, eq(t.mission.id, x.missionId))
+    .innerJoin(w, and(eq(w.animalId, x.animalId), eq(w.occurredOn, t.mission.flownOn)))
+    .where(
+      and(
+        isNotNull(x.animalId),
+        standing(ctx, x.eventId),
+        standing(ctx, w.eventId),
+        notExists(ctx.tx.select({ id: newer.id }).from(newer).where(eq(newer.correctsId, w.id))),
+      ),
+    )
+    .orderBy(x.id, desc(w.createdAt));
+  const pairs = rows.map((r) => ({
+    ...r,
+    lengthCm: Number(r.lengthCm),
+    widthCm: Number(r.widthCm),
+    kilos: Number(r.kilos),
+  }));
+  return { ...studyWeights(pairs), scale: new Map(pairs.map((p) => [p.id, p.kilos])) };
 }
 
 export async function checkMissionUndo(
@@ -148,14 +231,22 @@ export async function checkMissionUndo(
     .from(t.missionCount)
     .where(and(eq(t.missionCount.missionId, missionId), standing(ctx, t.missionCount.eventId)))
     .limit(1);
-  if (video || count)
+  const [measure] = await ctx.tx
+    .select({ id: t.missionMeasure.id })
+    .from(t.missionMeasure)
+    .where(and(eq(t.missionMeasure.missionId, missionId), standing(ctx, t.missionMeasure.eventId)))
+    .limit(1);
+  if (video || count || measure)
     throw new DomainError(
       'not_reversible',
-      'Esa misión tiene videos o conteos. Borrá o anulá primero eso.',
+      'Esa misión tiene videos, conteos o medidas. Borrá o anulá primero eso.',
     );
 }
 
-export async function listMissions(ctx: TenantContext): Promise<Mission[]> {
+export async function listMissions(
+  ctx: TenantContext,
+  { scale, estimate }: Awaited<ReturnType<typeof weighFromAir>>,
+): Promise<Mission[]> {
   const rows = await ctx.tx
     .select({ m: t.mission, by: t.appUser.name })
     .from(t.mission)
@@ -182,6 +273,9 @@ export async function listMissions(ctx: TenantContext): Promise<Mission[]> {
       videoId: t.missionCount.videoId,
       heads: t.missionCount.heads,
       marked: sql<boolean>`${t.missionCount.marks} is not null`,
+      autoModel: t.missionCount.autoModel,
+      autoProposed: t.missionCount.autoProposed,
+      autoKept: t.missionCount.autoKept,
       note: t.missionCount.note,
       by: t.appUser.name,
     })
@@ -189,6 +283,13 @@ export async function listMissions(ctx: TenantContext): Promise<Mission[]> {
     .innerJoin(t.appUser, eq(t.appUser.id, t.missionCount.countedBy))
     .where(and(inArray(t.missionCount.missionId, ids), standing(ctx, t.missionCount.eventId)))
     .orderBy(desc(t.missionCount.createdAt));
+  const x = t.missionMeasure;
+  const measures = await ctx.tx
+    .select({ x, by: t.appUser.name })
+    .from(x)
+    .innerJoin(t.appUser, eq(t.appUser.id, x.measuredBy))
+    .where(and(inArray(x.missionId, ids), standing(ctx, x.eventId)))
+    .orderBy(desc(x.createdAt));
   const out: Mission[] = [];
   for (const { m, by } of rows)
     out.push({
@@ -203,7 +304,26 @@ export async function listMissions(ctx: TenantContext): Promise<Mission[]> {
           received,
           ready: v.completedAt !== null,
         })),
-      counts: counts.filter((c) => c.missionId === m.id),
+      counts: counts
+        .filter((c) => c.missionId === m.id)
+        .map(({ autoModel, autoProposed, autoKept, ...c }) => ({
+          ...c,
+          auto:
+            autoModel === null
+              ? null
+              : { model: autoModel, proposed: autoProposed!, kept: autoKept! },
+        })),
+      measures: measures
+        .filter((r) => r.x.missionId === m.id)
+        .map(({ x, by }) => {
+          const body = { lengthCm: Number(x.lengthCm), widthCm: Number(x.widthCm) };
+          return {
+            ...{ id: x.id, eventId: x.eventId, videoId: x.videoId, animalId: x.animalId },
+            ...{ ...body, note: x.note, by },
+            scaleKilos: scale.get(x.id) ?? null,
+            estimate: estimate(body),
+          };
+        }),
     });
   return out;
 }

@@ -85,6 +85,7 @@ export const EXPORTED: Record<string, string> = {
   mission: 'vuelos',
   mission_video: 'vuelos-videos',
   mission_count: 'vuelos-conteos',
+  mission_measure: 'vuelos-medidas',
   market_profile: 'mercado-perfil',
   market_truck: 'mercado-camiones',
   market_listing: 'mercado-publicaciones',

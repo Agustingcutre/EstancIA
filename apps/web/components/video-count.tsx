@@ -1,16 +1,37 @@
 'use client';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { formatLength, MAX_MARKS, type Mark, type MissionVideo } from '@estancia/domain';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AUTO_COUNT_MISSING,
+  AUTO_COUNT_NOTE,
+  MAX_MARKS,
+  type AutoCount,
+  type Mark,
+  type MissionVideo,
+} from '@estancia/domain';
 import { color } from '@estancia/design';
+import { project, type Stop } from '@estancia/vision';
 import { api, messageOf } from '@/lib/api';
+import { countModel, proposeCount, type CountModel } from '@/lib/count';
+import { VideoStage, type Stage } from './video-stage';
 
-/** Segundos en que una marca sigue a la vista: después, el animal ya se corrió en la imagen. */
+/** Segundos en que una marca sigue a la vista si no se sabe cómo se movió la cámara. */
 const NEAR = 1.5;
-const JUMPS = [-5, -1, 1, 5];
+/** Qué tan cerca hay que tocar una marca para sacarla, en partes del ancho. */
+const GRAB = 0.02;
+/** `auto`: la puso el modelo y nadie la tocó. */
+type Shown = Mark & { auto?: boolean };
+interface Automatic {
+  model: string;
+  proposed: number;
+  path: Stop[];
+  breaks: number[];
+}
+const n = (v: number) => v.toLocaleString('es-AR');
 
 /**
- * El video con las marcas encima. Una persona pausa y toca cada animal; la cuenta es la cantidad
- * de marcas. Con `saved` muestra un conteo ya guardado y no deja tocarlo.
+ * Contar sobre el video. El modelo propone una marca por animal; la persona saca las que sobran,
+ * agrega las que faltan y guarda. Sin modelo, se cuenta tocando. Con `saved` muestra un conteo ya
+ * guardado y no deja tocarlo.
  */
 export function VideoCount({
   orgId,
@@ -22,188 +43,214 @@ export function VideoCount({
   orgId: string;
   video: MissionVideo;
   saved?: { id: string; heads: number };
-  onCount: (marks: Mark[] | null) => void;
+  onCount: (marks: Mark[] | null, auto?: AutoCount) => void;
   onClose: () => void;
 }) {
-  const [src, setSrc] = useState<string | null>(null);
-  const [marks, setMarks] = useState<Mark[]>([]);
-  const [at, setAt] = useState(0);
-  const [length, setLength] = useState(video.seconds ?? 0);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [marks, setMarks] = useState<Shown[]>([]);
+  const [undo, setUndo] = useState<{ marks: Shown[]; t: number }[]>([]);
+  const [model, setModel] = useState<CountModel | null | undefined>();
+  const [auto, setAuto] = useState<Automatic | null>(null);
+  const [working, setWorking] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const player = useRef<HTMLVideoElement>(null);
+  const stop = useRef<AbortController>(null);
   const savedId = saved?.id;
   useEffect(() => {
-    api.videoLink(orgId, video.id).then(
-      ({ token }) => setSrc(`/api/videos/${token}`),
-      (e) => setProblem(messageOf(e)),
-    );
     if (savedId) api.countMarks(orgId, savedId).then(setMarks, (e) => setProblem(messageOf(e)));
-  }, [orgId, video.id, savedId]);
+    else countModel().then(setModel, () => setModel(null));
+    return () => stop.current?.abort();
+  }, [orgId, savedId]);
 
-  const tap = (e: MouseEvent<HTMLElement>) => {
-    const v = player.current;
-    if (!v || saved || !size) return;
-    if (!v.paused) return v.pause();
-    if (marks.length >= MAX_MARKS) return setProblem('Llegaste al máximo de marcas de un conteo.');
-    const box = e.currentTarget.getBoundingClientRect();
-    const inside = (n: number) => Math.min(1, Math.max(0, n));
-    const mark = {
-      t: Math.round(v.currentTime * 100) / 100,
-      x: inside((e.clientX - box.left) / box.width),
-      y: inside((e.clientY - box.top) / box.height),
-    };
-    setMarks((before) => [...before, mark]);
+  const change = (next: Shown[], t: number) => {
+    setUndo([...undo, { marks, t }]);
+    setMarks(next);
   };
-  const jump = (to: number) => {
-    const v = player.current;
-    if (!v) return;
-    v.pause();
-    v.currentTime = Math.min(length || v.duration, Math.max(0, to));
+  const place = (m: Mark, at: number) =>
+    auto ? project(m, at, auto.path) : Math.abs(m.t - at) > NEAR ? null : m;
+  const run = async (src: string) => {
+    const control = new AbortController();
+    stop.current = control;
+    setProblem(null);
+    setWorking(0);
+    try {
+      const r = await proposeCount(src, model!, control.signal, setWorking);
+      const found = r.found.slice(0, MAX_MARKS);
+      setMarks(found.map(({ t, x, y }) => ({ t: Math.round(t * 100) / 100, x, y, auto: true })));
+      setAuto({ model: r.model, proposed: found.length, path: r.path, breaks: r.breaks });
+      setUndo([]);
+    } catch (e) {
+      if (!control.signal.aborted)
+        setProblem(`No se pudo contar solo este video: ${messageOf(e)} Podés contar tocando.`);
+    } finally {
+      if (stop.current === control) {
+        stop.current = null;
+        setWorking(null);
+      }
+    }
   };
-  const toggle = () => {
-    const v = player.current;
-    if (!v) return;
-    if (v.paused) v.play().catch(() => setProblem('Este navegador no pudo reproducir el video.'));
-    else v.pause();
-  };
+  const save = () =>
+    onCount(
+      marks.map(({ t, x, y }) => ({ t, x, y })),
+      auto
+        ? {
+            model: auto.model,
+            proposed: auto.proposed,
+            kept: marks.filter((m) => m.auto).length,
+          }
+        : undefined,
+    );
   const total = saved?.heads ?? marks.length;
+  const busy = working !== null;
+  const side = (stage: Stage | null) => {
+    // La revisión avanza de a tramos: el próximo momento con marcas que ahora no se ven.
+    const next = stage && marks.map((m) => m.t).filter((t) => t > stage.at + 0.05);
+    const ahead = next && next.length > 0 ? Math.min(...next) : null;
+    if (busy)
+      return (
+        <div className="stack" role="status">
+          <h3>Buscando animales</h3>
+          <label>
+            {Math.floor(working * 100)} %. Se hace en este equipo: dejá la pantalla abierta.
+            <progress value={working} max={1} />
+          </label>
+          <button className="plain" onClick={() => stop.current?.abort()}>
+            Detener y contar a mano
+          </button>
+        </div>
+      );
+    return (
+      <>
+        <div>
+          <span className="figure num" aria-live="polite">
+            {n(total)}
+          </span>
+          <p className="soft">
+            {auto && !saved
+              ? `${total === 1 ? 'animal' : 'animales'}. El conteo automático propuso ${n(auto.proposed)}`
+              : total === 1
+                ? 'animal marcado'
+                : 'animales marcados'}
+          </p>
+        </div>
+        {!saved && !auto && marks.length === 0 && model && (
+          <>
+            <button className="primary" disabled={!stage} onClick={() => void run(stage!.src)}>
+              Contar automáticamente
+            </button>
+            <p className="small soft">{AUTO_COUNT_NOTE}</p>
+          </>
+        )}
+        {!saved && model === null && <p className="small soft">{AUTO_COUNT_MISSING}</p>}
+        {auto && auto.breaks.length > 0 && (
+          <div className="notice warn">
+            <p>
+              La cámara giró o se movió de golpe{' '}
+              {auto.breaks.length === 1 ? 'una vez' : `${auto.breaks.length} veces`}. Ahí puede
+              haber animales contados dos veces.
+            </p>
+            <div className="row">
+              {auto.breaks.slice(0, 6).map((t) => (
+                <button key={t} className="plain" onClick={() => stage?.jump(t)}>
+                  Ver {Math.floor(t)} s
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {!saved && (
+          <>
+            {auto && (
+              <button disabled={ahead === null} onClick={() => stage?.jump(ahead!)}>
+                Ver los siguientes
+              </button>
+            )}
+            <button
+              className="plain"
+              disabled={undo.length === 0}
+              onClick={() => {
+                const last = undo.at(-1)!;
+                stage?.jump(last.t);
+                setMarks(last.marks);
+                setUndo(undo.slice(0, -1));
+              }}
+            >
+              {auto ? 'Deshacer el último cambio' : 'Deshacer la última marca'}
+            </button>
+            {(marks.length > 0 || !model) && (
+              <button className="primary" disabled={marks.length === 0} onClick={save}>
+                Guardar conteo
+              </button>
+            )}
+            <button className="plain" onClick={() => onCount(null)}>
+              Escribir el total
+            </button>
+          </>
+        )}
+        <button className="plain" onClick={onClose}>
+          Volver a las misiones
+        </button>
+      </>
+    );
+  };
   return (
     <section className="stack">
-      <h2>{saved ? 'Conteo guardado' : 'Contar sobre el video'}</h2>
+      <h2>{saved ? 'Conteo guardado' : auto ? 'Revisar el conteo' : 'Contar sobre el video'}</h2>
       <p className="soft">
         {saved
           ? 'Cada marca aparece en el momento en que se puso.'
-          : 'Pausá, tocá cada animal una sola vez y avanzá hasta que entren los que todavía no contaste. Las marcas se ven un momento y después se ocultan, pero siguen sumando.'}
+          : auto
+            ? 'Recorré el video. Tocá una marca para sacarla, y tocá un animal sin marca para sumarlo.'
+            : 'Pausá, tocá cada animal una sola vez y avanzá hasta que entren los que todavía no contaste. Las marcas se ven un momento y después se ocultan, pero siguen sumando.'}
       </p>
       {problem && (
         <p className="notice error" role="alert">
           {problem}
         </p>
       )}
-      <div className="split">
-        <div className="stack">
-          <div className="film">
-            <div
-              className="trace"
-              style={
-                size
-                  ? {
-                      aspectRatio: `${size.w} / ${size.h}`,
-                      width: `min(100%, ${(56 * size.w) / size.h}vh)`,
-                    }
-                  : undefined
-              }
-              onClick={tap}
-            >
-              {src && (
-                <video
-                  ref={player}
-                  src={src}
-                  aria-label={`Video ${video.name}`}
-                  muted
-                  playsInline
-                  preload="auto"
-                  onLoadedMetadata={(e) => {
-                    const v = e.currentTarget;
-                    setSize({ w: v.videoWidth, h: v.videoHeight });
-                    if (Number.isFinite(v.duration)) setLength(v.duration);
-                  }}
-                  onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)}
-                  onSeeked={(e) => setAt(e.currentTarget.currentTime)}
-                  onPlay={() => setPlaying(true)}
-                  onPause={(e) => {
-                    setPlaying(false);
-                    setAt(e.currentTarget.currentTime);
-                  }}
-                  onError={() =>
-                    setProblem(
-                      'Este navegador no puede mostrar ese formato de video. Probá con otro navegador, o miralo aparte y escribí el total.',
-                    )
-                  }
+      <VideoStage
+        orgId={orgId}
+        video={video}
+        onTap={(p, { frame }) => {
+          if (saved || busy) return;
+          const near = marks
+            .map((m, i) => {
+              const q = place(m, p.t);
+              const far = q
+                ? Math.hypot(q.x - p.x, ((q.y - p.y) * frame.height) / frame.width)
+                : Infinity;
+              return { i, far };
+            })
+            .sort((a, b) => a.far - b.far)[0];
+          if (near && near.far < GRAB)
+            return change(
+              marks.filter((_, i) => i !== near.i),
+              p.t,
+            );
+          if (marks.length >= MAX_MARKS)
+            return setProblem('Llegaste al máximo de marcas de un conteo.');
+          change([...marks, p], p.t);
+        }}
+        draw={({ at, frame }) =>
+          marks.map((m, i) => {
+            const q = place(m, at);
+            return (
+              q && (
+                <circle
+                  key={i}
+                  cx={q.x * frame.width}
+                  cy={q.y * frame.height}
+                  r={Math.max(frame.width, frame.height) / 80}
+                  fill={color.surface}
+                  fillOpacity={0.35}
+                  stroke={color.surface}
+                  strokeWidth={frame.width / 260}
+                  strokeDasharray={m.auto ? frame.width / 130 : undefined}
                 />
-              )}
-              {size && (
-                <svg viewBox={`0 0 ${size.w} ${size.h}`} aria-hidden>
-                  {marks.map((m, i) =>
-                    Math.abs(m.t - at) > NEAR ? null : (
-                      <circle
-                        key={i}
-                        cx={m.x * size.w}
-                        cy={m.y * size.h}
-                        r={size.w / 90}
-                        fill={color.surface}
-                        fillOpacity={0.35}
-                        stroke={color.surface}
-                        strokeWidth={size.w / 260}
-                      />
-                    ),
-                  )}
-                </svg>
-              )}
-            </div>
-          </div>
-          <input
-            type="range"
-            aria-label="Momento del video"
-            min={0}
-            max={length || 1}
-            step={0.1}
-            value={Math.min(at, length || 1)}
-            disabled={!size}
-            onChange={(e) => jump(Number(e.target.value))}
-          />
-          <div className="row">
-            <button disabled={!size} onClick={toggle}>
-              {playing ? 'Pausar' : 'Reproducir'}
-            </button>
-            {JUMPS.map((j) => (
-              <button key={j} className="plain" disabled={!size} onClick={() => jump(at + j)}>
-                {j > 0 ? `+${j} s` : `−${-j} s`}
-              </button>
-            ))}
-            <span className="num soft">
-              {formatLength(at)} de {formatLength(length)}
-            </span>
-          </div>
-        </div>
-        <div className="stack">
-          <div>
-            <span className="figure num" aria-live="polite">
-              {total.toLocaleString('es-AR')}
-            </span>
-            <p className="soft">{total === 1 ? 'animal marcado' : 'animales marcados'}</p>
-          </div>
-          {!saved && (
-            <>
-              <button
-                className="plain"
-                disabled={marks.length === 0}
-                onClick={() => {
-                  jump(marks.at(-1)!.t);
-                  setMarks(marks.slice(0, -1));
-                }}
-              >
-                Deshacer la última marca
-              </button>
-              <button
-                className="primary"
-                disabled={marks.length === 0}
-                onClick={() => onCount(marks)}
-              >
-                Guardar conteo
-              </button>
-              <button className="plain" onClick={() => onCount(null)}>
-                Escribir el total
-              </button>
-            </>
-          )}
-          <button className="plain" onClick={onClose}>
-            Volver a las misiones
-          </button>
-        </div>
-      </div>
+              )
+            );
+          })
+        }
+        side={side}
+      />
     </section>
   );
 }

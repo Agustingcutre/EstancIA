@@ -26,6 +26,7 @@ Desplegar, crear infraestructura, contratar servicios, enviar WhatsApp, usar dat
 - `packages/forms`: formularios de operación sin interfaz, compartidos por la web y la app.
 - `packages/assistant`: interpreta frases y arma propuestas. Función pura: corre en el servidor y en el teléfono.
 - `packages/importer`: lee CSV y XLSX y revisa cada fila. No escribe.
+- `packages/vision`: recortes, movimiento de cámara y seguimiento para contar sobre video. Funciones puras; el modelo vive en `apps/web/vision`.
 - `packages/sync`: cola y copia local. `packages/api-client`: cliente tipado.
 - `apps/api`: servicios (`src/services`) y migraciones. `apps/web`: Next.js. `apps/mobile`: Expo.
 

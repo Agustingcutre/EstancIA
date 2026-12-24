@@ -1,0 +1,7 @@
+{
+  "name": "rf-detr-nano-coco-int8",
+  "file": "rf-detr-nano-coco-int8.onnx",
+  "input": 384,
+  "index": 21,
+  "threshold": 0.3
+}

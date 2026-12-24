@@ -993,7 +993,72 @@ dialog form,
   cursor: crosshair;
 }
 .film svg {
+  /* Las marcas se ven igual sobre un animal claro que sobre uno oscuro. */
+  filter: drop-shadow(0 0 1px var(--ink)) drop-shadow(0 0 2px var(--ink));
   pointer-events: none;
+}
+/* Pasos de una tarea, con el que sigue a la vista. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  counter-increment: step;
+}
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--sunken);
+  font-size: 13px;
+  font-weight: 640;
+}
+.steps li[data-done='true']::before {
+  content: '✓';
+  background: var(--good-tint);
+  color: var(--good);
+}
+.steps li[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.steps li[aria-current]::before {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.choices button {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  justify-items: start;
+  padding: 20px;
+  text-align: left;
+  white-space: normal;
+}
+.choices strong {
+  font-size: 18px;
+}
+.choices span {
+  font-weight: 400;
+  color: var(--ink-soft);
 }
 .missions {
   border-top: 1px solid var(--line);
