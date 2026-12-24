@@ -41,6 +41,7 @@ export const PERMISSIONS = [
   'purchase.write',
   'finance.read',
   'finance.write',
+  'document.write',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -111,12 +112,14 @@ const GRANTS: Record<Role, readonly Permission[]> = {
     'ration.write',
     'partner.write',
     'purchase.write',
+    'document.write',
     ...CATTLE_DAILY,
     ...FIELD_DAILY,
     ...CALENDAR,
   ],
   rider: [
     'farm.read',
+    'document.write',
     'stock.read',
     'stock.receive',
     'stock.consume',
@@ -127,6 +130,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
   ],
   veterinarian: [
     'farm.read',
+    'document.write',
     'stock.read',
     'stock.receive',
     'item.write',
@@ -143,6 +147,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
   ],
   agronomist: [
     'farm.read',
+    'document.write',
     'paddock.write',
     'stock.read',
     'stock.receive',
@@ -156,6 +161,7 @@ const GRANTS: Record<Role, readonly Permission[]> = {
   contractor: ['farm.read', 'task.read', 'task.complete'],
   accountant: [
     'farm.read',
+    'document.write',
     'stock.read',
     'cost.read',
     'audit.read',

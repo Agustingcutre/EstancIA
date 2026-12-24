@@ -325,3 +325,34 @@ test('costos: precio de referencia y presupuesto desde la app, y simular sin se�
   await page.getByRole('button', { name: 'Bajar Precio de la hacienda' }).click();
   await expect(page.getByText('−5 %')).toBeVisible();
 });
+
+test('papeles y reportes desde la app: guardar un PDF, abrirlo y leer el informe', async ({
+  page,
+}) => {
+  await prepare(page);
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Documentos' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Elegir PDF o imagen' }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: 'Guia de traslado.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 papel de prueba'),
+  });
+  await expect(page.getByLabel('Nombre')).toHaveValue('Guia de traslado');
+  await page.getByRole('button', { name: 'Guía o documento de tránsito' }).click();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('Guia de traslado', { exact: true })).toBeVisible();
+  const file = page.context().waitForEvent('response', (r) => r.url().includes('/v1/files/'));
+  await page.getByRole('button', { name: 'Abrir Guia de traslado' }).click();
+  expect((await file).status()).toBe(200);
+
+  await tab(page, 'Asistente');
+  await page.getByLabel('Mensaje').fill('mostrame el informe de este año');
+  await page.getByLabel('Mensaje').press('Enter');
+  await page.getByRole('button', { name: 'Abrir el informe' }).click();
+  await expect(page.getByText('Movimiento de hacienda')).toBeVisible();
+  await expect(page.getByText(/Ingresos: 80 .* Al cierre: 80/).first()).toBeVisible();
+});

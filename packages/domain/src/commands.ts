@@ -83,6 +83,7 @@ import {
 import { rainRecordSchema } from './rain.ts';
 import { stockCountSchema, stockMinimumSchema, stockTransferSchema } from './storage.ts';
 import { supplyConsumeSchema, supplyReceiveSchema } from './supplies.ts';
+import { documentAddSchema } from './documents.ts';
 import type { Permission } from './permissions.ts';
 
 /** Decimales como texto: nunca pasan por coma flotante antes de llegar a la base. */
@@ -205,6 +206,7 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('asset.create', assetCreateSchema),
   command('asset.retire', assetRetireSchema),
   command('budget.set', budgetSetSchema),
+  command('document.add', documentAddSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
@@ -286,6 +288,7 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'asset.create': 'finance.write',
   'asset.retire': 'finance.write',
   'budget.set': 'finance.write',
+  'document.add': 'document.write',
 };
 
 export const commandEnvelopeSchema = z.strictObject({

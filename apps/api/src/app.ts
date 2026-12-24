@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -19,6 +20,10 @@ import {
   historySchema,
   costEntrySchema,
   journalSchema,
+  MAX_FILE_BYTES,
+  reportQuerySchema,
+  reportSchema,
+  uploadedFileSchema,
   taxBillSchema,
   inviteSchema,
   memberSchema,
@@ -37,6 +42,9 @@ import * as org from './services/organization.ts';
 import { listNotifications, markRead } from './services/calendar.ts';
 import { executeCommand } from './services/commands.ts';
 import { listEntries } from './services/costs.ts';
+import { linkDocument, openDocument, uploadFile } from './services/documents.ts';
+import { buildReport } from './services/report.ts';
+import { createFileStore, type FileStore } from './files.ts';
 import { listJournal, listTaxBills } from './services/finance.ts';
 import { listHistory } from './services/history.ts';
 import { listMovements } from './services/stock.ts';
@@ -50,6 +58,7 @@ export interface AppDeps {
   db: Database;
   interpreter?: Interpreter;
   transcriber?: Transcriber;
+  files?: FileStore;
   log?: (line: Record<string, unknown>) => void;
 }
 
@@ -73,16 +82,22 @@ function limiter(max: number, windowMs: number) {
   };
 }
 
+const OPEN_FILE = '/v1/files/';
+
 export function createApp({
   config,
   db,
   interpreter = rulesInterpreter,
   transcriber = createTranscriber(config),
+  files = createFileStore(config),
   log = (line) => console.log(JSON.stringify(line)),
 }: AppDeps) {
   const app = new OpenAPIHono<Env>();
   const auth = createAuth(config);
   const assistantLimit = limiter(60, 60_000);
+  const uploadLimit = limiter(60, 60_000);
+  const fileSecret =
+    config.FILES_SECRET ?? config.AUTH_DEV_SECRET ?? randomBytes(32).toString('hex');
 
   app.use('*', async (c, next) => {
     const start = performance.now();
@@ -95,13 +110,14 @@ export function createApp({
     log({
       requestId: c.get('requestId'),
       method: c.req.method,
-      path: c.req.path,
+      // El enlace a un papel es una llave por unos minutos: no queda escrito.
+      path: c.req.path.startsWith(OPEN_FILE) ? OPEN_FILE : c.req.path,
       status: c.res.status,
       ms: Math.round(performance.now() - start),
     });
   });
   app.use('*', async (c, next) =>
-    c.req.path.endsWith('/assistant/audio')
+    c.req.path.endsWith('/assistant/audio') || c.req.path.endsWith('/files')
       ? next()
       : bodyLimit({
           maxSize: 512 * 1024,
@@ -203,6 +219,19 @@ export function createApp({
       return c.json(spec.response.parse(await handler(c, body)) as object);
     });
   }
+  /** Cuerpo binario con tope: se corta al pasarse, sin confiar en lo que declara el cliente. */
+  const binary = async (c: Context<Env>, max: number, tooLarge: string) => {
+    const over = () => new DomainError('too_large', tooLarge);
+    if (Number(c.req.header('content-length') ?? 0) > max) throw over();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of c.req.raw.body ?? []) {
+      size += chunk.length;
+      if (size > max) throw over();
+      chunks.push(chunk);
+    }
+    return new Uint8Array(Buffer.concat(chunks));
+  };
   const uuidParam = (c: Context<Env>, name: string) => {
     const parsed = z.uuid().safeParse(c.req.param(name));
     if (!parsed.success) throw new DomainError('not_found', 'No encontré lo que buscás');
@@ -231,9 +260,13 @@ export function createApp({
     {
       summary: 'Qué integraciones están configuradas',
       public: true,
-      response: z.object({ devLogin: z.boolean(), speech: z.boolean() }),
+      response: z.object({ devLogin: z.boolean(), speech: z.boolean(), files: z.boolean() }),
     },
-    async () => ({ devLogin: auth.issueDevToken !== undefined, speech: transcriber.configured }),
+    async () => ({
+      devLogin: auth.issueDevToken !== undefined,
+      speech: transcriber.configured,
+      files: files.configured,
+    }),
   );
   if (auth.issueDevToken) {
     const issue = auth.issueDevToken;
@@ -320,6 +353,18 @@ export function createApp({
     `${o}/tax-bills/{month}`,
     { summary: 'Facturas de un mes con su IVA', response: z.array(taxBillSchema) },
     (c) => member(c, (ctx) => listTaxBills(ctx, c.req.param('month') ?? '')),
+  );
+  route(
+    'get',
+    `${o}/farms/{farmId}/report`,
+    {
+      summary: 'Informe de un campo por meses, según lo que el rol puede ver',
+      response: reportSchema,
+    },
+    (c) =>
+      member(c, (ctx) =>
+        buildReport(ctx, uuidParam(c, 'farmId'), reportQuerySchema.parse(c.req.query())),
+      ),
   );
   route(
     'get',
@@ -434,22 +479,42 @@ export function createApp({
     async (c) => {
       assistantLimit(c.get('userId'));
       await member(c, async (ctx) => ctx.require('farm.read'));
-      if (Number(c.req.header('content-length') ?? 0) > MAX_AUDIO_BYTES)
-        throw new DomainError('too_large', 'El audio es demasiado largo');
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      for await (const chunk of c.req.raw.body ?? []) {
-        size += chunk.length;
-        if (size > MAX_AUDIO_BYTES)
-          throw new DomainError('too_large', 'El audio es demasiado largo');
-        chunks.push(chunk);
-      }
-      const bytes = new Uint8Array(Buffer.concat(chunks));
+      const bytes = await binary(c, MAX_AUDIO_BYTES, 'El audio es demasiado largo');
       const type = sniffAudio(bytes);
       if (!type) throw new DomainError('validation', 'El archivo no es un audio reconocible');
       return { transcript: await transcriber.transcribe(bytes, type.mime) };
     },
   );
+  route(
+    'post',
+    `${o}/files`,
+    {
+      summary: 'Subir un PDF o una foto (cuerpo binario). Se guarda con la operación document.add.',
+      response: uploadedFileSchema,
+    },
+    async (c) => {
+      uploadLimit(c.get('userId'));
+      await member(c, async (ctx) => ctx.require('document.write'));
+      const bytes = await binary(c, MAX_FILE_BYTES, 'El archivo pesa más de 10 MB. No lo guardé.');
+      return uploadFile(db, files, c.get('userId'), uuidParam(c, 'orgId'), bytes);
+    },
+  );
+  route(
+    'post',
+    `${o}/documents/{documentId}/link`,
+    {
+      summary: 'Enlace para abrir un papel durante unos minutos',
+      response: z.object({ token: z.string(), expiresAt: z.string() }),
+    },
+    (c) => member(c, (ctx) => linkDocument(ctx, fileSecret, uuidParam(c, 'documentId'))),
+  );
+  app.get(`${OPEN_FILE}:token`, async (c) => {
+    const f = await openDocument(db, files, fileSecret, c.req.param('token'));
+    c.header('content-type', f.type);
+    c.header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`);
+    c.header('referrer-policy', 'no-referrer');
+    return c.body(f.bytes);
+  });
   route(
     'post',
     `${o}/proposals/{proposalId}/confirm`,

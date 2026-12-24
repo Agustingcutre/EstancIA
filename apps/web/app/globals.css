@@ -1181,3 +1181,73 @@ dialog form,
   background: none;
   accent-color: var(--brand);
 }
+
+/* Reportes: en papel va solo el informe, sin la navegación. */
+.only-print {
+  display: none;
+}
+tr.total td {
+  font-weight: 600;
+  border-bottom: 0;
+}
+.report {
+  gap: 12px;
+}
+.filters input[type='search'] {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+.check input {
+  flex-shrink: 0;
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  .only-print {
+    display: block;
+  }
+  .side,
+  .top,
+  .tabs,
+  .filters,
+  .assistant,
+  .no-print,
+  .notice,
+  main button {
+    display: none !important;
+  }
+  body {
+    background: none;
+  }
+  .shell {
+    display: block;
+  }
+  main {
+    padding: 0;
+    max-width: none;
+  }
+  .scroll {
+    overflow: visible;
+  }
+  .report {
+    display: block;
+    margin-bottom: 8mm;
+  }
+  .report table {
+    font-size: 12px;
+  }
+  .report th {
+    font-size: 11px;
+  }
+  .report th,
+  .report td {
+    padding: 6px 8px 6px 0;
+  }
+  .report h2 {
+    break-after: avoid;
+  }
+  .report tr {
+    break-inside: avoid;
+  }
+}

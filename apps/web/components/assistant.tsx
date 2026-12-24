@@ -1,7 +1,8 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Microphone, X } from '@phosphor-icons/react';
-import { decisionOf, type AssistantResponse, type Draft } from '@estancia/domain';
+import { decisionOf, type AssistantResponse, type Draft, type OpenScreen } from '@estancia/domain';
 import { api, messageOf } from '@/lib/api';
 import { useOrg } from '@/lib/org';
 import { canDictate, listen, readyToListen, speak, type Listening } from '@/lib/speech';
@@ -24,6 +25,9 @@ const EXAMPLES = [
   'Agendá el service del tractor para el lunes',
   'Agregá 20 rollos de alfalfa al galpón norte',
 ];
+
+const hrefOf = (orgId: string, { screen, from, to }: OpenScreen) =>
+  `/o/${orgId}/${screen}${from && to ? `?${new URLSearchParams({ from, to })}` : ''}`;
 
 export function Assistant({ onClose, first }: { onClose: () => void; first?: string }) {
   const { orgId, farm, refresh } = useOrg();
@@ -267,6 +271,11 @@ export function Assistant({ onClose, first }: { onClose: () => void; first?: str
                     </button>
                   ))}
                 </div>
+              )}
+              {e.reply?.kind === 'answer' && e.reply.open && (
+                <Link className="button" href={hrefOf(orgId, e.reply.open)}>
+                  Abrir {e.reply.open.screen === 'documentos' ? 'Documentos' : 'el informe'}
+                </Link>
               )}
               {!e.closed && e.reply?.kind === 'proposal' && (
                 <div className="row">

@@ -98,6 +98,7 @@ const SOURCE: Record<Task['source'], string> = {
   machinery: 'Sale de un mantenimiento programado',
   farm_work: 'Sale de una labor planificada',
   grazing: 'Sale de los días de pastoreo del potrero',
+  document: 'Sale del vencimiento de un papel guardado',
   finance: 'Sale del vencimiento de una factura',
   stock: 'Sale del vencimiento cargado en el inventario',
 };

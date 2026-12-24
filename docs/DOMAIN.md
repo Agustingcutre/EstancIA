@@ -201,6 +201,13 @@ Los controles con dron se alimentarán solos cuando exista ese módulo.
 | Anular registros                       |   ✓   |   ✓    |    ✓    |         |  ✓   |   ✓    |          |    ✓     |         |
 | Proveedores y compradores              |   ✓   |   ✓    |    ✓    |         |      |        |          |    ✓     |         |
 | Pedidos y recepción                    |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
+| Guardar papeles                        |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |          |    ✓     |         |
 | Ver y cargar finanzas                  |   ✓   |   ✓    |         |         |      |        |          |    ✓     |         |
 
 Además, cada persona puede quedar limitada a algunos campos. En ese caso no ve finanzas, y los importes no aparecen en la historia ni en la auditoría. Anular exige también el permiso del módulo que cargó el registro.
+
+## Documentos y reportes
+
+- Un papel tiene un tipo, y el tipo decide quién lo ve. Facturas, contratos e impuestos, y todo lo adjunto a una factura, exigen finanzas de toda la organización.
+- Puede adjuntarse a un rodeo, animal, máquina, cultivo o factura del mismo campo. Si vence, crea una tarea en el calendario. Anularlo saca las dos cosas; el archivo se conserva.
+- Un reporte es una lectura por meses enteros: no guarda nada, no cuenta lo anulado y trae solo las partes que el rol ve en pantalla.

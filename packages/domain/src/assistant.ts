@@ -76,6 +76,9 @@ export const TOOLS = [
   'asset.create',
   'asset.retire',
   'budget.set',
+  'document.query',
+  'document.add',
+  'report.open',
 ] as const;
 export type Tool = (typeof TOOLS)[number];
 
@@ -107,6 +110,14 @@ export const proposalSchema = z.object({
   expiresAt: z.string(),
 });
 
+/** Pantalla donde sigue lo que se pidió. La persona la abre con un botón. */
+export const openSchema = z.object({
+  screen: z.enum(['documentos', 'reportes']),
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+export type OpenScreen = z.infer<typeof openSchema>;
+
 export const assistantResponseSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('question'),
@@ -115,7 +126,12 @@ export const assistantResponseSchema = z.discriminatedUnion('kind', [
     draft: draftSchema,
   }),
   z.object({ kind: z.literal('proposal'), text: z.string(), proposal: proposalSchema }),
-  z.object({ kind: z.literal('answer'), text: z.string(), sources: z.array(stockSchema) }),
+  z.object({
+    kind: z.literal('answer'),
+    text: z.string(),
+    sources: z.array(stockSchema),
+    open: openSchema.optional(),
+  }),
   z.object({ kind: z.literal('declined'), text: z.string() }),
 ]);
 export type AssistantResponse = z.infer<typeof assistantResponseSchema>;

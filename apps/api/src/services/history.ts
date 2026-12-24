@@ -63,6 +63,7 @@ const REVERSIBLE: readonly CommandType[] = [
   'asset.create',
   'asset.retire',
   'budget.set',
+  'document.add',
 ];
 const SHOWN = [
   ...REVERSIBLE,
@@ -132,7 +133,7 @@ export function hidesMoney(ctx: TenantContext) {
 export async function listHistory(ctx: TenantContext, farmId: string): Promise<HistoryEntry[]> {
   // Cada quien ve la historia de los módulos que puede ver.
   const sees = (type: string) =>
-    type.startsWith('rain')
+    type.startsWith('rain') || type.startsWith('document')
       ? true
       : type.startsWith('purchase') || type.startsWith('stock') || type.startsWith('partner')
         ? can(ctx.role, 'stock.read')

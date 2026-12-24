@@ -4,28 +4,28 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 
 ## Fase 1
 
-| Requisito                                   | Entidad               | API o herramienta de voz | Pantalla        | Prueba                                 | Estado                                 |
-| ------------------------------------------- | --------------------- | ------------------------ | --------------- | -------------------------------------- | -------------------------------------- |
-| Multiempresa y aislamiento                  | Organization, Company | todas                    | Empezar         | `platform.test.ts`                     | probado                                |
-| Roles, alcance por campo, revocación        | Membership            | `members`, `invitations` | Equipo          | `platform.test.ts`, `web.spec.ts`      | probado                                |
-| Ingreso con contraseña y MFA                | AppUser               | token Supabase           | Ingresar        |                                        | bloqueado: cuenta                      |
-| Campos y archivo excepcional                | Farm                  | `farms`                  | Hoy, Equipo     | `platform.test.ts`                     | probado                                |
-| Potreros: dibujo, GeoJSON, superficie       | Paddock               | `paddocks`               | Mapa            | `platform.test.ts`, `web.spec.ts`      | probado                                |
-| Importar plano por foto, KML/KMZ, exportar  | Paddock               |                          |                 |                                        | pendiente                              |
-| Imagen satelital                            |                       |                          | Mapa            |                                        | bloqueado: proveedor                   |
-| Catálogo tipado                             | Item                  | `items`                  | Inventario      | `stock.test.ts`, `domain.test.ts`      | probado                                |
-| Rollos: entrada, salida, corrección         | StockMovement         | `commands`, asistente    | Inventario, app | `stock.test.ts`, `web.spec.ts`         | probado                                |
-| Auditoría inmutable                         | DomainEvent           | `audit`                  | Auditoría       | `platform.test.ts`                     | probado                                |
-| Outbox y procesos asíncronos                | Outbox                |                          |                 |                                        | iniciado: se escribe, nadie la consume |
-| Asistente por texto                         | Proposal              | `assistant/messages`     | Asistente       | `interpret.test.ts`, `web.spec.ts`     | probado                                |
-| Dictado en la web                           |                       | navegador                | Asistente       | `web.spec.ts` con dictado simulado     | probado sin audio real                 |
-| Dictado nativo en la app, con y sin señal   |                       | teléfono                 | Asistente, Más  | compila                                | bloqueado: teléfono                    |
-| Transcripción por proveedor (respaldo)      |                       | `assistant/audio`        | Asistente       | `stock.test.ts` con servidor simulado  | bloqueado: proveedor                   |
-| App sin conexión                            | cola local            | `sync`, `commands`       | App             | `offline.test.ts`, `app-movil.spec.ts` | probado en navegador                   |
-| App en Android y iPhone, cifrado, micrófono |                       |                          | App             | compila                                | bloqueado: teléfono                    |
-| Archivos privados                           | Document              |                          |                 |                                        | bloqueado: cuenta                      |
-| Sistema de diseño                           |                       |                          | todas           | `design.test.ts`, revisión visual      | probado: contraste                     |
-| Accesibilidad AA                            |                       |                          | todas           |                                        | iniciado: falta auditoría              |
+| Requisito                                   | Entidad               | API o herramienta de voz | Pantalla               | Prueba                                 | Estado                                                            |
+| ------------------------------------------- | --------------------- | ------------------------ | ---------------------- | -------------------------------------- | ----------------------------------------------------------------- |
+| Multiempresa y aislamiento                  | Organization, Company | todas                    | Empezar                | `platform.test.ts`                     | probado                                                           |
+| Roles, alcance por campo, revocación        | Membership            | `members`, `invitations` | Equipo                 | `platform.test.ts`, `web.spec.ts`      | probado                                                           |
+| Ingreso con contraseña y MFA                | AppUser               | token Supabase           | Ingresar               |                                        | bloqueado: cuenta                                                 |
+| Campos y archivo excepcional                | Farm                  | `farms`                  | Hoy, Equipo            | `platform.test.ts`                     | probado                                                           |
+| Potreros: dibujo, GeoJSON, superficie       | Paddock               | `paddocks`               | Mapa                   | `platform.test.ts`, `web.spec.ts`      | probado                                                           |
+| Importar plano por foto, KML/KMZ, exportar  | Paddock               |                          |                        |                                        | pendiente                                                         |
+| Imagen satelital                            |                       |                          | Mapa                   |                                        | bloqueado: proveedor                                              |
+| Catálogo tipado                             | Item                  | `items`                  | Inventario             | `stock.test.ts`, `domain.test.ts`      | probado                                                           |
+| Rollos: entrada, salida, corrección         | StockMovement         | `commands`, asistente    | Inventario, app        | `stock.test.ts`, `web.spec.ts`         | probado                                                           |
+| Auditoría inmutable                         | DomainEvent           | `audit`                  | Auditoría              | `platform.test.ts`                     | probado                                                           |
+| Outbox y procesos asíncronos                | Outbox                |                          |                        |                                        | iniciado: se escribe, nadie la consume                            |
+| Asistente por texto                         | Proposal              | `assistant/messages`     | Asistente              | `interpret.test.ts`, `web.spec.ts`     | probado                                                           |
+| Dictado en la web                           |                       | navegador                | Asistente              | `web.spec.ts` con dictado simulado     | probado sin audio real                                            |
+| Dictado nativo en la app, con y sin señal   |                       | teléfono                 | Asistente, Más         | compila                                | bloqueado: teléfono                                               |
+| Transcripción por proveedor (respaldo)      |                       | `assistant/audio`        | Asistente              | `stock.test.ts` con servidor simulado  | bloqueado: proveedor                                              |
+| App sin conexión                            | cola local            | `sync`, `commands`       | App                    | `offline.test.ts`, `app-movil.spec.ts` | probado en navegador                                              |
+| App en Android y iPhone, cifrado, micrófono |                       |                          | App                    | compila                                | bloqueado: teléfono                                               |
+| Archivos privados                           | Document              | `files`, `documents`     | Documentos (web y app) | `documents.test.ts`                    | probado con carpeta local; Supabase Storage: bloqueado por cuenta |
+| Sistema de diseño                           |                       |                          | todas                  | `design.test.ts`, revisión visual      | probado: contraste                                                |
+| Accesibilidad AA                            |                       |                          | todas                  |                                        | iniciado: falta auditoría                                         |
 
 ## Fase 2: hacienda, sanidad y calendario
 
@@ -113,7 +113,7 @@ Pruebas: motor y permisos en `apps/api/test/costs.test.ts`, voz en `packages/ass
 | 5.5     | Estimación de peso                                                                                     |  3   |     5+     | bloqueado: pesadas con imágenes |
 | 5.7     | Cotizaciones de proveedores, notas de crédito, anticipos                                               |  4   |     3      | pendiente                       |
 | 5.10    | Transporte, liquidaciones y reservas de venta                                                          |  4   |    3-4     | pendiente                       |
-| 5.12    | Documentos, notificaciones, reportes                                                                   |  4   |     2      | pendiente                       |
+| 5.12    | Documentos y reportes: hechos. Envío automático por correo o WhatsApp: bloqueado por proveedor         |  4   |     2      | parcial                         |
 | 6       | WhatsApp                                                                                               |  4   |     3      | bloqueado: cuenta               |
 | 5.11    | Cheques, conciliación bancaria, cierre de períodos, plan de cuentas propio, retenciones y percepciones |  5   |     5      | pendiente                       |
 | 5.10    | Marketplace y fletes                                                                                   |  5   |    3-4     | pendiente                       |

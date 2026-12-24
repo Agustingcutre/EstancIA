@@ -367,3 +367,58 @@ test('costos: un gasto se imputa solo, se corrige, se compara, se simula y se pr
   await page.getByRole('link', { name: 'Hoy' }).click();
   await expect(page.getByText(/te pasaste del presupuesto en personal/)).toBeVisible();
 });
+
+const PDF = Buffer.from('%PDF-1.4 papel de prueba');
+test('papeles y reportes: se sube, vence en el calendario, se abre, se pregunta y se informa', async ({
+  page,
+}) => {
+  await ranch(page);
+  await herd(page);
+  await page.getByRole('link', { name: 'Documentos' }).click();
+  const input = page.getByLabel('Archivo');
+  await input.setInputFiles({ name: 'falso.pdf', mimeType: 'application/pdf', buffer: Buffer.from('no soy un pdf') }); // prettier-ignore
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Subí un PDF o una foto');
+  await input.setInputFiles({ name: 'Poliza_tractor.pdf', mimeType: 'application/pdf', buffer: PDF }); // prettier-ignore
+  const form = page.getByRole('dialog');
+  await expect(form.getByLabel('Nombre')).toHaveValue('Poliza tractor');
+  await form.getByRole('button', { name: 'Guardar' }).click();
+  await expect(form.getByRole('alert')).toContainText('Elegí el tipo');
+  await form.getByLabel('Tipo').selectOption({ label: 'Seguro' });
+  const due = new Date(Date.now() + 5 * 864e5).toLocaleDateString('en-CA');
+  await form.getByLabel('Vence').fill(due);
+  await form.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('heading', { name: 'Poliza tractor' })).toBeVisible();
+  const popup = page.waitForEvent('popup');
+  const file = page.context().waitForEvent('response', (r) => r.url().includes('/api/files/'));
+  await page.getByRole('button', { name: 'Abrir' }).click();
+  const got = await file;
+  expect(got.status()).toBe(200);
+  expect(got.headers()['content-type']).toBe('application/pdf');
+  await (await popup).close();
+  const stale = await page.request.get('/api/files/nada.nada');
+  expect(stale.status()).toBe(404);
+
+  await page.getByRole('link', { name: 'Calendario' }).click();
+  await expect(page.getByText('Vence Poliza tractor').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  const say = async (what: string) => {
+    await box.getByLabel('Mensaje').fill(what);
+    await box.getByRole('button', { name: 'Enviar' }).click();
+  };
+  await say('¿Cuándo vence el seguro del tractor?');
+  await expect(box.getByText(/Poliza tractor, vence/)).toBeVisible();
+  await say('Mostrame el informe de este mes');
+  await box.getByRole('link', { name: 'Abrir el informe' }).click();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(page.getByRole('heading', { name: 'Movimiento de hacienda' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /^Vacas 0 10 0 0 0 0 10/ })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Bajar planilla' }).first().click();
+  expect((await download).suggestedFilename()).toMatch(/^cattle-\d{4}-\d{2}\.csv$/);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('heading', { name: 'Movimiento de hacienda' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Principal' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Imprimir o guardar PDF' })).toBeHidden();
+});

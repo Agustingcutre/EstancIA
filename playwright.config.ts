@@ -39,6 +39,7 @@ export default defineConfig({
         DATABASE_URL,
         AUTH_MODE: 'dev',
         AUTH_DEV_SECRET: 'solo-para-pruebas-automaticas-12345678',
+        FILES_DIR: 'test-results/archivos',
       },
     },
     {

@@ -42,7 +42,7 @@ import { activeFarm, getHerd, notFuture, standing } from './livestock.ts';
 import { wholeOrg } from './organization.ts';
 
 /** Cuánta historia viaja al teléfono. El detalle completo se pide aparte. */
-const HISTORY = 36;
+export const ECONOMICS_MONTHS = 36;
 
 type Raw = Omit<CostEntry, 'amount' | 'excluded' | 'corrected'> & { amount: number | null };
 type Entry = Omit<CostEntry, 'amount'> & { amount: number | null };
@@ -628,7 +628,7 @@ export async function getEconomics(ctx: TenantContext, costs: StockCosts): Promi
   const { tx } = ctx;
   const { rates } = costs;
   const now = await today(ctx);
-  const from = addMonths(now.slice(0, 7), 1 - HISTORY);
+  const from = addMonths(now.slice(0, 7), 1 - ECONOMICS_MONTHS);
   const cattle = await cattleMoves(ctx);
   const book = await costBook(ctx, costs, cattle);
   const month = (on: string) => on.slice(0, 7);

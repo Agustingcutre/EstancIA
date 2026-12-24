@@ -583,6 +583,40 @@ if (me.organizations.some((o) => o.isDemo)) {
     currency: 'USD',
     capitalRate: '4',
   });
+  // Papeles inventados: el propio PDF dice que es de demostración.
+  const page = 'BT /F1 18 Tf 60 760 Td (Documento de demostracion, sin validez) Tj ET';
+  const pdf = `%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj
+4 0 obj<</Length ${page.length}>>stream
+${page}
+endstream endobj
+5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj
+trailer<</Root 1 0 R>>`;
+  if (config.FILES_DIR)
+    for (const [kind, name, expires, machineId] of [
+      ['insurance', 'Póliza de la camioneta (demo)', 20, truck],
+      ['license', 'VTV de la camioneta (demo)', -9, truck],
+      ['health', 'Análisis de agua del bajo (demo)', null, null],
+      ['contract', 'Contrato de pastaje (demo)', 95, null],
+    ] as const) {
+      const r = await app.request(`/v1${o}/files`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+        body: pdf,
+      });
+      const { fileId } = (await r.json()) as { fileId: string };
+      await send('document.add', {
+        farmId,
+        fileId,
+        kind,
+        name,
+        issuedOn: on(-120),
+        ...(expires === null ? {} : { expiresOn: on(expires) }),
+        ...(machineId ? { link: { kind: 'machine', id: machineId } } : {}),
+      });
+    }
   await db.raiseAlerts();
   const admin = new pg.Client({ connectionString: ownerUrl });
   await admin.connect();

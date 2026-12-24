@@ -28,6 +28,7 @@ import {
   StorageScreen,
 } from './fieldwork';
 import { CostsScreen, type CostView } from './costs';
+import { DocumentsScreen, ReportsScreen, type Period } from './documents';
 import { MoneyScreen, OrdersScreen } from './money';
 import { Form } from './Form';
 import { Icon } from './icons';
@@ -188,6 +189,8 @@ const MODULES = [
   ['Pedidos', 'stock.read'],
   ['Finanzas', 'finance.read'],
   ['Costos', 'finance.read'],
+  ['Documentos', 'farm.read'],
+  ['Reportes', 'farm.read'],
 ] as const;
 type Inner = (typeof MODULES)[number][0] | 'Pendientes';
 
@@ -257,6 +260,8 @@ function Main() {
   const [form, setForm] = useState<{ name: ActionName; preset: Values } | null>(null);
   // Vive acá para volver a la misma vista después de guardar un formulario.
   const [costView, setCostView] = useState<CostView>('Resumen');
+  /** El período que pidió el asistente. */
+  const [period, setPeriod] = useState<Period | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [again, setAgain] = useState(false);
@@ -349,6 +354,8 @@ function Main() {
     if (screen === 'Pedidos') return <OrdersScreen act={act} />;
     if (screen === 'Finanzas') return <MoneyScreen act={act} />;
     if (screen === 'Costos') return <CostsScreen act={act} view={costView} setView={setCostView} />;
+    if (screen === 'Documentos') return <DocumentsScreen act={act} />;
+    if (screen === 'Reportes') return <ReportsScreen start={period} />;
     if (screen === 'Sanidad') return <Health act={act} onOpen={open} />;
     return <Today act={act} onOpen={open} onTalk={() => go('Asistente')} />;
   };
@@ -366,7 +373,13 @@ function Main() {
           }}
         />
       ) : screen === 'Asistente' && data ? (
-        <Assistant key={farm?.id} />
+        <Assistant
+          key={farm?.id}
+          onGo={({ screen: to, from, to: end }) => {
+            setPeriod(from && end ? { from, to: end } : null);
+            go(to === 'documentos' ? 'Documentos' : 'Reportes');
+          }}
+        />
       ) : (
         <ScrollView
           ref={scroll}

@@ -1,4 +1,5 @@
 import { economicsSchema } from './costs.ts';
+import { documentSchema } from './documents.ts';
 import { minimumSchema } from './storage.ts';
 import { z } from 'zod';
 import { planningSettingsSchema, taskSchema } from './calendar.ts';
@@ -260,6 +261,7 @@ export const snapshotSchema = z.object({
   finance: financeSchema.nullable(),
   /** Costos y rentabilidad. Mismo alcance que las finanzas. */
   economics: economicsSchema.nullable(),
+  documents: z.array(documentSchema),
   reproduction: z.array(reproStatusSchema),
   tasks: z.array(taskSchema),
   people: z.array(personSchema),

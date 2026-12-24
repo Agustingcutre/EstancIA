@@ -46,14 +46,17 @@ Negaciones, dudas ("no sé si"), planes dichos como hechos, dos operaciones junt
 
 Probadas contra los datos demo el 23/12/2026.
 
-| Frase                                                                                | Hoy                                                                                   |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Agregá 20 rollos… · Pasé 120 novillitos… · Vacunamos 80 vaquillonas… · Tacto de 150… | Completas                                                                             |
-| Vendimos 40 terneros                                                                 | Registra la salida de hacienda. La factura de venta se carga aparte, desde esa salida |
-| Corregí la pesada…                                                                   | Completa. Si hay varias pesadas, pregunta cuál                                        |
-| ¿Cuánto llovió…?                                                                     | Completa, con lo cargado a mano                                                       |
-| ¿Cuánto gastamos…?                                                                   | Completa, según lo facturado y los gastos cargados                                    |
-| Cargá el video de dron… · ¿Cuántas cabezas contó el dron…?                           | Dice que ese módulo no está y no guarda nada                                          |
+| Frase                                                                                | Hoy                                                                                     |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Agregá 20 rollos… · Pasé 120 novillitos… · Vacunamos 80 vaquillonas… · Tacto de 150… | Completas                                                                               |
+| Vendimos 40 terneros                                                                 | Registra la salida de hacienda. La factura de venta se carga aparte, desde esa salida   |
+| Corregí la pesada…                                                                   | Completa. Si hay varias pesadas, pregunta cuál                                          |
+| ¿Cuánto llovió…?                                                                     | Completa, con lo cargado a mano                                                         |
+| ¿Cuánto gastamos…?                                                                   | Completa, según lo facturado y los gastos cargados                                      |
+| Cargá el video de dron… · ¿Cuántas cabezas contó el dron…?                           | Dice que ese módulo no está y no guarda nada                                            |
+| ¿Cuándo vence el seguro del tractor? · ¿Qué papeles vencen?                          | Completa, sobre los papeles que el rol puede ver                                        |
+| Guardá la póliza…                                                                    | Lleva a Documentos: el archivo se elige en pantalla y aclara que todavía no guardó nada |
+| Mostrame el informe del mes pasado                                                   | Abre Reportes en ese período. No lo envía solo: falta proveedor                         |
 
 ## Siguiente paso
 

@@ -20,6 +20,7 @@ const ctx: AssistantContext = {
   ],
   data: {
     farmId: id(9),
+    documents: [],
     supplies: [],
     veterinary: [],
     paddocks: [],

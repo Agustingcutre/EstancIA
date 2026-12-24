@@ -14,6 +14,7 @@ import * as t from '../schema.ts';
 import * as calendar from './calendar.ts';
 import * as chute from './chute.ts';
 import * as costs from './costs.ts';
+import { addDocument } from './documents.ts';
 import * as farming from './farming.ts';
 import * as finance from './finance.ts';
 import * as storage from './storage.ts';
@@ -40,6 +41,7 @@ const HANDLERS: Handlers = {
   'forage.consume': (run, p) => stock.moveStock(run, 'forage.consume', p),
   'stock.reverse': stock.reverse,
   'vet.receive': stock.receiveVeterinary,
+  'document.add': addDocument,
   'herd.create': livestock.createHerd,
   'cattle.enter': livestock.enter,
   'cattle.exit': livestock.exit,

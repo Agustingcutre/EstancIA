@@ -14,5 +14,6 @@ coverage/
 test-results/
 playwright-report/
 *.log
+.archivos/
 .DS_Store
 apps/web/public/maplibre-gl-worker.mjs

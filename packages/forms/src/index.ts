@@ -80,6 +80,7 @@ export function describe(spec: FormSpec, values: Values): string {
   return `${spec.title}. ${parts.join('; ')}`;
 }
 
+export { linkName, nameOf } from './documents.ts';
 export { fromPlan } from './field.ts';
 export { specs, type ActionName } from './specs.ts';
 export { recordFor, taskFacts, taskGroups } from './tasks.ts';

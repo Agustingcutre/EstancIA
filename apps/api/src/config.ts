@@ -8,6 +8,12 @@ const schema = z
     AUTH_MODE: z.enum(['dev', 'supabase']),
     AUTH_DEV_SECRET: z.string().min(32).optional(),
     SUPABASE_URL: z.url().optional(),
+    /** Archivos: una carpeta del servidor, o un balde privado de Supabase. */
+    FILES_DIR: z.string().optional(),
+    FILES_BUCKET: z.string().optional(),
+    SUPABASE_SERVICE_KEY: z.string().optional(),
+    /** Firma los enlaces temporales. En desarrollo se usa la clave de ingreso. */
+    FILES_SECRET: z.string().min(32).optional(),
     STT_URL: z.url().optional(),
     STT_API_KEY: z.string().optional(),
     STT_MODEL: z.string().optional(),
@@ -17,6 +23,10 @@ const schema = z
       ctx.addIssue({ code: 'custom', message: 'AUTH_MODE=dev no se permite en producción' });
     if (c.AUTH_MODE === 'dev' && !c.AUTH_DEV_SECRET)
       ctx.addIssue({ code: 'custom', message: 'Falta AUTH_DEV_SECRET' });
+    if ((c.FILES_DIR || c.FILES_BUCKET) && !c.FILES_SECRET && !c.AUTH_DEV_SECRET)
+      ctx.addIssue({ code: 'custom', message: 'Falta FILES_SECRET' });
+    if (c.FILES_BUCKET && !(c.SUPABASE_URL && c.SUPABASE_SERVICE_KEY))
+      ctx.addIssue({ code: 'custom', message: 'Falta SUPABASE_URL o SUPABASE_SERVICE_KEY' });
     if (c.AUTH_MODE === 'supabase' && !c.SUPABASE_URL)
       ctx.addIssue({ code: 'custom', message: 'Falta SUPABASE_URL' });
   });

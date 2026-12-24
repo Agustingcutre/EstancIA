@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import pg from 'pg';
 import { inject } from 'vitest';
 import { todayIn, type CommandBody, type Role } from '@estancia/domain';
@@ -14,6 +16,7 @@ export const config = {
   DATABASE_URL: '',
   AUTH_MODE: 'dev' as const,
   AUTH_DEV_SECRET: 'x'.repeat(32),
+  FILES_DIR: join(tmpdir(), `estancia-archivos-${randomUUID()}`),
 };
 export const makeApp = (deps: Partial<AppDeps> = {}) =>
   createApp({ config, db, log: () => {}, ...deps });
@@ -47,6 +50,14 @@ export class Client {
       method,
       headers: { authorization: `Bearer ${this.#token}`, 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: r.status, body: await r.json() };
+  }
+  async upload(path: string, bytes: Uint8Array<ArrayBuffer>): Promise<Reply> {
+    const r = await this.#app.request(`/v1${path}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${this.#token}` },
+      body: bytes,
     });
     return { status: r.status, body: await r.json() };
   }

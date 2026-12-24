@@ -44,6 +44,15 @@
           ]
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "EstancIA usa la cámara para que guardes fotos de papeles.",
+          "photosPermission": false,
+          "microphonePermission": "EstancIA usa el micrófono para que registres tareas hablando."
+        }
+      ],
+      "expo-document-picker",
       "expo-font",
       "expo-notifications"
     ]

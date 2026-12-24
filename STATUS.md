@@ -1,20 +1,22 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, labores, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, labores, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**. La importación de planillas es solo de la web.
 
 ## Resultados
 
-| Comprobación                                       | Resultado                                                        |
-| -------------------------------------------------- | ---------------------------------------------------------------- |
-| `pnpm test`                                        | 493 de 493, con PostgreSQL 16 y PostGIS 3.4                      |
-| `pnpm test:e2e`                                    | 24 de 24 en Chromium: 15 de la web y 9 de la app en vista previa |
-| `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                      |
-| Compilación de la app para la vista previa web     | Correcta                                                         |
+| Comprobación                                       | Resultado                                                         |
+| -------------------------------------------------- | ----------------------------------------------------------------- |
+| `pnpm test`                                        | 522 de 522, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 26 de 26 en Chromium: 16 de la web y 10 de la app en vista previa |
+| `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
+| Compilación de la app para la vista previa web     | Correcta                                                          |
 
 No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supabase. La integración continua todavía no corrió en GitHub: se activa con el pull request o con `main`.
 
 ## Fallas encontradas y corregidas en esta etapa
 
+- La cámara, configurada sin micrófono, le quitaba a la app Android el permiso que usa el dictado.
+- En el informe impreso, una tabla partida entre dos hojas se encimaba con su nota.
 - El desvío de presupuesto comparaba el gasto de todo el período contra los pocos meses presupuestados.
 - El reparto general le cargaba al cultivo una parte del alimento de la hacienda.
 - Pasar hacienda de un rodeo a otro, o cargarla al empezar, figuraba como ganancia o pérdida.
@@ -26,6 +28,9 @@ No quedan fallas graves conocidas abiertas.
 
 ## Límites conocidos
 
+- Subir y abrir papeles necesita señal; no hay cola de archivos sin conexión. La cámara no se probó en un teléfono.
+- Un archivo subido y no guardado como papel queda en el depósito: falta una limpieza periódica.
+- El PDF de un reporte se genera al imprimir desde la web. En la app se lee y se comparte como texto.
 - La importación carga caravanas y pesadas, no eventos sanitarios, ni completa la electrónica de una caravana ya registrada.
 - El tacto por caravana en la manga no actualiza solo el resumen del rodeo: la pantalla ofrece registrarlo.
 - El cambio de horómetro no está contemplado y los costos de labores no se cargan por voz.
@@ -44,18 +49,19 @@ No quedan fallas graves conocidas abiertas.
 
 ## Bloqueos
 
-| Qué                                                     | Hace falta                        |
-| ------------------------------------------------------- | --------------------------------- |
-| Dictado nativo, avisos, cifrado y corte de señal reales | Un teléfono Android o iPhone      |
-| Ingreso con contraseña, archivos privados               | Proyecto de Supabase              |
-| Avisos por push o correo                                | Cuentas de Apple, Google o correo |
-| Lluvias automáticas                                     | Proveedor de clima                |
-| Fondo satelital                                         | Proveedor de mapas                |
+| Qué                                                     | Hace falta                                |
+| ------------------------------------------------------- | ----------------------------------------- |
+| Dictado nativo, avisos, cifrado y corte de señal reales | Un teléfono Android o iPhone              |
+| Ingreso con contraseña                                  | Proyecto de Supabase                      |
+| Archivos en la nube (código escrito, sin comprobar)     | Proyecto de Supabase con un balde privado |
+| Avisos por push o correo, envío de reportes             | Cuentas de Apple, Google o correo         |
+| Lluvias automáticas                                     | Proveedor de clima                        |
+| Fondo satelital                                         | Proveedor de mapas                        |
 
 Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el navegador.
 
 ## Próxima tarea
 
-Documentos y reportes.
+Finanzas pendientes: notas de crédito, anticipos, cheques, conciliación y cierre de períodos.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

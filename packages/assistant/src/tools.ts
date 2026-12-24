@@ -55,6 +55,7 @@ import {
   kilosSaid,
   kg,
 } from './kit.ts';
+import { detectDocuments, DOCUMENT_TOOLS } from './documents.ts';
 import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
 import { detectStorage, STORAGE_TOOLS } from './storage.ts';
@@ -151,6 +152,7 @@ export function interpretTool(
   const plain = normalize(raw);
   const fresh =
     detectChute(plain, raw, ctx) ??
+    detectDocuments(new Said(raw, plain, ctx)) ??
     detectCosts(new Said(raw, plain, ctx), ctx) ??
     detectStorage(new Said(raw, plain, ctx), ctx) ??
     detectMoney(new Said(raw, plain, ctx), ctx) ??
@@ -1279,4 +1281,5 @@ const TOOLS_BY_INTENT: Record<
   ...MONEY_TOOLS,
   ...COST_TOOLS,
   ...STORAGE_TOOLS,
+  ...DOCUMENT_TOOLS,
 };

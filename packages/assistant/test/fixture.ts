@@ -63,6 +63,7 @@ export const ctx: AssistantContext = {
   items: [{ id: id(11), kind: 'forage', name: 'Rollo de alfalfa', unit: 'rollo' }],
   data: {
     farmId: FARM,
+    documents: [],
     supplies: [],
     veterinary: [
       { id: id(41), kind: 'veterinary', name: 'Vacuna carbunclo', unit: 'dosis' },

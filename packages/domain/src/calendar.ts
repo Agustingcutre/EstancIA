@@ -161,6 +161,7 @@ export const taskSchema = z.object({
     'farm_work',
     'grazing',
     'finance',
+    'document',
   ]),
   /** El comprobante que vence. */
   billId: z.uuid().nullable(),

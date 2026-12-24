@@ -5,6 +5,7 @@ import {
   type CommandBody,
   type Draft,
   type Item,
+  type OpenScreen,
   type Stock,
   type Unit,
   type Warehouse,
@@ -29,7 +30,7 @@ export type Interpretation =
   | { kind: 'question'; text: string; options: string[]; draft: Draft }
   | { kind: 'operation'; command: CommandBody; summary: string; notices: string[] }
   | { kind: 'query'; query: StockQuery }
-  | { kind: 'answer'; text: string }
+  | { kind: 'answer'; text: string; open?: OpenScreen }
   | { kind: 'declined'; text: string };
 
 /** Contrato que también debe cumplir un intérprete basado en un modelo de lenguaje. */

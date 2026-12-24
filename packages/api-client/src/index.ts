@@ -6,6 +6,8 @@ import {
   historySchema,
   costEntrySchema,
   journalSchema,
+  reportSchema,
+  uploadedFileSchema,
   taxBillSchema,
   memberSchema,
   meSchema,
@@ -14,6 +16,7 @@ import {
   syncResponseSchema,
   type CommandEnvelope,
   type CreateItem,
+  type Currency,
   type Draft,
   type ErrorCode,
   type Polygon,
@@ -64,6 +67,7 @@ export function createClient({
     schema: ZodType<T>,
     body?: unknown,
     raw?: Blob,
+    wait = timeoutMs,
   ): Promise<T> {
     const headers: Record<string, string> = { 'x-estancia-client': client };
     const bearer = token?.();
@@ -71,7 +75,7 @@ export function createClient({
     if (raw) headers['content-type'] = raw.type || 'application/octet-stream';
     else if (body !== undefined) headers['content-type'] = 'application/json';
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), timeoutMs);
+    const timer = setTimeout(() => abort.abort(), wait);
     let status: number;
     let data: unknown;
     try {
@@ -95,7 +99,11 @@ export function createClient({
   const org = (orgId: string) => `/v1/organizations/${orgId}`;
   return {
     capabilities: () =>
-      call('GET', '/v1/capabilities', z.object({ devLogin: z.boolean(), speech: z.boolean() })),
+      call(
+        'GET',
+        '/v1/capabilities',
+        z.object({ devLogin: z.boolean(), speech: z.boolean(), files: z.boolean() }),
+      ),
     devLogin: (email: string) =>
       call('POST', '/v1/auth/dev-login', z.object({ token: z.string() }), { email }),
     me: () => call('GET', '/v1/me', meSchema),
@@ -114,6 +122,17 @@ export function createClient({
     history: (orgId: string, farmId: string) =>
       call('GET', `${org(orgId)}/farms/${farmId}/history`, z.array(historySchema)),
     costs: (orgId: string) => call('GET', `${org(orgId)}/costs`, z.array(costEntrySchema)),
+    upload: (orgId: string, file: Blob) =>
+      call('POST', `${org(orgId)}/files`, uploadedFileSchema, undefined, file, 180_000),
+    /** Enlace de unos minutos. Se arma con la dirección de quien lo abre. */
+    documentLink: (orgId: string, id: string) =>
+      call(
+        'POST',
+        `${org(orgId)}/documents/${id}/link`,
+        z.object({ token: z.string(), expiresAt: z.string() }),
+      ),
+    report: (orgId: string, farmId: string, q: { from: string; to: string; currency: Currency }) =>
+      call('GET', `${org(orgId)}/farms/${farmId}/report?${new URLSearchParams(q)}`, reportSchema),
     taxBills: (orgId: string, month: string) =>
       call('GET', `${org(orgId)}/tax-bills/${month}`, z.array(taxBillSchema)),
     journal: (orgId: string) => call('GET', `${org(orgId)}/journal`, z.array(journalSchema)),

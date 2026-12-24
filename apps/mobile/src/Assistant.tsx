@@ -24,6 +24,7 @@ import {
   formatDate,
   todayIn,
   type Draft,
+  type OpenScreen,
 } from '@estancia/domain';
 import { Icon } from './icons';
 import { useSession } from './session';
@@ -36,6 +37,7 @@ interface Entry {
   text: string;
   reply?: Interpretation;
   source?: 'text' | 'voice';
+  open?: OpenScreen;
 }
 
 const EXAMPLES = [
@@ -46,7 +48,7 @@ const EXAMPLES = [
 ];
 
 /** Interpreta en el teléfono, así funciona igual con y sin señal. El servidor valida al recibir. */
-export function Assistant() {
+export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
   const { view, farm, enqueue, api, saved } = useSession();
   const [log, setLog] = useState<Entry[]>([]);
   const [text, setText] = useState('');
@@ -106,6 +108,7 @@ export function Assistant() {
       add({
         from: 'it',
         text: `${answer}${old}${pending ? '\nIncluye lo que cargaste y todavía no se envió.' : ''}`,
+        ...(reply.kind === 'answer' && reply.open ? { open: reply.open } : {}),
       });
     } else if (reply.kind === 'operation') {
       if (!can(data.role, COMMAND_PERMISSION[reply.command.type]))
@@ -274,6 +277,14 @@ export function Assistant() {
                 {e.reply.options.map((o) => (
                   <Button key={o} title={o} onPress={() => say(o, 'text')} />
                 ))}
+              </View>
+            )}
+            {e.open && (
+              <View style={s.row}>
+                <Button
+                  title={e.open.screen === 'documentos' ? 'Abrir Documentos' : 'Abrir el informe'}
+                  onPress={() => onGo(e.open!)}
+                />
               </View>
             )}
             {e.reply?.kind === 'operation' && (
