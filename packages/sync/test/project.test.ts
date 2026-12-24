@@ -152,6 +152,9 @@ describe('depósitos sin señal', () => {
   });
   const stored = {
     ...base,
+    role: 'manager',
+    approvalPct: 20,
+    adjustments: [],
     stock: [line('norte', '40')],
     minimums: [{ farmId: 'f', itemId: 'r', quantity: '20' }],
   } as unknown as Snapshot;
@@ -163,6 +166,19 @@ describe('depósitos sin señal', () => {
         command: { type, payload } as unknown as CommandBody,
       })),
     );
+  it('un recuento que tiene que aprobar otro no mueve el saldo todavía', () => {
+    const s = after([
+      'stock.count',
+      {
+        itemId: 'r',
+        warehouseId: 'norte',
+        expected: '40',
+        counted: '20',
+        occurredOn: '2026-12-23',
+      },
+    ]);
+    expect(s.stock[0]!.quantity).toBe('40');
+  });
   it('un traslado mueve las dos puntas y el recuento posterior parte de ahí', () => {
     const on = { itemId: 'r', occurredOn: '2026-12-23' };
     const s = after(

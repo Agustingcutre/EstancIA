@@ -11,6 +11,7 @@ import {
 import type { AssistantContext } from './context.ts';
 import { extractDate, extractFuture, type DateMatch } from './dates.ts';
 import type { Interpretation } from './interpret.ts';
+import { unpackSaid } from './packs.ts';
 import { contentTokens, digitize, normalize, singular } from './text.ts';
 
 /** Corta el armado para preguntar o para explicar por qué no se puede. */
@@ -117,7 +118,7 @@ export class Said {
     this.plain = plain;
     this.ctx = ctx;
     this.asking = asking;
-    this.text = digitize(plain);
+    this.text = unpackSaid(digitize(plain), ctx);
   }
 
   isFuture() {

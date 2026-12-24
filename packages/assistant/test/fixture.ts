@@ -26,6 +26,8 @@ export const task = (n: number, t: Partial<Task>): Task => ({
   estimated: false,
   remindDays: [7, 1, 0],
   repeatDays: null,
+  repeatMonths: null,
+  repeatDay: null,
   statusReason: null,
   completedOn: null,
   ...t,
@@ -144,6 +146,7 @@ export const ctx: AssistantContext = {
     orders: [],
     finance: null,
     economics: null,
+    adjustments: [],
     protocols: [
       protocol,
       {

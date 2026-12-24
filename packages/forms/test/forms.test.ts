@@ -4,6 +4,7 @@ import {
   decimal,
   describe,
   fromPlan,
+  taskValues,
   integer,
   resolve,
   specs,
@@ -18,6 +19,9 @@ const farm = {
   status: 'active',
 } as Farm;
 const data = {
+  role: 'owner',
+  adjustments: [],
+  approvalPct: null,
   warehouses: [
     { id: 'n', farmId: 'f', name: 'Galpón norte' },
     { id: 'x', farmId: 'otro', name: 'Ajeno' },
@@ -161,6 +165,37 @@ group('depósitos', () => {
     expect(at('37').find((f) => f.name === 'counted')?.hint).toContain('faltan 3 rollos');
     expect(at('37').some((f) => f.name === 'reason')).toBe(true);
     expect(at('40').some((f) => f.name === 'reason')).toBe(false);
+    const waits = (extra: object) =>
+      resolve(specs({ data: { ...stored, ...extra } as Snapshot, farm }).stockCount(), {
+        counted: '37',
+      }).fields.find((f) => f.name === 'reason')?.hint;
+    expect(waits({})).toBeUndefined();
+    expect(waits({ approvalPct: 5 })).toContain('otra persona');
+    expect(waits({ approvalPct: 10 })).toBeUndefined();
+    expect(waits({ role: 'rider' })).toContain('otra persona');
+  });
+  it('lo contado en envases se guarda en la unidad del artículo', () => {
+    const packed = {
+      ...stored,
+      items: [
+        {
+          id: 'g',
+          kind: 'agro_input',
+          name: 'Glifosato',
+          unit: 'litro',
+          packName: 'bidón',
+          packSize: '20.000',
+        },
+      ],
+    } as unknown as Snapshot;
+    const form = specs({ data: packed, farm }).supplyIn();
+    const { fields, current } = resolve(form, { pack: 'pack', quantity: '3', date: '2026-12-23' });
+    expect(fields.find((f) => f.name === 'quantity')).toMatchObject({
+      label: 'Cantidad (bidones)',
+      hint: 'Son 60 litros',
+    });
+    expect(form.build(current).payload).toMatchObject({ quantity: '60' });
+    expect(form.build({ ...current, pack: 'unit' }).payload).toMatchObject({ quantity: '3' });
   });
 });
 
@@ -372,5 +407,27 @@ group('costos', () => {
       refId: 'm',
       centerId: null,
     });
+  });
+});
+
+group('tareas que se repiten', () => {
+  const task = { id: 't', dueOn: '2026-01-31', remindDays: [], source: 'manual', status: 'open' };
+  const edit = (extra: object) => {
+    const form = specs({ data, farm }).editTask();
+    const { fields, current } = resolve(form, taskValues({ ...task, ...extra } as never));
+    return { shown: fields.map((f) => f.name), payload: form.build(current).payload };
+  };
+  it('el formulario devuelve el mismo ritmo que recibió', () => {
+    const none = { repeatDays: null, repeatMonths: null, repeatDay: null };
+    expect(edit(none).payload).toMatchObject({ repeat: null });
+    expect(edit({ ...none, repeatDays: 45 }).payload).toMatchObject({ repeat: { days: 45 } });
+    expect(edit({ ...none, repeatDays: 7 }).payload).toMatchObject({ repeat: { days: 7 } });
+    expect(edit({ ...none, repeatMonths: 1, repeatDay: 31 }).payload).toMatchObject({
+      repeat: { months: 1 },
+    });
+    // Un ritmo que el formulario no ofrece no se toca.
+    const odd = edit({ ...none, repeatMonths: 5, repeatDay: 31 });
+    expect([odd.shown.includes('repeat'), 'repeat' in odd.payload]).toEqual([false, false]);
+    expect(edit({ ...none, source: 'finance' }).shown).not.toContain('repeat');
   });
 });

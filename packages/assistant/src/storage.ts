@@ -13,6 +13,7 @@ import {
 } from '@estancia/domain';
 import type { AssistantContext } from './context.ts';
 import type { Interpretation } from './interpret.ts';
+import { partnerSaid } from './money.ts';
 import {
   ask,
   CATTLE_WORD,
@@ -49,6 +50,9 @@ const UNIT_WORDS = /\b(rollos?|fardos?|bolson(es)?|kilos?|kg|litros?|lts?|ml|dos
 
 const MOVED =
   /\b(pas(e|a|amos|aron|ar|ame)|mov(i|e|imos|ieron|er)|movemos|llev(e|a|amos|aron|ar)|traslad\w*|mand(e|amos|aron)|cambi(e|amos|aron) de (galpon|deposito|lugar))\b/;
+/** "Cada bidón de glifosato trae 20 litros". */
+const PACK =
+  /\b(?:cada|el|la) ([a-z]{3,30})\b.*\b(?:trae|viene (?:de|con)|contiene|es de|son) (\d+(?:\.\d+)?) ?(litros?|lts?|kilos?|kg|ml|dosis|unidades|rollos|fardos)\b/;
 const COUNTED = /\b(contamos|conte|contaron|recont\w+|recuento|inventario)\b/;
 const LOW =
   /\b((falta|faltan|hay que|tengo que|tenemos que|conviene) (comprar|reponer|pedir)|(stock )?minimos?|poco stock|(esta|estan) (por acabarse|escas\w+)|se (esta|estan) (acabando|terminando)|queda poco)\b/;
@@ -76,6 +80,18 @@ export function detectStorage(said: Said, ctx: AssistantContext): Tool | null {
   const minimum =
     /\bminimo\b/.test(plain) ||
     /\bavisa\w*\b.*\b(queden?|haya|falten?|baje\w*|tengamos)\b/.test(plain);
+  const counts = /\b(recuentos?|conteos?|ajustes?|diferencias?|faltantes?|sobrantes?)\b/.test(
+    plain,
+  );
+  if (counts && /\baprueb\w*|\baprobar\b/.test(plain) && /\botr[oa]\b/.test(plain))
+    return 'stock.policy';
+  if (counts && /\b(aprob\w*|aprueb\w*|rechaz\w*|pendientes?)\b/.test(plain))
+    return raw.includes('?') || QUESTION.test(plain) ? 'stock.pending' : 'stock.approve';
+  if (goods && /\ben que\b.*\b(us\w+|gast\w+|consum\w+|fue|fueron)\b/.test(plain))
+    return 'stock.usage';
+  if (goods && PACK.test(text)) return 'item.pack';
+  if (goods && /\b(devolv\w+|devuelv\w+|devolucion)\b/.test(plain) && !/\?/.test(raw))
+    return 'stock.return';
   if (raw.includes('?') || QUESTION.test(plain)) return LOW.test(plain) ? 'stock.low' : null;
   if (minimum && goods) return 'stock.minimum';
   if (PLANNED.test(plain)) return null;
@@ -298,6 +314,154 @@ function count(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   );
 }
 
+function giveBack(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  said.date(s, 'stock.return');
+  const why = /\b(?:porque|motivo:?|por que) (.{3,})$/i.exec(said.raw)?.[1];
+  if (said.asking === 'reason') s.reason = said.raw.trim().slice(0, 300);
+  else if (why) s.reason = why.trim().slice(0, 300);
+  const held = (w: Warehouse, itemId: string) =>
+    ctx.data.stock.some(
+      (x) => x.warehouseId === w.id && x.itemId === itemId && Number(x.quantity) > 0,
+    );
+  const pool = catalog(ctx).filter((i) => ctx.warehouses.some((w) => held(w, i.id)));
+  if (pool.length === 0) throw decline(`No hay nada guardado en ${ctx.farmName}. No guardé nada.`);
+  const item = itemSaid(said, s, pool, '¿Qué se devolvió?');
+  for (const { place } of places(said, ctx)) s.from = place.id;
+  const source = ctx.warehouses.filter((w) => held(w, item.id));
+  if (!source.some((w) => w.id === s.from)) {
+    if (source.length > 1) throw ask('from', '¿De qué depósito salió?', placeNames(source));
+    s.from = source[0]!.id;
+  }
+  const from = placeIn(ctx, s.from)!;
+  const lot = lotSaid(said, s, ctx, item, from.id);
+  const available = stockOf(ctx, from.id, item.id, lot?.id);
+  const question = `¿Cuántos ${UNIT_LABELS[item.unit].many} se devolvieron?`;
+  const quantity = quantitySaid(said, s, item, question);
+  if (!(Number(quantity) > 0) || Number(quantity) > Number(available)) {
+    delete s.quantity;
+    throw ask(
+      'quantity',
+      `En ${from.name} hay ${formatQuantity(available, item.unit)} de ${item.name}. ${question}`,
+    );
+  }
+  const partner = partnerSaid(said, s, ctx, '¿A qué proveedor?');
+  if (!s.reason) throw ask('reason', '¿Por qué se devuelve?', ['Vino fallado', 'Vino de más']);
+  const occurredOn = when(s, ctx);
+  return operation(
+    {
+      type: 'stock.return',
+      payload: {
+        warehouseId: from.id,
+        itemId: item.id,
+        ...(lot ? { batchId: lot.id } : {}),
+        partnerId: partner.id,
+        quantity,
+        occurredOn,
+        reason: s.reason,
+      },
+    },
+    `Devolución de ${formatQuantity(quantity, item.unit)} (${item.name}${lot ? `, lote ${lot.code}` : ''}) a ${partner.name} desde ${from.name}, ${formatDate(occurredOn)}. Motivo: ${s.reason}`,
+    ['No mueve dinero: si te hacen una nota de crédito, cargala aparte.'],
+  );
+}
+
+const waiting = (ctx: AssistantContext) =>
+  ctx.data.adjustments.flatMap((a) => {
+    const item = catalog(ctx).find((i) => i.id === a.itemId);
+    if (!item) return [];
+    const gap = countGap(a.counted, a.expected);
+    return [
+      {
+        ...a,
+        item,
+        name: `${gap > 0 ? 'Sobran' : 'Faltan'} ${formatQuantity(Math.abs(gap), item.unit)} de ${item.name} en ${placeIn(ctx, a.warehouseId)?.name}`,
+      },
+    ];
+  });
+function pendingCounts(_said: Said, _s: Slots, ctx: AssistantContext): Interpretation {
+  const list = waiting(ctx);
+  return {
+    kind: 'answer',
+    text:
+      list.length === 0
+        ? `No hay recuentos por aprobar en ${ctx.farmName}.`
+        : `${list.length === 1 ? 'Hay un recuento' : `Hay ${list.length} recuentos`} por aprobar: ${list
+            .map((a) => `${a.name}. Contó ${a.authorName}, motivo: ${a.reason}`)
+            .join('; ')}.`,
+  };
+}
+function approve(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  if (!s.verdict) s.verdict = /\brechaz\w*/.test(said.plain) ? 'no' : 'yes';
+  const list = waiting(ctx).filter((a) => !a.mine);
+  if (list.length === 0)
+    throw decline(
+      ctx.data.adjustments.length > 0
+        ? 'Los recuentos que esperan los hiciste vos: los tiene que aprobar otra persona.'
+        : 'No hay recuentos por aprobar.',
+    );
+  const same = list.filter((a) => normalize(a.name) === said.plain);
+  const named = same.length > 0 ? same : list.filter((a) => pick(said.text, [a.item]).length > 0);
+  const found = named.length > 0 ? named : list;
+  if (found.length > 1)
+    throw ask(
+      'adjustment',
+      '¿Cuál de estos?',
+      found.map((a) => a.name),
+    );
+  const a = found[0]!;
+  const yes = s.verdict === 'yes';
+  return operation(
+    { type: 'stock.approve', payload: { adjustmentId: a.id, approve: yes } },
+    `${yes ? 'Aprobar' : 'Rechazar'} el recuento de ${a.authorName}: ${a.name.replace(/^./, (c) => c.toLowerCase())}. Motivo: ${a.reason}. ${yes ? 'El saldo se ajusta' : 'El saldo queda como está'}`,
+  );
+}
+function policy(said: Said, s: Slots): Interpretation {
+  const off = /\b(no|nunca|deja\w*)\b/.test(said.plain);
+  const m =
+    /\b(\d{1,3}) ?(?:por ciento|porciento)\b/.exec(said.text) ??
+    /\bdel (\d{1,3})\b/.exec(said.text) ??
+    (said.asking === 'pct' ? /\b(\d{1,3})\b/.exec(said.text) : null);
+  if (m) s.pct = m[1]!;
+  else if (/\b(tod[oa]s?|cualquier|siempre)\b/.test(said.plain)) s.pct = '0';
+  if (!off && (s.pct === undefined || Number(s.pct) > 100))
+    throw ask('pct', '¿Desde qué diferencia, en porcentaje del saldo?', [
+      'Toda diferencia',
+      '5',
+      '10',
+    ]);
+  return operation(
+    { type: 'stock.policy', payload: { approvalPct: off ? null : Number(s.pct) } },
+    off
+      ? 'Los recuentos los ajusta quien cuenta, si su rol lo permite'
+      : s.pct === '0'
+        ? 'Toda diferencia de un recuento la aprueba otra persona'
+        : `Las diferencias de más del ${s.pct} % en un recuento las aprueba otra persona`,
+  );
+}
+function packing(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  const m = PACK.exec(said.text);
+  const raw = m && said.raw.split(/[^\p{L}]+/u).find((w) => normalize(w) === m[1]);
+  if (m) {
+    s.name = (raw ?? m[1]!).toLowerCase();
+    s.size = m[2]!;
+    s.unit = UNITS.find(([re]) => re.test(m[3]!))?.[1] ?? '';
+  }
+  const item = itemSaid(said, s, catalog(ctx), '¿De qué artículo?');
+  if (s.unit !== item.unit)
+    throw decline(
+      `${item.name} se cuenta en ${UNIT_LABELS[item.unit].many}: decime cuántos trae cada ${s.name}. No guardé nada.`,
+    );
+  return operation(
+    { type: 'item.pack', payload: { itemId: item.id, name: s.name!, size: s.size! } },
+    `${item.name}: cada ${s.name} trae ${formatQuantity(s.size!, item.unit)}`,
+  );
+}
+const usage = (): Interpretation => ({
+  kind: 'answer',
+  text: 'Eso está en el informe del campo, en "En qué se usaron los insumos": por rodeo, cultivo, máquina o faltante.',
+  open: { screen: 'reportes' },
+});
+
 function minimum(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   const item = itemSaid(said, s, catalog(ctx), '¿De qué artículo?');
   if (/\b(saca\w*|quita\w*|sin|borra\w*|deja\w*)\b/.test(said.plain)) s.quantity = '0';
@@ -357,4 +521,10 @@ export const STORAGE_TOOLS = {
   'stock.count': count,
   'stock.minimum': minimum,
   'stock.low': low,
+  'stock.return': giveBack,
+  'stock.approve': approve,
+  'stock.pending': pendingCounts,
+  'stock.policy': policy,
+  'stock.usage': usage,
+  'item.pack': packing,
 };

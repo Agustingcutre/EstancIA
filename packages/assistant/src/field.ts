@@ -93,6 +93,8 @@ const SERVICE =
   /\b(hicimos|hice|hicieron|cambiamos|cambie|cambiaron|engras(amos|e|aron)|arregl(amos|e|aron)|arreglo|repar(amos|e|aron)|se hizo|service hecho)\b/;
 const BROKEN = /\b(se rompio|esta rot[oa]|rompimos|no (arranca|anda|funciona)|fuera de servicio)\b/;
 const FIXED = /\b(ya (anda|funciona|arranca)|volvio a (andar|funcionar)|quedo andando)\b/;
+const SWAPPED =
+  /\b(cambi\w+|pus(imos|e|ieron)|coloc\w+|reemplaz\w+)\b.*\b(horometro|cuentakilometros|medidor)\b|\b(horometro|cuentakilometros|medidor) nuevo\b/;
 const RETIRED = /\b(de baja)\b/;
 const DISTANCE = /\b(\d+(?:\.\d)?) ?(?:horas?|hs|h|kilometros|km)\b/;
 
@@ -195,6 +197,7 @@ export function detectField(said: Said, ctx: AssistantContext): Tool | null {
   )
     return 'machine.create';
   if (machines.length === 0) return null;
+  if (SWAPPED.test(plain)) return 'machine.swap';
   if (RETIRED.test(plain) || BROKEN.test(plain) || FIXED.test(plain)) return 'machine.status';
   if (SERVICE.test(plain)) return 'machine.service';
   if (DISTANCE.test(text) || /\b(horometro|cuentakilometros|marca)\b/.test(plain))
@@ -535,6 +538,45 @@ function meter(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
           `La anterior fue ${formatMeter(m.reading.value, m.meter)}, el ${formatDate(m.reading.occurredOn)}.`,
         ]
       : [],
+  );
+}
+
+/** Un medidor nuevo: hace falta en cuánto quedó el viejo para no perder el uso acumulado. */
+function swap(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  said.date(s, 'machine.swap');
+  const m = machineSaid(said, s, ctx);
+  if (m.meter === 'none') throw decline(`${m.name} no tiene horómetro ni cuentakilómetros.`);
+  const old =
+    /\b(?:viejo|anterior|marcaba|quedo|iba)\b(?:(?!\bnuevo\b).)*?\b(\d+(?:\.\d)?)\b/.exec(
+      said.text,
+    ) ?? (said.asking === 'last' ? /\b(\d+(?:\.\d)?)\b/.exec(said.text) : null);
+  const fresh = /\bnuevo\b(?:(?!\b(?:viejo|anterior|marcaba|quedo)\b).)*?\b(\d+(?:\.\d)?)\b/.exec(
+    said.text,
+  );
+  if (old) s.last = old[1]!;
+  if (fresh) s.value = fresh[1]!;
+  if (!s.last)
+    throw ask(
+      'last',
+      `¿En cuánto quedó el medidor viejo de ${m.name}?`,
+      m.reading ? [formatMeter(m.reading.value, m.meter)] : [],
+    );
+  const occurredOn = when(s, ctx);
+  if (m.reading && occurredOn >= m.reading.occurredOn && +s.last < +m.reading.value) {
+    delete s.last;
+    throw ask(
+      'last',
+      `El ${formatDate(m.reading.occurredOn)} ${m.name} ya marcaba ${formatMeter(m.reading.value, m.meter)}. ¿En cuánto quedó el viejo?`,
+    );
+  }
+  const value = s.value ?? '0';
+  return operation(
+    {
+      type: 'machine.swap',
+      payload: { machineId: m.id, lastValue: s.last, value, occurredOn },
+    },
+    `Cambio de medidor de ${m.name}: el viejo quedó en ${formatMeter(s.last, m.meter)} y el nuevo arranca en ${formatMeter(value, m.meter)}, ${formatDate(occurredOn)}`,
+    ['El uso total de la máquina sigue contando.'],
   );
 }
 
@@ -1012,6 +1054,7 @@ export const FIELD_TOOLS = {
   'machine.create': createMachine,
   'machine.status': machineStatus,
   'machine.meter': meter,
+  'machine.swap': swap,
   'machine.plan': planMachine,
   'machine.unplan': unplan,
   'machine.service': serviceMachine,

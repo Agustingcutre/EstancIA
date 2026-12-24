@@ -14,6 +14,7 @@ import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
 import {
   activeFarm,
+  closeWeighing,
   getHerd,
   getPaddock,
   moveCattle,
@@ -290,16 +291,7 @@ export async function close(run: Run, p: Payload<'chute.close'>): Promise<Outcom
     .set({ status: next })
     .where(eq(t.chuteSession.id, session.id));
   if (session.taskId && !p.reopen && entries.some((e) => e.kilos))
-    await ctx.tx
-      .update(t.task)
-      .set({ status: 'done', completedOn: session.occurredOn, closedEventId: eventId })
-      .where(
-        and(
-          eq(t.task.id, session.taskId),
-          eq(t.task.kind, 'weighing'),
-          inArray(t.task.status, ['open', 'in_progress', 'blocked']),
-        ),
-      );
+    await closeWeighing(ctx, session.taskId, session.farmId, session.occurredOn, eventId);
   return { refId: session.id, balance: null, summary };
 }
 

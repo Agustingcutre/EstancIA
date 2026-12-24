@@ -16,6 +16,7 @@ import {
   type Farm,
   type HealthKind,
   type Snapshot,
+  type Task,
 } from '@estancia/domain';
 import { fieldSpecs } from './field.ts';
 import { documentSpecs } from './documents.ts';
@@ -25,6 +26,7 @@ import { treasurySpecs } from './treasury.ts';
 import { storageSpecs } from './storage.ts';
 import { penSpecs } from './pens.ts';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
+import { quantityFields, quantityOf } from './packs.ts';
 
 type Named = { id: string; name: string };
 const pick = (list: readonly Named[]) => list.map((x) => ({ value: x.id, label: x.name }));
@@ -179,11 +181,7 @@ export function specs({
           { name: 'item', label: 'Producto', type: 'select', options: pick(vets) },
           { name: 'batch', label: 'Lote', half: true },
           { name: 'expires', label: 'Vence', type: 'date', min: today, half: true },
-          {
-            name: 'quantity',
-            label: `Cantidad${item ? ` (${UNIT_LABELS[item.unit].many})` : ''}`,
-            type: 'decimal',
-          },
+          ...quantityFields(item, v, { name: 'quantity', label: 'Cantidad', type: 'decimal' }),
           { name: 'warehouse', label: 'Depósito', type: 'select', options: pick(warehouses) },
           DATE,
           NOTE,
@@ -196,7 +194,10 @@ export function specs({
           itemId: v.item,
           batch: v.batch,
           expiresOn: v.expires,
-          quantity: decimal(v.quantity),
+          quantity: quantityOf(
+            vets.find((i) => i.id === v.item),
+            v,
+          ),
           occurredOn: v.date,
           ...note(v),
         },
@@ -893,7 +894,7 @@ export function specs({
         due: addDays(today || '2026-01-01', 1),
         remind: data.planning.remindDays.join(', '),
       },
-      fields: () => [
+      fields: (v) => [
         { name: 'title', label: 'Qué hay que hacer' },
         {
           name: 'kind',
@@ -929,13 +930,8 @@ export function specs({
           more: true,
           hint: 'Separados por coma. 0 es el mismo día',
         },
-        {
-          name: 'repeat',
-          label: 'Repetir cada (días)',
-          type: 'integer',
-          optional: true,
-          more: true,
-        },
+        { ...REPEAT, more: true },
+        v.repeat === 'days' && { ...REPEAT_DAYS, more: true },
       ],
       build: (v) => ({
         type: 'task.create',
@@ -948,7 +944,7 @@ export function specs({
           ...(v.person ? { assigneeId: v.person } : {}),
           ...(v.herd ? { herdId: v.herd } : {}),
           ...(v.paddock ? { paddockId: v.paddock } : {}),
-          ...(v.repeat ? { repeatDays: integer(v.repeat) } : {}),
+          ...rhythm(v),
         },
       }),
     }),
@@ -956,7 +952,7 @@ export function specs({
       title: 'Cambiar la tarea',
       submit: 'Guardar cambios',
       initial: {},
-      fields: () => [
+      fields: (v) => [
         { name: 'due', label: 'Fecha', type: 'date' },
         person,
         {
@@ -975,6 +971,8 @@ export function specs({
             { value: 'blocked', label: 'Trabada' },
           ],
         },
+        v.repeats === '1' && REPEAT,
+        v.repeats === '1' && v.repeat === 'days' && REPEAT_DAYS,
         { name: 'reason', label: 'Motivo o comentario', optional: true },
       ],
       build: (v) => ({
@@ -985,6 +983,7 @@ export function specs({
           assigneeId: v.person || null,
           remindDays: list(v.remind),
           status: v.status,
+          ...(v.repeats === '1' ? { repeat: repeatSaid(v) } : {}),
           ...(v.reason ? { reason: v.reason } : {}),
         },
       }),
@@ -1074,6 +1073,53 @@ export function specs({
       done: () => 'Movimiento anulado.',
     }),
   } satisfies Record<string, (preset: Values) => FormSpec>;
+}
+const REPEAT: Field = {
+  name: 'repeat',
+  label: 'Se repite',
+  type: 'select',
+  options: [
+    { value: 'no', label: 'No se repite' },
+    { value: 'd7', label: 'Todas las semanas' },
+    { value: 'm1', label: 'Todos los meses, el mismo día' },
+    { value: 'm2', label: 'Cada 2 meses' },
+    { value: 'm3', label: 'Cada 3 meses' },
+    { value: 'm6', label: 'Cada 6 meses' },
+    { value: 'm12', label: 'Todos los años' },
+    { value: 'days', label: 'Cada tantos días' },
+  ],
+};
+const REPEAT_DAYS: Field = { name: 'every', label: 'Cada cuántos días', type: 'integer' };
+const repeatSaid = (v: Values) => {
+  const n = Number(v.repeat?.slice(1));
+  if (v.repeat === 'days') return { days: integer(v.every) };
+  if (!v.repeat || v.repeat === 'no') return null;
+  return v.repeat.startsWith('m') ? { months: n } : { days: n };
+};
+const rhythm = (v: Values) => {
+  const r = repeatSaid(v);
+  if (!r) return {};
+  return 'months' in r ? { repeatMonths: r.months } : { repeatDays: r.days };
+};
+/** Con qué arranca el formulario para cambiar una tarea. */
+export function taskValues(t: Task): Values {
+  const known = t.repeatMonths ? `m${t.repeatMonths}` : t.repeatDays === 7 ? 'd7' : '';
+  const listed = REPEAT.options!.some((o) => o.value === known);
+  return {
+    task: t.id,
+    due: t.dueOn,
+    person: t.assigneeId ?? '',
+    remind: t.remindDays.join(', '),
+    status: t.status,
+    // Una fecha que calcula el sistema no se repite por su cuenta, ni un ritmo que acá no figura.
+    ...(t.source === 'manual' && (listed || !t.repeatMonths)
+      ? {
+          repeats: '1',
+          repeat: listed ? known : t.repeatDays ? 'days' : 'no',
+          every: String(t.repeatDays ?? ''),
+        }
+      : {}),
+  };
 }
 const list = (v = '') =>
   v

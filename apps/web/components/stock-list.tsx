@@ -1,6 +1,7 @@
 'use client';
 import {
   addDays,
+  countGap,
   formatDate,
   formatQuantity,
   isSupply,
@@ -8,6 +9,7 @@ import {
   shortages,
   todayIn,
 } from '@estancia/domain';
+import { useAct } from '@/components/actions';
 import { useOrg } from '@/lib/org';
 
 /** Lo que se guarda por cantidad: forrajes, o insumos si se piden. */
@@ -73,6 +75,55 @@ export function LowStock() {
             de {formatQuantity(minimum, item.unit)}
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Recuentos con diferencia que esperan a otra persona. */
+export function PendingCounts() {
+  const { data, farm, allowed } = useOrg();
+  const act = useAct();
+  const list = data.adjustments.filter((a) => a.farmId === farm?.id);
+  if (list.length === 0) return null;
+  return (
+    <section className="notice warn stack" aria-label="Recuentos por aprobar">
+      <strong>Recuentos por aprobar</strong>
+      <ul className="bare stack">
+        {list.map((a) => {
+          const item = data.items.find((i) => i.id === a.itemId);
+          if (!item) return null;
+          const gap = countGap(a.counted, a.expected);
+          const batch = data.batches.find((b) => b.id === a.batchId);
+          return (
+            <li key={a.id} className="row between">
+              <div>
+                <p>
+                  {item.name}
+                  {batch && `, lote ${batch.code}`}: {gap > 0 ? 'sobran' : 'faltan'}{' '}
+                  <strong>{formatQuantity(Math.abs(gap), item.unit)}</strong> en{' '}
+                  {data.warehouses.find((w) => w.id === a.warehouseId)?.name}
+                </p>
+                <p className="small">
+                  Contó {a.authorName} el {formatDate(a.occurredOn)}. {a.reason}
+                </p>
+              </div>
+              {allowed('stock.correct') && !a.mine && (
+                <div className="row">
+                  <button onClick={() => act('stockApprove', { adjustment: a.id, approve: '1' })}>
+                    Aprobar
+                  </button>
+                  <button
+                    className="plain"
+                    onClick={() => act('stockApprove', { adjustment: a.id, approve: '0' })}
+                  >
+                    Rechazar
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

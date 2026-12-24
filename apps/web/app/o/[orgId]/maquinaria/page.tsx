@@ -175,6 +175,11 @@ function MachineSection({ machine: m }: { machine: Machine }) {
             Cargar lectura
           </button>
         )}
+        {log && m.meter !== 'none' && m.reading && (
+          <button className="plain" onClick={() => act('machineSwap', { machine: m.id })}>
+            Se cambió el medidor
+          </button>
+        )}
         {log && (
           <button className="plain" onClick={() => act('machineService', { machine: m.id })}>
             Mantenimiento o reparación

@@ -468,6 +468,39 @@ describe('calendario', () => {
     expect(await alerts()).toEqual([]);
   });
 
+  it('una pesada que se repite por mes vuelve el mismo día y se puede cortar', async () => {
+    await enter();
+    const taskId = await task({ kind: 'weighing', herdId: herd, dueOn: today, repeatMonths: 1 });
+    const open = async () => (await see()).tasks.filter((t) => t.status === 'open');
+    await run('weight.record', {
+      herdId: herd,
+      category: 'vaca',
+      heads: 10,
+      kilos: '400',
+      occurredOn: today,
+      taskId,
+    });
+    const [next] = await open();
+    expect(next).toMatchObject({ repeatMonths: 1, repeatDay: Number(today.slice(8)) });
+    expect(next!.dueOn > today).toBe(true);
+    // Mandar el mismo ritmo con otra fecha corre esta vez, no la serie.
+    const moved = addDays(next!.dueOn, 3);
+    await run('task.update', { taskId: next!.id, dueOn: moved, repeat: { months: 1 } });
+    expect((await open())[0]).toMatchObject({ dueOn: moved, repeatDay: next!.repeatDay });
+    await run('task.update', { taskId: next!.id, repeat: null });
+    expect((await open())[0]).toMatchObject({ repeatMonths: null, repeatDay: null });
+    expect(
+      await code('task.create', {
+        farmId: w.farmId,
+        kind: 'general',
+        title: 'Doble ritmo',
+        dueOn: today,
+        repeatDays: 5,
+        repeatMonths: 1,
+      }),
+    ).toBe('validation');
+  });
+
   it('completar una tarea que se repite agenda la siguiente; lo sanitario se cierra registrándolo', async () => {
     const taskId = await task({ repeatDays: 90 });
     await run('task.complete', { taskId, occurredOn: today });

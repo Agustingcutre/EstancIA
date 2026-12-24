@@ -17,6 +17,7 @@ import { COST_TOOLS, detectCosts } from './costs.ts';
 import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
 import { WORKED } from './field.ts';
+import { unpackSaid } from './packs.ts';
 import { detectStorage, STORAGE_TOOLS } from './storage.ts';
 import { contentTokens, digitize, normalize, singular } from './text.ts';
 import { interpretTool } from './tools.ts';
@@ -247,7 +248,7 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
         : 'forage.consume';
 
   const notices: string[] = [];
-  let working = digitize(plain);
+  let working = unpackSaid(digitize(plain), ctx);
   if (working.match(MONEY)) {
     notices.push('El costo no lo cargo desde el asistente: agregalo desde el formulario.');
     working = working.replace(MONEY, ' ').replace(/\s+/g, ' ');

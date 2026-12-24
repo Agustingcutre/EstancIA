@@ -79,6 +79,17 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 | Conciliación con el extracto                  | Reconciliation     | `bank.reconcile`                                                | Finanzas              | `treasury.test.ts`, `campo.spec.ts`, `app-movil.spec.ts` | probado, a mano; sin conexión con bancos      |
 | Cierre de meses                               | PeriodClose        | `period.close`                                                  | Finanzas              | `treasury.test.ts`, `campo.spec.ts`                      | probado                                       |
 
+## Control de insumos, medidores y tareas que se repiten
+
+| Requisito                              | Entidad                      | Comando o herramienta de voz                   | Pantalla                             | Prueba                                                 | Estado  |
+| -------------------------------------- | ---------------------------- | ---------------------------------------------- | ------------------------------------ | ------------------------------------------------------ | ------- |
+| Ajuste aprobado por otra persona       | StockPolicy, StockAdjustment | `stock.count`, `stock.approve`, `stock.policy` | Hoy, Inventario, app                 | `storage.test.ts`, `campo.spec.ts`                     | probado |
+| Devolución física a un proveedor       | StockMovement                | `stock.return`                                 | Inventario, app                      | `storage.test.ts`, `campo.spec.ts`                     | probado |
+| Envases y conversión a la unidad       | Item                         | `item.pack`                                    | Inventario y formularios de cantidad | `storage.test.ts`, `forms.test.ts`, `campo.spec.ts`    | probado |
+| Uso de insumos por destino, con costo  | derivado                     | abre el reporte                                | Reportes                             | `storage.test.ts`                                      | probado |
+| Cambio de medidor sin perder el uso    | MachineReading               | `machine.swap`                                 | Maquinaria, app                      | `farming.test.ts`, `campo.spec.ts`                     | probado |
+| Tareas que se repiten por días o meses | Task                         | `task.create`, `task.update`                   | Calendario                           | `repeat.test.ts`, `livestock.test.ts`, `campo.spec.ts` | probado |
+
 ## Costos y rentabilidad (Anexo A)
 
 Pruebas: motor y permisos en `apps/api/test/costs.test.ts`, voz en `packages/assistant/test/costs.test.ts`, formularios en `forms.test.ts`, recorridos en `campo.spec.ts` y `app-movil.spec.ts`.
@@ -111,13 +122,12 @@ Pruebas: motor y permisos en `apps/api/test/costs.test.ts`, voz en `packages/ass
 | Sección | Requisito                                                                                      | Fase | Dificultad | Estado                          |
 | ------- | ---------------------------------------------------------------------------------------------- | :--: | :--------: | ------------------------------- |
 | 6       | Intérprete con modelo de lenguaje                                                              |  2   |     4      | bloqueado: proveedor            |
-| 5.7     | Aprobación de ajustes por otra persona, conversiones de unidad, reporte de uso y valoración    |  4   |     3      | pendiente                       |
 | 5.6     | Órdenes de labor, margen neto por lote y stock de granos                                       |  4   |    3-4     | pendiente                       |
-| 5.8     | Infraestructura y cambio de horómetro                                                          |  4   |     3      | pendiente                       |
+| 5.8     | Infraestructura                                                                                |  4   |     3      | pendiente                       |
 | 5.2     | Disponibilidad de pasto                                                                        |  2   |     3      | pendiente                       |
 | 5.5     | Misiones, carga de video y conteo                                                              |  3   |     4      | pendiente                       |
 | 5.5     | Estimación de peso                                                                             |  3   |     5+     | bloqueado: pesadas con imágenes |
-| 5.7     | Cotizaciones de proveedores, devolución física de mercadería                                   |  4   |     3      | pendiente                       |
+| 5.7     | Cotizaciones de proveedores                                                                    |  4   |     3      | pendiente                       |
 | 5.10    | Transporte, liquidaciones y reservas de venta                                                  |  4   |    3-4     | pendiente                       |
 | 5.12    | Documentos y reportes: hechos. Envío automático por correo o WhatsApp: bloqueado por proveedor |  4   |     2      | parcial                         |
 | 6       | WhatsApp                                                                                       |  4   |     3      | bloqueado: cuenta               |

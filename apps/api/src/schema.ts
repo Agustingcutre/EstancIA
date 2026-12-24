@@ -52,6 +52,7 @@ export const reason = app.enum('movement_reason', [
   'reversal',
   'transfer',
   'count',
+  'return',
 ]);
 
 const id = () => uuid('id').primaryKey().defaultRandom();
@@ -113,6 +114,8 @@ export const item = app.table('item', {
   kind: itemKind('kind').notNull(),
   name: text('name').notNull(),
   unit: unit('unit').notNull(),
+  packName: text('pack_name'),
+  packSize: numeric('pack_size'),
 });
 export const command = app.table('command', {
   orgId: orgId(),
@@ -158,6 +161,7 @@ export const stockMovement = app.table('stock_movement', {
   reversesId: uuid('reverses_id'),
   machineId: uuid('machine_id'),
   orderLineId: uuid('order_line_id'),
+  partnerId: uuid('partner_id'),
   eventId: uuid('event_id').notNull(),
   createdAt: createdAt(),
 });
@@ -176,6 +180,31 @@ export const stockMinimum = app.table('stock_minimum', {
   itemId: uuid('item_id').notNull(),
   quantity: numeric('quantity').notNull(),
   eventId: uuid('event_id').notNull(),
+});
+export const stockPolicy = app.table('stock_policy', {
+  orgId: uuid('org_id').primaryKey(),
+  approvalPct: integer('approval_pct'),
+  eventId: uuid('event_id').notNull(),
+});
+export const stockAdjustment = app.table('stock_adjustment', {
+  id: id(),
+  orgId: orgId(),
+  farmId: uuid('farm_id').notNull(),
+  warehouseId: uuid('warehouse_id').notNull(),
+  itemId: uuid('item_id').notNull(),
+  batchId: uuid('batch_id'),
+  expected: numeric('expected').notNull(),
+  counted: numeric('counted').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  reason: text('reason').notNull(),
+  authorId: uuid('author_id').notNull(),
+  eventId: uuid('event_id').notNull(),
+  status: text('status', { enum: ['pending', 'approved', 'rejected', 'withdrawn'] })
+    .notNull()
+    .default('pending'),
+  decidedBy: uuid('decided_by'),
+  decidedEventId: uuid('decided_event_id'),
+  createdAt: createdAt(),
 });
 export const proposal = app.table('proposal', {
   id: id(),
@@ -334,6 +363,8 @@ export const task = app.table('task', {
   needsBooster: boolean('needs_booster').notNull().default(false),
   remindDays: integer('remind_days').array().notNull(),
   repeatDays: integer('repeat_days'),
+  repeatMonths: integer('repeat_months'),
+  repeatDay: integer('repeat_day'),
   createdEventId: uuid('created_event_id').notNull(),
   closedEventId: uuid('closed_event_id'),
 });
@@ -458,6 +489,8 @@ export const machineReading = app.table('machine_reading', {
   farmId: farmId(),
   machineId: machineId(),
   value: numeric('value').notNull(),
+  meterOffset: numeric('meter_offset').notNull().default('0'),
+  fresh: boolean('fresh').notNull().default(false),
   occurredOn: date('occurred_on').notNull(),
   eventId: eventId(),
   createdAt: createdAt(),
@@ -472,6 +505,7 @@ export const machinePlan = app.table('machine_plan', {
   everyDays: integer('every_days'),
   baseOn: date('base_on').notNull(),
   baseValue: numeric('base_value'),
+  meterOffset: numeric('meter_offset').notNull().default('0'),
   active: boolean('active').notNull().default(true),
   computedOn: date('computed_on'),
   eventId: eventId(),
@@ -486,6 +520,7 @@ export const machineService = app.table('machine_service', {
   detail: text('detail').notNull(),
   occurredOn: date('occurred_on').notNull(),
   value: numeric('value'),
+  meterOffset: numeric('meter_offset').notNull().default('0'),
   cost: numeric('cost'),
   currency: currency(),
   note: text('note'),

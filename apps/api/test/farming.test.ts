@@ -132,6 +132,35 @@ describe('maquinaria', () => {
     expect((await open())[0]!.dueOn).toBe(first!.dueOn);
   });
 
+  it('un medidor nuevo no pierde el uso ni corre los mantenimientos', async () => {
+    await run('machine.plan', {
+      machineId: tractor,
+      name: 'Aceite y filtros',
+      everyMeter: 250,
+      lastOn: ago(100),
+      lastValue: '1000',
+    });
+    await run('machine.meter', { machineId: tractor, value: '1100', occurredOn: ago(50) });
+    const swap = { machineId: tractor, lastValue: '1120', value: '0', occurredOn: ago(40) };
+    expect(await code('machine.swap', { ...swap, lastValue: '1090' })).toBe('validation');
+    expect(await code('machine.swap', swap)).toBe('ok');
+    const machine = async () => (await see()).machines[0]!;
+    // Iban 120 de 250: con el nuevo en cero, toca cuando marque 130.
+    expect((await machine()).plans[0]).toMatchObject({ lastValue: '1000.0', dueValue: '130' });
+    await run('machine.meter', { machineId: tractor, value: '80', occurredOn: today });
+    expect(await machine()).toMatchObject({ usage90: '100', reading: { value: '80.0' } });
+    const [next] = await open();
+    // 200 horas en 100 días: faltan 50, o sea 25 días.
+    expect(next!.dueOn).toBe(addDays(today, 25));
+    expect(
+      await code('machine.meter', { machineId: tractor, value: '1130', occurredOn: ago(45) }),
+    ).toBe('validation');
+    expect(await reverse('machine.swap')).toBe('not_reversible');
+    expect(await reverse('machine.meter')).toBe('ok');
+    expect(await reverse('machine.swap')).toBe('ok');
+    expect((await machine()).reading!.value).toBe('1100.0');
+  });
+
   it('respeta la fecha que puso una persona mientras el cálculo no cambie', async () => {
     await run('machine.plan', {
       machineId: tractor,

@@ -17,13 +17,16 @@ import type { Outcome, Run } from './commands.ts';
 import { checkFinanceUndo, seesFinance, undoFinance } from './finance.ts';
 import { syncRotation, undoPen } from './grazing.ts';
 import { activeFarm, headsIn, moveAnimals, standing } from './livestock.ts';
-import { syncPlans } from './machinery.ts';
+import { checkSwapUndo, syncPlans } from './machinery.ts';
 import { wholeOrg } from './organization.ts';
 import { balance } from './stock.ts';
+import { undoAdjustment } from './storage.ts';
 
 const REVERSIBLE: readonly CommandType[] = [
   'stock.transfer',
   'stock.count',
+  'stock.return',
+  'stock.approve',
   'cattle.enter',
   'cattle.exit',
   'cattle.transfer',
@@ -41,6 +44,7 @@ const REVERSIBLE: readonly CommandType[] = [
   'chute.record',
   'rain.record',
   'machine.meter',
+  'machine.swap',
   'machine.service',
   'work.record',
   'feed.record',
@@ -88,6 +92,8 @@ const SHOWN = [
   'purchase.close',
   'partner.create',
   'stock.minimum',
+  'stock.policy',
+  'item.pack',
 ];
 
 /** Lo que solo ve quien accede a las finanzas de toda la organización. */
@@ -126,6 +132,8 @@ const ORG_WIDE = [
   'cost.price',
   'cost.correct',
   'partner.create',
+  'stock.policy',
+  'item.pack',
   'record.reverse',
 ];
 
@@ -152,7 +160,10 @@ export async function listHistory(ctx: TenantContext, farmId: string): Promise<H
   const sees = (type: string) =>
     type.startsWith('rain') || type.startsWith('document')
       ? true
-      : type.startsWith('purchase') || type.startsWith('stock') || type.startsWith('partner')
+      : type.startsWith('purchase') ||
+          type.startsWith('stock') ||
+          type.startsWith('item') ||
+          type.startsWith('partner')
         ? can(ctx.role, 'stock.read')
         : (MONEY_EVENTS as readonly string[]).includes(type)
           ? seesFinance(ctx)
@@ -282,6 +293,7 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
     throw new DomainError('not_reversible', 'Esa pesada ya se corrigió: corregila otra vez');
 
   await checkFinanceUndo(ctx, event);
+  await checkSwapUndo(ctx, event);
 
   const { kind, cropId } = event.payload as { kind?: string; cropId?: string };
   if (event.type === 'work.record' && kind === 'sowing') {
@@ -404,6 +416,7 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
           inArray(t.task.status, ['open', 'in_progress', 'blocked']),
         ),
       );
+  await undoAdjustment(ctx, event);
   await undoCalendar(ctx, event.id, reversalEventId);
   await undoMachine(ctx, event, reversalEventId);
   await undoFinance(ctx, event, reversalEventId);
@@ -427,7 +440,7 @@ async function undoMachine(
   event: typeof t.domainEvent.$inferSelect,
   reversalEventId: string,
 ) {
-  if (event.type !== 'machine.meter' && event.type !== 'machine.service') return;
+  if (!['machine.meter', 'machine.swap', 'machine.service'].includes(event.type)) return;
   const { machineId, before } = event.payload as {
     machineId: string;
     before?: { status: 'broken'; statusReason: string | null };

@@ -27,6 +27,7 @@ import {
   type VatRate,
 } from '@estancia/domain';
 import { decimal, type Field, type FormSpec, type Values } from './index.ts';
+import { quantityFields, quantityOf } from './packs.ts';
 
 const pick = (list: readonly { id: string; name: string }[]) =>
   list.map((x) => ({ value: x.id, label: x.name }));
@@ -205,7 +206,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
             .map((x) => ({ value: x.id, label: `${x.name} (${ITEM_KIND_LABELS[x.kind]})` }));
           if (options.length === 0) return [];
           const item = itemOf(v[`item${i}`]);
-          const [q, p] = [decimal(v[`qty${i}`]), decimal(v[`price${i}`])];
+          const [q, p] = [quantityOf(item, v, `qty${i}`, String(i)), decimal(v[`price${i}`])];
           const valid = /^\d+(\.\d{1,3})?$/.test(q) && /^\d+(\.\d{1,4})?$/.test(p);
           return [
             {
@@ -217,12 +218,12 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
             },
             ...(item
               ? [
-                  {
-                    name: `qty${i}`,
-                    label: `Cantidad (${UNIT_LABELS[item.unit].many})`,
-                    type: 'decimal' as const,
-                    half: true,
-                  },
+                  ...quantityFields(
+                    item,
+                    v,
+                    { name: `qty${i}`, label: 'Cantidad', type: 'decimal', half: true },
+                    String(i),
+                  ),
                   {
                     name: `price${i}`,
                     label: `Precio por ${UNIT_LABELS[item.unit].one}, sin IVA`,
@@ -260,7 +261,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
               ? [
                   {
                     itemId: v[`item${i}`],
-                    quantity: decimal(v[`qty${i}`]),
+                    quantity: quantityOf(itemOf(v[`item${i}`]), v, `qty${i}`, String(i)),
                     ...(v[`price${i}`] ? { unitPrice: decimal(v[`price${i}`]) } : {}),
                   },
                 ]
@@ -288,12 +289,12 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
               label: `${itemOf(l.itemId)?.name ?? ''}, ${partnerName(l.partnerId)}`,
             })),
           },
-          {
+          ...quantityFields(item, v, {
             name: 'quantity',
-            label: `Cantidad que llegó${item ? ` (${UNIT_LABELS[item.unit].many})` : ''}`,
+            label: 'Cantidad que llegó',
             type: 'decimal',
             hint: line && item && `Faltan ${formatQuantity(pendingOf(line), item.unit)}`,
-          },
+          }),
           item?.kind === 'veterinary' && { name: 'batch', label: 'Lote del envase', half: true },
           item?.kind === 'veterinary' && {
             name: 'expires',
@@ -312,7 +313,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
         payload: {
           orderLineId: v.line,
           warehouseId: v.warehouse,
-          quantity: decimal(v.quantity),
+          quantity: quantityOf(itemOf(waiting.find((l) => l.id === v.line)?.itemId), v),
           occurredOn: v.date,
           ...(v.batch ? { batch: v.batch, expiresOn: v.expires } : {}),
           ...note(v),

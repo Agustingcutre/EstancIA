@@ -1,6 +1,6 @@
 import { economicsSchema } from './costs.ts';
 import { documentSchema } from './documents.ts';
-import { minimumSchema } from './storage.ts';
+import { adjustmentSchema, minimumSchema } from './storage.ts';
 import { z } from 'zod';
 import { planningSettingsSchema, taskSchema } from './calendar.ts';
 import { ITEM_KINDS, UNITS } from './catalog.ts';
@@ -101,6 +101,9 @@ export const itemSchema = z.object({
   kind: z.enum(ITEM_KINDS),
   name: z.string(),
   unit: z.enum(UNITS),
+  /** Cómo viene envasado, si alguien lo cargó. */
+  packName: z.string().nullish(),
+  packSize: z.string().nullish(),
 });
 export const stockSchema = z.object({
   warehouseId: z.uuid(),
@@ -196,12 +199,14 @@ export const movementSchema = z.object({
   itemId: z.uuid(),
   batchId: z.uuid().nullable(),
   quantity: z.string(),
-  reason: z.enum(['receipt', 'consumption', 'reversal', 'transfer', 'count']),
+  reason: z.enum(['receipt', 'consumption', 'reversal', 'transfer', 'count', 'return']),
   occurredOn: z.string(),
   unitWeightKg: z.string().nullable(),
   totalCost: z.string().nullable(),
   currency: z.enum(CURRENCIES).nullable(),
   note: z.string().nullable(),
+  /** A quién se devolvió. */
+  partnerId: z.uuid().nullable(),
   reversesId: z.uuid().nullable(),
   reversed: z.boolean(),
   actorName: z.string(),
@@ -238,6 +243,10 @@ export const snapshotSchema = z.object({
   stock: z.array(stockSchema),
   batches: z.array(batchSchema),
   minimums: z.array(minimumSchema),
+  /** Recuentos que esperan que otra persona los apruebe. */
+  adjustments: z.array(adjustmentSchema),
+  /** Diferencia, en porcentaje, desde la que hace falta otra persona. */
+  approvalPct: z.number().nullable(),
   herds: z.array(herdSchema),
   cattle: z.array(cattleSchema),
   animals: z.array(animalSchema),

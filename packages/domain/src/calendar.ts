@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { formatQuantity, type Unit } from './catalog.ts';
-import { addDays } from './dates.ts';
+import { addDays, addMonths } from './dates.ts';
 import { CATEGORIES, type Category } from './livestock.ts';
 
 export const TASK_KINDS = [
@@ -98,22 +98,28 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   cancelled: 'Cancelada',
 };
 const date = z.iso.date('Escribí una fecha válida');
+const everyDays = z.int().min(1).max(1500);
+const everyMonths = z.int().min(1).max(60);
+const ONE_RHYTHM = 'Se repite por días o por meses, no las dos';
 const reminders = z
   .array(z.int().min(0).max(180))
   .max(5)
   .transform((d) => [...new Set(d)].sort((a, b) => b - a));
 
-export const taskCreateSchema = z.strictObject({
-  farmId: z.uuid(),
-  kind: z.enum(MANUAL_KINDS),
-  title: z.string().trim().min(3, 'Escribí qué hay que hacer').max(120),
-  dueOn: date,
-  herdId: z.uuid().optional(),
-  paddockId: z.uuid().optional(),
-  assigneeId: z.uuid().optional(),
-  remindDays: reminders.optional(),
-  repeatDays: z.int().min(1).max(1500).optional(),
-});
+export const taskCreateSchema = z
+  .strictObject({
+    farmId: z.uuid(),
+    kind: z.enum(MANUAL_KINDS),
+    title: z.string().trim().min(3, 'Escribí qué hay que hacer').max(120),
+    dueOn: date,
+    herdId: z.uuid().optional(),
+    paddockId: z.uuid().optional(),
+    assigneeId: z.uuid().optional(),
+    remindDays: reminders.optional(),
+    repeatDays: everyDays.optional(),
+    repeatMonths: everyMonths.optional(),
+  })
+  .refine((v) => !v.repeatDays || !v.repeatMonths, { path: ['repeatMonths'], message: ONE_RHYTHM });
 export const taskUpdateSchema = z
   .strictObject({
     taskId: z.uuid(),
@@ -122,6 +128,11 @@ export const taskUpdateSchema = z
     remindDays: reminders.optional(),
     status: z.enum(['open', 'in_progress', 'blocked', 'cancelled']).optional(),
     reason: z.string().trim().max(300).optional(),
+    /** Null: deja de repetirse. */
+    repeat: z
+      .union([z.strictObject({ days: everyDays }), z.strictObject({ months: everyMonths })])
+      .nullable()
+      .optional(),
   })
   .refine((v) => v.status !== 'cancelled' || (v.reason?.length ?? 0) >= 3, {
     path: ['reason'],
@@ -169,6 +180,9 @@ export const taskSchema = z.object({
   estimated: z.boolean(),
   remindDays: z.array(z.number()),
   repeatDays: z.number().nullable(),
+  /** "El 10 de cada mes": cada cuántos meses y qué día. */
+  repeatMonths: z.number().nullable(),
+  repeatDay: z.number().nullable(),
   statusReason: z.string().nullable(),
   completedOn: z.string().nullable(),
 });
@@ -285,6 +299,8 @@ export function expiryTasks(d: SupplyInput): Task[] {
         estimated: false,
         remindDays: [30, 7],
         repeatDays: null,
+        repeatMonths: null,
+        repeatDay: null,
         statusReason: null,
         completedOn: null,
       },
@@ -296,6 +312,33 @@ export function agenda(d: SupplyInput & { tasks: readonly Task[] }, farmId: stri
   return [...d.tasks, ...expiryTasks(d)]
     .filter((t) => t.farmId === farmId)
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title));
+}
+
+type Rhythm = Pick<Task, 'dueOn' | 'repeatDays' | 'repeatMonths' | 'repeatDay'>;
+/**
+ * La próxima fecha de una tarea que se repite. Por días cuenta desde que se hizo; por meses cae
+ * siempre el mismo día, sin importar cuándo se hizo ni si esta vez se había corrido.
+ */
+export function nextDue(t: Rhythm, doneOn: string): string | null {
+  if (t.repeatDays) return addDays(doneOn, t.repeatDays);
+  if (!t.repeatMonths || !t.repeatDay) return null;
+  let month = t.dueOn.slice(0, 7);
+  let due: string;
+  do {
+    month = addMonths(month, t.repeatMonths);
+    const last = Number(addDays(`${addMonths(month, 1)}-01`, -1).slice(8));
+    due = `${month}-${String(Math.min(t.repeatDay, last)).padStart(2, '0')}`;
+  } while (due <= doneOn);
+  return due;
+}
+export function repeatText(t: Omit<Rhythm, 'dueOn'>): string | null {
+  if (t.repeatDays) return t.repeatDays === 1 ? 'todos los días' : `cada ${t.repeatDays} días`;
+  if (!t.repeatMonths) return null;
+  const day = `el ${t.repeatDay}`;
+  if (t.repeatMonths === 1) return `${day} de cada mes`;
+  if (t.repeatMonths % 12 === 0)
+    return t.repeatMonths === 12 ? 'todos los años' : `cada ${t.repeatMonths / 12} años`;
+  return `${day}, cada ${t.repeatMonths} meses`;
 }
 
 export function relativeDay(date: string, today: string): string {

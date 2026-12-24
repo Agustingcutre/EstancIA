@@ -220,7 +220,8 @@ async function costBook(ctx: TenantContext, costs: StockCosts, cattle: readonly 
   const works = await tx.select().from(t.farmWork).where(standing(ctx, t.farmWork.eventId));
   const worked = events(works);
   for (const m of costs.moves) {
-    if (Number(m.quantity) >= 0) continue;
+    // Lo que volvió al proveedor no se gastó.
+    if (Number(m.quantity) >= 0 || m.reason === 'return') continue;
     const { amount, currency } = costs.issued.get(m.id)!;
     const name = items.get(m.itemId)?.name ?? 'Artículo';
     const base = {

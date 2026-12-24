@@ -5,6 +5,8 @@ import {
   DomainError,
   formatDate,
   needsRecord,
+  nextDue,
+  repeatText,
   relativeDay,
   TASK_LABELS,
   TASK_STATUS_LABELS,
@@ -39,6 +41,32 @@ export async function addTask(ctx: TenantContext, task: NewTask) {
   return row!;
 }
 
+/** Cierra una tarea cumplida y, si se repite, agenda la próxima. Devuelve esa fecha. */
+export async function closeTask(ctx: TenantContext, id: string, on: string, eventId: string) {
+  const [task] = await ctx.tx
+    .update(t.task)
+    .set({ status: 'done', completedOn: on, closedEventId: eventId, statusReason: null })
+    .where(eq(t.task.id, id))
+    .returning();
+  const next = nextDue(task!, on);
+  if (next)
+    await addTask(ctx, {
+      farmId: task!.farmId,
+      kind: task!.kind,
+      title: task!.title,
+      dueOn: next,
+      herdId: task!.herdId,
+      paddockId: task!.paddockId,
+      assigneeId: task!.assigneeId,
+      remindDays: task!.remindDays,
+      repeatDays: task!.repeatDays,
+      repeatMonths: task!.repeatMonths,
+      repeatDay: task!.repeatDay,
+      source: 'manual',
+      createdEventId: eventId,
+    });
+  return next;
+}
 async function getTask(ctx: TenantContext, id: string) {
   const [task] = await ctx.tx.select().from(t.task).where(eq(t.task.id, id));
   // Un contratista solo conoce lo que tiene asignado.
@@ -74,11 +102,18 @@ export async function createTask(run: Run, p: Payload<'task.create'>): Promise<O
     throw new DomainError('not_found', 'No encontré ese rodeo en este campo');
   if (p.paddockId) await getPaddock(ctx, p.paddockId, p.farmId);
   const who = p.assigneeId ? `, a cargo de ${await assignee(ctx, p.assigneeId, p.farmId)}` : '';
-  const summary = `${TASK_LABELS[p.kind]} agendada para el ${formatDate(p.dueOn)}: ${p.title}${who}`;
+  const { remindDays, repeatMonths, ...rest } = p;
+  const rhythm = {
+    repeatDays: p.repeatDays ?? null,
+    repeatMonths: repeatMonths ?? null,
+    repeatDay: repeatMonths ? Number(p.dueOn.slice(8)) : null,
+  };
+  const every = repeatText(rhythm);
+  const summary = `${TASK_LABELS[p.kind]} agendada para el ${formatDate(p.dueOn)}: ${p.title}${who}${every ? `. Se repite ${every}` : ''}`;
   const createdEventId = await run.record(p.farmId, summary);
-  const { remindDays, ...rest } = p;
   const task = await addTask(ctx, {
     ...rest,
+    ...rhythm,
     ...(remindDays ? { remindDays } : {}),
     source: 'manual',
     createdEventId,
@@ -120,6 +155,23 @@ export async function updateTask(run: Run, p: Payload<'task.update'>): Promise<O
     set.status = p.status;
     set.statusReason = p.reason ?? null;
   }
+  const days = p.repeat && 'days' in p.repeat ? p.repeat.days : null;
+  const months = p.repeat && 'months' in p.repeat ? p.repeat.months : null;
+  // Mandar el mismo ritmo no mueve el día del mes que ya tenía.
+  if (p.repeat !== undefined && (days !== task.repeatDays || months !== task.repeatMonths)) {
+    if (task.source !== 'manual')
+      throw new DomainError(
+        'validation',
+        'Esa fecha la calcula el sistema: no se repite por su cuenta',
+      );
+    const rhythm = {
+      repeatDays: days,
+      repeatMonths: months,
+      repeatDay: months ? Number((p.dueOn ?? task.dueOn).slice(8)) : null,
+    };
+    said.push(p.repeat ? `se repite ${repeatText(rhythm)}` : 'no se repite más');
+    Object.assign(set, rhythm);
+  }
   if (said.length === 0) throw new DomainError('validation', 'No hay nada que cambiar');
   const summary = `${task.title}: ${said.join(', ')}${p.reason ? `. Motivo: ${p.reason}` : ''}`;
   const eventId = await run.record(task.farmId, summary);
@@ -143,27 +195,10 @@ export async function completeTask(run: Run, p: Payload<'task.complete'>): Promi
       `${TASK_LABELS[task.kind]} se cierra cargando lo que se hizo, así queda en la historia y se descuenta lo que se usó.`,
     );
   notFuture(p.occurredOn, task.farm);
-  const next = task.repeatDays ? addDays(p.occurredOn, task.repeatDays) : null;
+  const next = nextDue(task, p.occurredOn);
   const summary = `Hecha: ${task.title}, ${formatDate(p.occurredOn)}${next ? `. Vuelve el ${formatDate(next)}` : ''}`;
   const eventId = await run.record(task.farmId, summary);
-  await ctx.tx
-    .update(t.task)
-    .set({ status: 'done', completedOn: p.occurredOn, closedEventId: eventId, statusReason: null })
-    .where(eq(t.task.id, task.id));
-  if (next)
-    await addTask(ctx, {
-      farmId: task.farmId,
-      kind: task.kind,
-      title: task.title,
-      dueOn: next,
-      herdId: task.herdId,
-      paddockId: task.paddockId,
-      assigneeId: task.assigneeId,
-      remindDays: task.remindDays,
-      repeatDays: task.repeatDays,
-      source: 'manual',
-      createdEventId: eventId,
-    });
+  await closeTask(ctx, task.id, p.occurredOn, eventId);
   return { refId: task.id, balance: null, summary };
 }
 

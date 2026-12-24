@@ -11,6 +11,7 @@ import {
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
+import { closeTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
 import { syncRotation } from './grazing.ts';
 
@@ -372,13 +373,7 @@ export async function recordWeight(run: Run, p: Payload<'weight.record'>): Promi
       eventId,
     })
     .returning({ id: t.weightRecord.id });
-  if (p.taskId)
-    await ctx.tx
-      .update(t.task)
-      .set({ status: 'done', completedOn: p.occurredOn, closedEventId: eventId })
-      .where(
-        and(eq(t.task.id, p.taskId), eq(t.task.farmId, herd.farmId), eq(t.task.kind, 'weighing')),
-      );
+  if (p.taskId) await closeWeighing(ctx, p.taskId, herd.farmId, p.occurredOn, eventId);
   return { refId: row!.id, balance: null, summary };
 }
 const kilos = (v: string) => `${Number(v).toLocaleString('es-AR')} kg`;
@@ -422,4 +417,26 @@ export async function reconcileCattle(ctx: TenantContext) {
       full join app.cattle_balance b using (herd_id, paddock_id, category)
      where b.heads is distinct from m.total`);
   return r.rows;
+}
+
+/** Una pesada, suelta o de la manga, cumple la tarea que la pedía. */
+export async function closeWeighing(
+  ctx: TenantContext,
+  taskId: string,
+  farmId: string,
+  on: string,
+  eventId: string,
+) {
+  const [task] = await ctx.tx
+    .select({ id: t.task.id })
+    .from(t.task)
+    .where(
+      and(
+        eq(t.task.id, taskId),
+        eq(t.task.farmId, farmId),
+        eq(t.task.kind, 'weighing'),
+        inArray(t.task.status, ['open', 'in_progress', 'blocked']),
+      ),
+    );
+  if (task) await closeTask(ctx, task.id, on, eventId);
 }

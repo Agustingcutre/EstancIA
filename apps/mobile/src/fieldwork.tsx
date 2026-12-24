@@ -34,7 +34,7 @@ import {
 import { decimal } from '@estancia/forms';
 import { ZodError } from 'zod';
 import { useSession } from './session';
-import { LowStock, TaskList, useFarm, type Act } from './screens';
+import { LowStock, PendingCounts, TaskList, useFarm, type Act } from './screens';
 import { Button, color, font, Heading, Notice, s, Tag, Title } from './ui';
 
 const kg = (v: string | number) => `${Number(v).toLocaleString('es-AR')} kg`;
@@ -411,6 +411,13 @@ export function MachineryScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) =
                 onPress={() => act('machineMeter', { machine: m.id })}
               />
             )}
+            {log && m.meter !== 'none' && m.reading && (
+              <Button
+                plain
+                title="Se cambió el medidor"
+                onPress={() => act('machineSwap', { machine: m.id })}
+              />
+            )}
             {log && (
               <>
                 <Button
@@ -510,6 +517,7 @@ export function StorageScreen({ act }: { act: Act }) {
     <>
       <Title>Depósitos</Title>
       <LowStock />
+      <PendingCounts act={act} />
       {places.length === 0 && (
         <Notice>Falta un depósito en este campo. Se agrega desde la web, en Inventario.</Notice>
       )}
@@ -517,8 +525,11 @@ export function StorageScreen({ act }: { act: Act }) {
         {full && allowed('stock.consume') && data.warehouses.length > 1 && (
           <Button title="Pasar a otro depósito" onPress={() => act('stockTransfer')} />
         )}
-        {held.length > 0 && allowed('stock.correct') && (
+        {held.length > 0 && allowed('stock.consume') && (
           <Button title="Contar" onPress={() => act('stockCount')} />
+        )}
+        {full && allowed('stock.correct') && data.partners.length > 0 && (
+          <Button title="Devolver a un proveedor" onPress={() => act('stockReturn')} />
         )}
         {supplies && allowed('stock.receive') && (
           <Button title="Entrada de insumos" onPress={() => act('supplyIn')} />

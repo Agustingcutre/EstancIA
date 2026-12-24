@@ -71,6 +71,14 @@ export const machineMeterSchema = z.strictObject({
   value: reading,
   occurredOn: date,
 });
+/** Se cambió el medidor: el viejo quedó en un número y el nuevo arranca en otro. */
+export const machineSwapSchema = z.strictObject({
+  machineId: uuid,
+  lastValue: reading,
+  value: reading,
+  occurredOn: date,
+  note: z.string().trim().max(300).optional(),
+});
 export const machinePlanSchema = z
   .strictObject({
     machineId: uuid,
@@ -121,6 +129,8 @@ export const machinePlanStateSchema = z.object({
   everyDays: z.number().nullable(),
   lastOn: z.string(),
   lastValue: z.string().nullable(),
+  /** Cuánto va a marcar el medidor actual cuando toque. Tiene en cuenta los cambios de medidor. */
+  dueValue: z.string().nullable(),
   /** Null: por uso todavía no se puede estimar una fecha. */
   dueOn: z.string().nullable(),
   estimated: z.boolean(),
@@ -183,8 +193,8 @@ export function nextService(
 }
 /** "Faltan 40 h", "pasado por 15 h". Null si no se cuenta por uso. */
 export function planRemaining(m: Pick<Machine, 'meter' | 'reading'>, p: MachinePlan) {
-  if (!p.everyMeter || !p.lastValue || !m.reading) return null;
-  const left = Number(p.lastValue) + p.everyMeter - Number(m.reading.value);
+  if (p.dueValue === null || !m.reading) return null;
+  const left = Math.round((Number(p.dueValue) - Number(m.reading.value)) * 10) / 10;
   return {
     left,
     text:

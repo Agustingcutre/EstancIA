@@ -1,12 +1,14 @@
 import {
   addDays,
   addMoney,
+  can,
   countGap,
   dryKilos,
   findByCode,
   isOpen,
   isPaid,
   mix,
+  needsApproval,
   negate,
   pendingOf,
   type Category,
@@ -27,7 +29,7 @@ export function project(
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
   let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops } = base;
-  let { paddocks, feedings, penLots, orders, finance, minimums } = base;
+  let { paddocks, feedings, penLots, orders, finance, minimums, adjustments } = base;
   const cash = (id: string, amount: string) =>
     (finance?.accounts ?? []).map((a) =>
       a.id === id ? { ...a, balance: addMoney(a.balance, amount) } : a,
@@ -74,8 +76,26 @@ export function project(
         move({ ...key, warehouseId: p.toWarehouseId }, Number(p.quantity), p.occurredOn);
         break;
       }
+      case 'stock.return': {
+        const p = command.payload;
+        move({ ...p, batchId: p.batchId ?? null }, -Number(p.quantity), p.occurredOn);
+        break;
+      }
+      case 'stock.approve': {
+        const p = command.payload;
+        const a = adjustments.find((x) => x.id === p.adjustmentId);
+        if (a && p.approve) move(a, countGap(a.counted, a.expected), a.occurredOn);
+        adjustments = adjustments.filter((x) => x.id !== p.adjustmentId);
+        break;
+      }
       case 'stock.count': {
         const p = command.payload;
+        // Si lo tiene que aprobar otra persona, el saldo no cambia todavía.
+        if (
+          !can(base.role, 'stock.correct') ||
+          needsApproval(p.counted, p.expected, base.approvalPct)
+        )
+          break;
         move({ ...p, batchId: p.batchId ?? null }, countGap(p.counted, p.expected), p.occurredOn);
         break;
       }
@@ -266,6 +286,16 @@ export function project(
             : {}),
           ...(p.assigneeId !== undefined ? { assigneeId: p.assigneeId } : {}),
           ...(p.remindDays ? { remindDays: p.remindDays } : {}),
+          ...(p.repeat !== undefined
+            ? {
+                repeatDays: p.repeat && 'days' in p.repeat ? p.repeat.days : null,
+                repeatMonths: p.repeat && 'months' in p.repeat ? p.repeat.months : null,
+                repeatDay:
+                  p.repeat && 'months' in p.repeat
+                    ? (old.repeatDay ?? Number((p.dueOn ?? old.dueOn).slice(8)))
+                    : null,
+              }
+            : {}),
           ...(p.status ? { status: p.status, statusReason: p.reason ?? null } : {}),
         });
         break;
@@ -294,6 +324,8 @@ export function project(
             estimated: false,
             remindDays: p.remindDays ?? base.planning.remindDays,
             repeatDays: p.repeatDays ?? null,
+            repeatMonths: p.repeatMonths ?? null,
+            repeatDay: p.repeatMonths ? Number(p.dueOn.slice(8)) : null,
             statusReason: null,
             completedOn: null,
           },
@@ -315,6 +347,23 @@ export function project(
           },
           ...rain,
         ];
+        break;
+      }
+      case 'machine.swap': {
+        const p = command.payload;
+        const step = Number(p.lastValue) - Number(p.value);
+        machines = machines.map((m) =>
+          m.id === p.machineId
+            ? {
+                ...m,
+                reading: { value: p.value, occurredOn: p.occurredOn },
+                plans: m.plans.map((x) => ({
+                  ...x,
+                  dueValue: x.dueValue && String(Number(x.dueValue) - step),
+                })),
+              }
+            : m,
+        );
         break;
       }
       case 'machine.meter':
@@ -534,6 +583,7 @@ export function project(
     cattle: cattle.filter((c) => c.heads !== 0),
     stock,
     minimums,
+    adjustments,
     tasks,
     animals,
     weights,

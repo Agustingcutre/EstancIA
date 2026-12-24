@@ -1,13 +1,17 @@
 import {
+  can,
   countGap,
   formatDate,
   formatQuantity,
+  needsApproval,
+  packLabel,
   todayIn,
   UNIT_LABELS,
   type Farm,
   type Snapshot,
 } from '@estancia/domain';
-import { decimal, type Field, type FormSpec, type Values } from './index.ts';
+import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
+import { quantityFields, quantityOf } from './packs.ts';
 
 const NOTE: Field = { name: 'note', label: 'Nota', optional: true, more: true };
 
@@ -67,12 +71,12 @@ export function storageSpecs({ data, farm }: { data: Snapshot; farm: Farm | null
                     : `${w.name}, ${data.farms.find((f) => f.id === w.farmId)?.name}`,
               })),
           },
-          {
+          ...quantityFields(line?.item, v, {
             name: 'quantity',
-            label: `Cantidad${line ? ` (${many(line)})` : ''}`,
+            label: 'Cantidad',
             type: 'decimal',
             hint: line && `Hay ${formatQuantity(line.quantity, line.item.unit)}`,
-          },
+          }),
           DATE,
           NOTE,
         ];
@@ -86,7 +90,7 @@ export function storageSpecs({ data, farm }: { data: Snapshot; farm: Farm | null
             ...(line?.batchId ? { batchId: line.batchId } : {}),
             fromWarehouseId: line?.warehouseId,
             toWarehouseId: v.to,
-            quantity: decimal(v.quantity),
+            quantity: quantityOf(line?.item, v),
             occurredOn: v.date,
             ...(v.note ? { note: v.note } : {}),
           },
@@ -96,7 +100,7 @@ export function storageSpecs({ data, farm }: { data: Snapshot; farm: Farm | null
     stockCount: () => ({
       title: 'Registrar un recuento',
       submit: 'Registrar recuento',
-      intro: 'Contá lo que hay de verdad. Si no coincide, el saldo se ajusta y queda el motivo.',
+      intro: 'Contá lo que hay de verdad. Si no coincide, queda el motivo.',
       initial: { date: today },
       fields: (v) => {
         const line = lineOf(v, lines);
@@ -113,7 +117,17 @@ export function storageSpecs({ data, farm }: { data: Snapshot; farm: Farm | null
               line &&
               `Según el saldo hay ${formatQuantity(line.quantity, line.item.unit)}${gap === null ? '' : gap === 0 ? ': coincide' : `: ${gap > 0 ? 'sobran' : 'faltan'} ${formatQuantity(Math.abs(gap), line.item.unit)}`}`,
           },
-          gap !== null && gap !== 0 && { name: 'reason', label: 'Motivo de la diferencia' },
+          line &&
+            gap !== null &&
+            gap !== 0 && {
+              name: 'reason',
+              label: 'Motivo de la diferencia',
+              hint:
+                !can(data.role, 'stock.correct') ||
+                needsApproval(counted, line.quantity, data.approvalPct)
+                  ? 'El saldo se ajusta cuando lo apruebe otra persona'
+                  : undefined,
+            },
           DATE,
         ];
       },
@@ -132,6 +146,139 @@ export function storageSpecs({ data, farm }: { data: Snapshot; farm: Farm | null
           },
         };
       },
+    }),
+    stockReturn: () => ({
+      title: 'Devolver a un proveedor',
+      submit: 'Registrar devolución',
+      intro:
+        'Descuenta la mercadería del depósito. Si el proveedor te hace una nota de crédito, cargala en Compras y ventas.',
+      initial: { date: today },
+      fields: (v) => {
+        const line = lineOf(v, full);
+        return [
+          { name: 'line', label: 'Qué se devuelve', type: 'select', options: options(full) },
+          {
+            name: 'partner',
+            label: 'A quién',
+            type: 'select',
+            options: data.partners.map((p) => ({ value: p.id, label: p.name })),
+          },
+          ...quantityFields(line?.item, v, {
+            name: 'quantity',
+            label: 'Cantidad',
+            type: 'decimal',
+            hint: line && `Hay ${formatQuantity(line.quantity, line.item.unit)}`,
+          }),
+          { name: 'reason', label: '¿Por qué se devuelve?' },
+          DATE,
+        ];
+      },
+      build: (v) => {
+        const line = lineOf(v, full);
+        return {
+          type: 'stock.return',
+          payload: {
+            warehouseId: line?.warehouseId,
+            itemId: line?.itemId,
+            ...(line?.batchId ? { batchId: line.batchId } : {}),
+            partnerId: v.partner,
+            quantity: quantityOf(line?.item, v),
+            occurredOn: v.date,
+            reason: v.reason,
+          },
+        };
+      },
+    }),
+    stockApprove: (preset: Values) => ({
+      title: preset.approve === '1' ? 'Aprobar la diferencia' : 'Rechazar la diferencia',
+      submit: preset.approve === '1' ? 'Aprobar y ajustar' : 'Rechazar',
+      danger: preset.approve !== '1',
+      intro:
+        preset.approve === '1'
+          ? 'El saldo se corrige con la diferencia encontrada el día del recuento.'
+          : 'El saldo queda como está. Conviene volver a contar.',
+      initial: {},
+      fields: () => [{ name: 'note', label: 'Comentario', optional: true }],
+      build: (v) => ({
+        type: 'stock.approve',
+        payload: {
+          adjustmentId: v.adjustment,
+          approve: v.approve === '1',
+          ...(v.note ? { note: v.note } : {}),
+        },
+      }),
+    }),
+    stockPolicy: () => ({
+      title: 'Quién aprueba los recuentos',
+      submit: 'Guardar',
+      intro:
+        'Quien no puede corregir el saldo siempre espera a otra persona. Acá decidís si también esperan los demás.',
+      initial: {
+        mode: data.approvalPct === null ? 'never' : 'above',
+        pct: String(data.approvalPct ?? 5),
+      },
+      fields: (v) => [
+        {
+          name: 'mode',
+          label: 'Cuando hay una diferencia',
+          type: 'select',
+          options: [
+            { value: 'never', label: 'La ajusta quien cuenta, si su rol lo permite' },
+            { value: 'above', label: 'La aprueba otra persona si es grande' },
+          ],
+        },
+        v.mode === 'above' && {
+          name: 'pct',
+          label: 'Si pasa de este porcentaje del saldo',
+          type: 'integer',
+          hint: 'Con 0, toda diferencia la aprueba otra persona',
+        },
+      ],
+      build: (v) => ({
+        type: 'stock.policy',
+        payload: { approvalPct: v.mode === 'above' ? integer(v.pct) : null },
+      }),
+    }),
+    itemPack: () => ({
+      title: 'Cómo viene envasado',
+      submit: 'Guardar envase',
+      intro:
+        'Sirve para cargar "3 bidones" sin hacer la cuenta. El saldo se sigue llevando en la unidad del artículo.',
+      initial: {},
+      fields: (v) => {
+        const item = data.items.find((i) => i.id === v.item) ?? data.items[0];
+        return [
+          {
+            name: 'item',
+            label: 'Artículo',
+            type: 'select',
+            options: data.items.map((i) => ({ value: i.id, label: i.name })),
+            hint: item && packLabel(item) ? `Hoy es ${packLabel(item)}` : undefined,
+          },
+          {
+            name: 'name',
+            label: 'Envase',
+            optional: true,
+            half: true,
+            hint: 'Por ejemplo bidón, bolsa o caja. Vacío: sin envase',
+          },
+          {
+            name: 'size',
+            label: `Cuánto trae${item ? ` (${UNIT_LABELS[item.unit].many})` : ''}`,
+            type: 'decimal',
+            optional: true,
+            half: true,
+          },
+        ];
+      },
+      build: (v) => ({
+        type: 'item.pack',
+        payload: {
+          itemId: v.item,
+          name: v.name?.trim() || null,
+          size: v.name?.trim() ? decimal(v.size) : null,
+        },
+      }),
     }),
     stockMinimum: () => ({
       title: 'Stock mínimo',
@@ -164,5 +311,5 @@ export function storageSpecs({ data, farm }: { data: Snapshot; farm: Farm | null
         payload: { farmId, itemId: v.item, quantity: decimal(v.quantity) },
       }),
     }),
-  } satisfies Record<string, () => FormSpec>;
+  } satisfies Record<string, (preset: Values) => FormSpec>;
 }

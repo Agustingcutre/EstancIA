@@ -85,10 +85,19 @@ import {
   machinePlanSchema,
   machineServiceSchema,
   machineStatusSchema,
+  machineSwapSchema,
   machineUnplanSchema,
 } from './machinery.ts';
 import { rainRecordSchema } from './rain.ts';
-import { stockCountSchema, stockMinimumSchema, stockTransferSchema } from './storage.ts';
+import {
+  itemPackSchema,
+  stockApproveSchema,
+  stockCountSchema,
+  stockMinimumSchema,
+  stockPolicySchema,
+  stockReturnSchema,
+  stockTransferSchema,
+} from './storage.ts';
 import { supplyConsumeSchema, supplyReceiveSchema } from './supplies.ts';
 import { documentAddSchema } from './documents.ts';
 import type { Permission } from './permissions.ts';
@@ -146,6 +155,10 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('stock.transfer', stockTransferSchema),
   command('stock.count', stockCountSchema),
   command('stock.minimum', stockMinimumSchema),
+  command('stock.return', stockReturnSchema),
+  command('stock.approve', stockApproveSchema),
+  command('stock.policy', stockPolicySchema),
+  command('item.pack', itemPackSchema),
   command('vet.receive', vetReceiveSchema),
   command('herd.create', herdCreateSchema),
   command('cattle.enter', cattleEnterSchema),
@@ -181,6 +194,7 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('machine.create', machineCreateSchema),
   command('machine.status', machineStatusSchema),
   command('machine.meter', machineMeterSchema),
+  command('machine.swap', machineSwapSchema),
   command('machine.plan', machinePlanSchema),
   command('machine.unplan', machineUnplanSchema),
   command('machine.service', machineServiceSchema),
@@ -232,9 +246,13 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'forage.consume': 'stock.consume',
   'stock.reverse': 'stock.correct',
   'stock.transfer': 'stock.consume',
-  // Un recuento ajusta el saldo: lo registra quien puede corregirlo.
-  'stock.count': 'stock.correct',
+  // Cuenta cualquiera que mueva insumos; si no puede corregir el saldo, la diferencia espera a otro.
+  'stock.count': 'stock.consume',
+  'stock.approve': 'stock.correct',
+  'stock.policy': 'org.manage',
+  'stock.return': 'stock.correct',
   'stock.minimum': 'item.write',
+  'item.pack': 'item.write',
   'vet.receive': 'stock.receive',
   'herd.create': 'herd.write',
   'cattle.enter': 'cattle.write',
@@ -270,6 +288,7 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'machine.create': 'machine.write',
   'machine.status': 'machine.log',
   'machine.meter': 'machine.log',
+  'machine.swap': 'machine.log',
   'machine.plan': 'machine.write',
   'machine.unplan': 'machine.write',
   'machine.service': 'machine.log',

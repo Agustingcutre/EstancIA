@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formatQuantity } from './catalog.ts';
 import type { Item, Snapshot } from './resources.ts';
 
 const quantity = (message: string) =>
@@ -39,6 +40,82 @@ export const stockCountSchema = z.strictObject({
   occurredOn: date,
   reason: z.string().trim().max(300).optional(),
 });
+
+/** Vuelve al proveedor. Sale del depósito; el dinero lo mueve la nota de crédito, si la hay. */
+export const stockReturnSchema = z.strictObject({
+  warehouseId: z.uuid(),
+  itemId: z.uuid(),
+  batchId: z.uuid().optional(),
+  partnerId: z.uuid(),
+  quantity: positive,
+  occurredOn: date,
+  reason: z.string().trim().min(3, 'Contá por qué se devuelve').max(300),
+});
+
+/** Lo resuelve alguien distinto de quien contó. */
+export const stockApproveSchema = z.strictObject({
+  adjustmentId: z.uuid(),
+  approve: z.boolean(),
+  note: z.string().trim().max(300).optional(),
+});
+
+/** Desde qué diferencia, en porcentaje del saldo, hace falta otra persona. Null: nunca. */
+export const stockPolicySchema = z.strictObject({
+  approvalPct: z.int('Escribí un porcentaje entero').min(0).max(100).nullable(),
+});
+
+/** Cómo viene envasado un artículo: cada bidón trae 20 litros. Sin nombre, deja de tener envase. */
+export const itemPackSchema = z
+  .strictObject({
+    itemId: z.uuid(),
+    name: z.string().trim().toLowerCase().min(2, 'Escribí cómo se llama').max(30).nullable(),
+    size: positive.nullable(),
+  })
+  .refine((v) => (v.name === null) === (v.size === null), {
+    path: ['size'],
+    message: 'Indicá cuánto trae cada uno',
+  });
+
+export const adjustmentSchema = z.object({
+  id: z.uuid(),
+  farmId: z.uuid(),
+  warehouseId: z.uuid(),
+  itemId: z.uuid(),
+  batchId: z.uuid().nullable(),
+  expected: z.string(),
+  counted: z.string(),
+  occurredOn: z.string(),
+  reason: z.string(),
+  authorName: z.string(),
+  /** Lo contó quien está mirando: no lo puede aprobar. */
+  mine: z.boolean(),
+});
+export type Adjustment = z.infer<typeof adjustmentSchema>;
+
+/** ¿La diferencia supera lo que una persona puede ajustar sola? */
+export const needsApproval = (counted: string, expected: string, pct: number | null) => {
+  const gap = Math.abs(countGap(counted, expected));
+  return pct !== null && gap > 0 && gap * 100 > Number(expected) * pct;
+};
+
+/** Cuánto son `count` envases en la unidad del artículo. */
+export const unpack = (count: string, size: string) => String(round(Number(count) * Number(size)));
+export const packLabel = (item: Pick<Item, 'packName' | 'packSize' | 'unit'>) =>
+  item.packName && item.packSize
+    ? `${item.packName} de ${formatQuantity(item.packSize, item.unit)}`
+    : null;
+
+/** "bidón", "bidones". */
+export const packPlural = (name: string) =>
+  /[aeiouáéó]$/.test(name)
+    ? `${name}s`
+    : /[áéíóú]n$/.test(name)
+      ? `${name.slice(0, -2)}${{ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' }[name.at(-2)!]}nes`
+      : name.endsWith('z')
+        ? `${name.slice(0, -1)}ces`
+        : name.endsWith('s')
+          ? name
+          : `${name}es`;
 
 /** Cuánto no debería faltar en el campo, sumando sus depósitos. Cero deja de avisar. */
 export const stockMinimumSchema = z.strictObject({

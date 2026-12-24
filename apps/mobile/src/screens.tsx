@@ -17,6 +17,7 @@ import {
   isOverdue,
   relativeDay,
   shortages,
+  countGap,
   TASK_AREA,
   TASK_LABELS,
   taskSupply,
@@ -24,7 +25,14 @@ import {
   type Permission,
   type Task,
 } from '@estancia/domain';
-import { recordFor, taskFacts, taskGroups, type ActionName, type Values } from '@estancia/forms';
+import {
+  recordFor,
+  taskFacts,
+  taskGroups,
+  taskValues,
+  type ActionName,
+  type Values,
+} from '@estancia/forms';
 import { Horizon } from './brand';
 import * as reminders from './reminders';
 import { useSession } from './session';
@@ -158,18 +166,7 @@ export function TaskDetail({
         )}
         {open && allowed('task.write') && (
           <>
-            <Button
-              title="Cambiar"
-              onPress={() =>
-                act('editTask', {
-                  task: t.id,
-                  due: t.dueOn,
-                  person: t.assigneeId ?? '',
-                  remind: t.remindDays.join(', '),
-                  status: t.status,
-                })
-              }
-            />
+            <Button title="Cambiar" onPress={() => act('editTask', taskValues(t))} />
             <Button
               plain
               title="Cancelar tarea"
@@ -274,6 +271,7 @@ export function Today({
         </View>
       )}
       <LowStock />
+      <PendingCounts act={act} />
       <Stock act={act} />
     </>
   );
@@ -294,6 +292,39 @@ export function LowStock() {
         .join('; ')}.`}
     </Notice>
   );
+}
+
+/** Recuentos con diferencia que esperan a otra persona. */
+export function PendingCounts({ act }: { act: Act }) {
+  const { data, farm, allowed } = useFarm();
+  return data.adjustments
+    .filter((a) => a.farmId === farm.id)
+    .map((a) => {
+      const item = data.items.find((i) => i.id === a.itemId);
+      if (!item) return null;
+      const gap = countGap(a.counted, a.expected);
+      const place = data.warehouses.find((w) => w.id === a.warehouseId)?.name;
+      return (
+        <View key={a.id} style={{ gap: 6 }}>
+          <Notice tone="warn">
+            {`Recuento por aprobar: ${gap > 0 ? 'sobran' : 'faltan'} ${formatQuantity(Math.abs(gap), item.unit)} de ${item.name} en ${place}. Contó ${a.authorName}. ${a.reason}`}
+          </Notice>
+          {allowed('stock.correct') && !a.mine && (
+            <View style={s.row}>
+              <Button
+                title="Aprobar"
+                onPress={() => act('stockApprove', { adjustment: a.id, approve: '1' })}
+              />
+              <Button
+                plain
+                title="Rechazar"
+                onPress={() => act('stockApprove', { adjustment: a.id, approve: '0' })}
+              />
+            </View>
+          )}
+        </View>
+      );
+    });
 }
 
 function Stock({ act }: { act: Act }) {

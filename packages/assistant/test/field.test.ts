@@ -87,6 +87,7 @@ const ctx: AssistantContext = {
             everyDays: null,
             lastOn: '2026-08-01',
             lastValue: '3200.0',
+            dueValue: '3450',
             dueOn: '2027-01-10',
             estimated: true,
           },
@@ -361,5 +362,26 @@ describe('agricultura por voz', () => {
   it('una vacuna o un forraje nunca entran como insumo de una labor', () => {
     const r = say('Pulverizamos todo el maíz con 50 ml de ivermectina');
     expect(r.kind === 'declined' && r.text).toContain('No encontré "ivermectina"');
+  });
+});
+
+describe('cambio de medidor', () => {
+  it('pide en cuánto quedó el viejo y no lo confunde con un arreglo', () => {
+    expect(
+      op('Cambiamos el horómetro del tractor, el viejo marcaba 3450 y el nuevo arranca en 0')
+        .command,
+    ).toEqual({
+      type: 'machine.swap',
+      payload: { machineId: TRACTOR, lastValue: '3450', value: '0', occurredOn: '2026-12-23' },
+    });
+    const q = asks('Le pusimos un horómetro nuevo al tractor');
+    expect(q.draft.asking).toBe('last');
+    expect(op('3460 horas', q.draft).command.payload).toMatchObject({
+      lastValue: '3460',
+      value: '0',
+    });
+    expect(asks('Cambiamos el horómetro del tractor, el viejo quedó en 3300').text).toContain(
+      'ya marcaba 3.400',
+    );
   });
 });

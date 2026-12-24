@@ -5,6 +5,7 @@ import {
   isOpen,
   isOverdue,
   relativeDay,
+  repeatText,
   TASK_STATUS_LABELS,
   type Permission,
   type Snapshot,
@@ -143,7 +144,7 @@ export function taskFacts(t: Task, data: Snapshot, today: string): [string, stri
               .join(', ')
           : 'Solo si se atrasa',
     ],
-    ['Se repite', t.repeatDays === null ? null : `Cada ${t.repeatDays} días`],
+    ['Se repite', repeatText(t)?.replace(/^./, (c) => c.toUpperCase())],
   ];
   return facts.filter((f): f is [string, string] => Boolean(f[1]));
 }

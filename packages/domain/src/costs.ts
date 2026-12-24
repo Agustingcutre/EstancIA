@@ -1,3 +1,4 @@
+import { addMonths, monthIndex } from './dates.ts';
 import { z } from 'zod';
 import type { ItemKind } from './catalog.ts';
 import type { LedgerAccount } from './finance.ts';
@@ -401,13 +402,8 @@ export type CostEntry = z.infer<typeof costEntrySchema>;
 export type Asset = Economics['assets'][number];
 
 // ---------------------------------------------------------------------------------------- Meses
-const index = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
-export const addMonths = (m: string, n: number) => {
-  const i = index(m) + n;
-  return `${String(Math.floor(i / 12)).padStart(4, '0')}-${String((i % 12) + 1).padStart(2, '0')}`;
-};
 /** Cuántos meses abarca, contando los dos extremos. */
-export const monthsBetween = (from: string, to: string) => index(to) - index(from) + 1;
+export const monthsBetween = (from: string, to: string) => monthIndex(to) - monthIndex(from) + 1;
 export const monthsIn = (from: string, to: string) =>
   Array.from({ length: Math.max(0, monthsBetween(from, to)) }, (_, i) => addMonths(from, i));
 const NAMES =

@@ -26,15 +26,15 @@ Orden en la web: proveedor contratado si está configurado, y si no el navegador
 - **Hacienda:** crear rodeos, entradas, salidas, traslados, pesadas y su corrección; consultar cabezas, peso, ganancia y preñez.
 - **Reproducción:** servicio, inseminación, tacto, sangrado, nacimientos y destete.
 - **Sanidad:** registrar aplicaciones con lote y dosis; agendarlas desde un protocolo validado.
-- **Calendario:** consultar por período, tipo, persona o atraso y si alcanza el insumo; agendar, reprogramar, asignar, cancelar y cumplir.
+- **Calendario:** consultar por período, tipo, persona o atraso y si alcanza el insumo; agendar, repetir ("el 10 de cada mes"), reprogramar, asignar, cancelar y cumplir.
 - **Manga:** abrir, registrar animales de a uno ("la 204, 412 kilos, preñada") y cerrar.
 - **Lluvias:** registrar y consultar por período.
-- **Maquinaria:** altas, estado, lecturas, mantenimiento programado y hecho, consultas.
+- **Maquinaria:** altas, estado, lecturas, cambio de medidor, mantenimiento programado y hecho, consultas.
 - **Agricultura:** campañas, cultivos, labores planificadas y hechas, consultas.
 - **Pastoreo y corrales:** ocupación y descanso, días de pastoreo, entregas de alimento, abrir, cerrar y consultar encierres. La fórmula de una ración se carga en pantalla.
 - **Compras, ventas y finanzas:** agregar proveedores, pedir, recibir, cargar facturas, pagar, cobrar, registrar gastos, pasar entre cuentas y cargar la cotización; registrar pagos y cobros con cheque o con saldo a favor, anticipos, devoluciones, retenciones, notas de crédito de una factura con un solo concepto, lo que le pasa a un cheque, conciliar un banco cuando coincide y cerrar meses; consultar cheques, saldos a favor, pendientes de conciliar, deudas, saldos, gastos, IVA del mes, costos y resultado. La factura de un pedido o de una salida de hacienda, y la recepción de un producto veterinario, se cargan en pantalla.
 - **Costos y rentabilidad:** costo por kilo, cabeza, ternero, hectárea y tonelada; rodeo y actividad con mejor resultado; precio para un margen; qué aumentó; capital inmovilizado; desvíos, proyección y escenarios ("¿y si la hacienda baja 10 por ciento y el alimento sube 20?"). También carga precios de referencia, presupuesto, centros, repartos, bienes y supuestos de oportunidad, y corrige una imputación. Cada respuesta dice con qué cuenta se hizo y qué falta.
-- **Forraje e insumos:** entradas, salidas, saldo, traslados entre depósitos, recuentos, stock mínimo y qué falta reponer.
+- **Forraje e insumos:** entradas, salidas, saldo, traslados entre depósitos, recuentos y su aprobación, stock mínimo, envases ("tres bidones"), devoluciones a un proveedor y qué falta reponer.
 
 Importar una planilla, validar un protocolo, anular un registro y configurar los cálculos no se hacen por voz: piden revisar datos en pantalla.
 

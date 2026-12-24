@@ -7,6 +7,7 @@ import {
   isSupply,
   ITEM_KIND_LABELS,
   ITEM_KINDS,
+  packLabel,
   UNIT_LABELS,
   UNITS_BY_KIND,
   type ItemKind,
@@ -16,7 +17,7 @@ import { useAct } from '@/components/actions';
 import { FormDialog, text } from '@/components/form';
 import { QuickActions } from '@/components/quick-actions';
 import { History } from '@/components/history';
-import { LowStock, StockList, VetStock } from '@/components/stock-list';
+import { LowStock, PendingCounts, StockList, VetStock } from '@/components/stock-list';
 import { api, messageOf } from '@/lib/api';
 import { useOrg } from '@/lib/org';
 
@@ -55,13 +56,17 @@ export default function Inventory() {
         <QuickActions />
       </div>
       <LowStock />
+      <PendingCounts />
       {inPlace && (
         <div className="row">
           {allowed('stock.consume') && data.warehouses.length > 1 && (
             <button onClick={() => act('stockTransfer')}>Pasar a otro depósito</button>
           )}
-          {allowed('stock.correct') && (
+          {allowed('stock.consume') && (
             <button onClick={() => act('stockCount')}>Registrar recuento</button>
+          )}
+          {allowed('stock.correct') && data.partners.length > 0 && (
+            <button onClick={() => act('stockReturn')}>Devolver a un proveedor</button>
           )}
         </div>
       )}
@@ -140,6 +145,8 @@ export default function Inventory() {
                     {m.reason === 'reversal' && 'Corrección de '}
                     {m.reason === 'transfer' && 'Traslado de '}
                     {m.reason === 'count' && 'Recuento de '}
+                    {m.reason === 'return' &&
+                      `Devolución a ${data.partners.find((p) => p.id === m.partnerId)?.name ?? 'un proveedor'}, por `}
                     {m.actorName}, por {CHANNEL[m.channel]}
                     {m.totalCost &&
                       `. Costo ${m.currency} ${Number(m.totalCost).toLocaleString('es-AR')}`}
@@ -170,7 +177,9 @@ export default function Inventory() {
       </section>
       <section className="stack">
         <h2>Recuentos y mínimos</h2>
-        <History only={['stock.count', 'stock.minimum']} />
+        <History
+          only={['stock.count', 'stock.approve', 'stock.policy', 'stock.minimum', 'item.pack']}
+        />
       </section>
       <section className="stack">
         <div className="row between">
@@ -178,6 +187,12 @@ export default function Inventory() {
           <div className="row">
             {allowed('item.write') && data.items.length > 0 && (
               <button onClick={() => act('stockMinimum')}>Definir stock mínimo</button>
+            )}
+            {allowed('item.write') && data.items.length > 0 && (
+              <button onClick={() => act('itemPack')}>Cómo viene envasado</button>
+            )}
+            {allowed('org.manage') && (
+              <button onClick={() => act('stockPolicy')}>Quién aprueba los recuentos</button>
             )}
             {allowed('warehouse.write') && (
               <button onClick={() => setOpen('warehouse')}>Agregar depósito</button>
@@ -204,7 +219,11 @@ export default function Inventory() {
           return (
             list.length > 0 && (
               <p key={k}>
-                <strong>{ITEM_KIND_LABELS[k]}:</strong> {list.map((i) => i.name).join(', ')}.
+                <strong>{ITEM_KIND_LABELS[k]}:</strong>{' '}
+                {list
+                  .map((i) => (packLabel(i) ? `${i.name} (${packLabel(i)})` : i.name))
+                  .join(', ')}
+                .
               </p>
             )
           );

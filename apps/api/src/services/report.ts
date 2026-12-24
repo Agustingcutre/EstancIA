@@ -29,7 +29,7 @@ import {
   type reportQuerySchema,
   type TaskKind,
 } from '@estancia/domain';
-import { and, asc, eq, gte, isNull, lte, ne } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lt, lte, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import type { TenantContext } from '../db.ts';
@@ -39,6 +39,7 @@ import { seesFinance, stockCosts } from './finance.ts';
 import { standing } from './livestock.ts';
 import { getFarm } from './organization.ts';
 
+const fedAt = alias(t.paddock, 'fed_at');
 interface Scope {
   ctx: TenantContext;
   farmId: string;
@@ -285,6 +286,83 @@ async function stock({ ctx, farmId, from, until }: Scope): Promise<ReportSection
   };
 }
 
+/** En qué se fue cada insumo: rodeo, cultivo, máquina, devolución o faltante. */
+async function usage({ ctx, farmId, from, until }: Scope): Promise<ReportSection> {
+  const undo = alias(t.stockMovement, 'undo');
+  const list = await ctx.tx
+    .select({
+      m: t.stockMovement,
+      item: t.item,
+      machine: t.machine.name,
+      partner: t.partner.name,
+      treated: t.herd.name,
+      crop: t.crop.crop,
+      place: t.paddock.name,
+      fed: fedAt.name,
+    })
+    .from(t.stockMovement)
+    .innerJoin(t.item, eq(t.item.id, t.stockMovement.itemId))
+    .leftJoin(undo, eq(undo.reversesId, t.stockMovement.id))
+    .leftJoin(t.machine, eq(t.machine.id, t.stockMovement.machineId))
+    .leftJoin(t.partner, eq(t.partner.id, t.stockMovement.partnerId))
+    .leftJoin(t.healthEvent, eq(t.healthEvent.eventId, t.stockMovement.eventId))
+    .leftJoin(t.herd, eq(t.herd.id, t.healthEvent.herdId))
+    .leftJoin(t.farmWork, eq(t.farmWork.eventId, t.stockMovement.eventId))
+    .leftJoin(t.crop, eq(t.crop.id, t.farmWork.cropId))
+    .leftJoin(t.paddock, eq(t.paddock.id, t.crop.paddockId))
+    .leftJoin(t.feeding, eq(t.feeding.eventId, t.stockMovement.eventId))
+    .leftJoin(fedAt, eq(fedAt.id, t.feeding.paddockId))
+    .where(
+      and(
+        eq(t.stockMovement.farmId, farmId),
+        gte(t.stockMovement.occurredOn, from),
+        lte(t.stockMovement.occurredOn, until),
+        inArray(t.stockMovement.reason, ['consumption', 'count', 'return']),
+        lt(t.stockMovement.quantity, '0'),
+        isNull(undo.id),
+      ),
+    )
+    .orderBy(asc(t.item.name));
+  const costs = seesFinance(ctx) ? await stockCosts(ctx) : null;
+  const target = (x: (typeof list)[number]) =>
+    x.m.reason === 'return'
+      ? `Devuelto a ${x.partner}`
+      : x.m.reason === 'count'
+        ? 'Faltante en un recuento'
+        : x.treated
+          ? `Rodeo ${x.treated}`
+          : x.crop
+            ? `${CROP_LABELS[x.crop]}, ${x.place}`
+            : x.fed
+              ? `Alimento en ${x.fed}`
+              : (x.machine ?? 'Sin destino cargado');
+  const rows = [...Map.groupBy(list, (x) => `${x.item.id} ${target(x)}`).values()].map((own) => {
+    const { item } = own[0]!;
+    const row: ReportCell[] = [
+      item.name,
+      target(own[0]!),
+      UNIT_LABELS[item.unit].many,
+      tidy(-add(own.map(({ m }) => Number(m.quantity)))),
+    ];
+    if (!costs) return row;
+    const parts = own.map(({ m }) => costs.issued.get(m.id));
+    const known = parts.every((p) => p && p.amount !== null);
+    return [
+      ...row,
+      known ? Math.round(add(parts.map((p) => p!.amount!))) : null,
+      known ? CURRENCY_LABELS[parts[0]!.currency] : null,
+    ];
+  });
+  return {
+    id: 'usage',
+    title: 'En qué se usaron los insumos',
+    columns: ['Artículo', 'Destino', 'Unidad', 'Cantidad', ...(costs ? ['Costo', 'Moneda'] : [])],
+    rows,
+    total: null,
+    note: `Lo que salió de los depósitos y para qué.${costs ? ' El costo sale del promedio de lo comprado; vacío, si falta algún precio.' : ''}`,
+  };
+}
+
 async function rain({ ctx, farmId, from, until }: Scope): Promise<ReportSection> {
   const list = await ctx.tx
     .select()
@@ -441,7 +519,7 @@ export async function buildReport(
       await health(scope),
       await reproduction(scope),
     );
-  if (sees('stock.read')) sections.push(await stock(scope));
+  if (sees('stock.read')) sections.push(await stock(scope), await usage(scope));
   sections.push(await rain(scope));
   if (sees('crop.read')) sections.push(await works(scope));
   if (sees('task.read')) sections.push(await tasks(scope, today));

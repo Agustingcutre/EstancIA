@@ -1,13 +1,13 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, labores, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, labores, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 552 de 552, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 27 de 27 en Chromium: 17 de la web y 10 de la app en vista previa |
+| `pnpm test`                                        | 575 de 575, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 28 de 28 en Chromium: 18 de la web y 10 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
@@ -15,6 +15,9 @@ No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supa
 
 ## Fallas encontradas y corregidas en esta etapa
 
+- "3 bidones de glifosato" sin envase cargado se habría leído como 3 litros: ahora se pregunta la cantidad.
+- Anular un cambio de medidor recién hecho se rechazaba, porque el propio cambio contaba como lectura posterior.
+- "Que la tarea se repita cada mes" se tomaba como una pregunta.
 - La cámara, configurada sin micrófono, le quitaba a la app Android el permiso que usa el dictado.
 - En el informe impreso, una tabla partida entre dos hojas se encimaba con su nota.
 - El desvío de presupuesto comparaba el gasto de todo el período contra los pocos meses presupuestados.
@@ -33,10 +36,10 @@ No quedan fallas graves conocidas abiertas.
 - El PDF de un reporte se genera al imprimir desde la web. En la app se lee y se comparte como texto.
 - La importación carga caravanas y pesadas, no eventos sanitarios, ni completa la electrónica de una caravana ya registrada.
 - El tacto por caravana en la manga no actualiza solo el resumen del rodeo: la pantalla ofrece registrarlo.
-- El cambio de horómetro no está contemplado y los costos de labores no se cargan por voz.
+- Los costos de labores no se cargan por voz.
 - **El costo por promedio ponderado está por confirmar con Agustín y su contador antes de usar datos reales** (decisión 23).
 - Finanzas no tiene plan de cuentas propio ni importa el extracto del banco: se concilia a mano. Una factura se paga desde una cuenta de su misma moneda.
-- Una nota de crédito no saca mercadería del depósito: la devolución física de insumos no tiene todavía un registro propio.
+- Una nota de crédito no saca mercadería del depósito: la devolución física se registra aparte, en Inventario. Devolver tampoco reabre el pedido.
 - Las retenciones y percepciones se cargan, no se calculan. Un anticipo con cheque se carga en pantalla, no por voz.
 - Cerrar un mes frena los asientos, no los registros productivos: un consumo cargado tarde todavía cambia el costo de ese mes.
 - Un gasto cargado dos veces se avisa en Costos, pero no se descuenta solo.
@@ -46,6 +49,9 @@ No quedan fallas graves conocidas abiertas.
 - Lo cosechado y no vendido no figura como ingreso. No hay rentabilidad por caravana, solo promedio por cabeza.
 - Reproducción y almacenamiento no tienen un origen automático: se asignan corrigiendo el tipo de costo.
 - El stock mínimo se avisa en Hoy, en Inventario y por voz; todavía no llega como aviso al teléfono.
+- Si los recuentos necesitan aprobación y hay una sola persona que puede darla, lo que ella cuenta queda esperando hasta sumar a otra o cambiar la regla.
+- El reporte de uso de insumos se abre hablando, pero el asistente no lo lee.
+- Un ritmo mensual que no está en la lista del formulario se define por voz.
 - Un traslado a otro campo se registra por pantalla, no por voz.
 - Las entregas en rollos o bolsones no tienen kilos, así que ese encierre queda sin consumo ni conversión.
 - Un rodeo creado sin señal se usa recién al sincronizar.
@@ -65,6 +71,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Aprobación de ajustes de stock por otra persona, tareas recurrentes y lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
+Agricultura: órdenes de labor, stock de granos y margen neto por lote. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

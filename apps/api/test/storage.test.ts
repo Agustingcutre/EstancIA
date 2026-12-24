@@ -117,10 +117,111 @@ describe('recuento', () => {
     expect(await code('stock.count', count('40', '38', 'Faltaban dos'))).toBe('stale_count');
     expect(await w.stock()).toBe(35);
   });
-  it('lo registra quien puede corregir', async () => {
+  it('quien no puede corregir cuenta igual, y otra persona lo aprueba', async () => {
     const rider = await w.join('rider');
-    expect(await code('stock.count', count('40', '39', 'Falta uno'), rider)).toBe('forbidden');
-    expect(await code('stock.transfer', pass('1'), rider)).toBe('ok');
+    expect(await code('stock.count', count('40', '36', 'Faltan cuatro'), rider)).toBe('ok');
+    expect(await w.stock()).toBe(40);
+    const [a] = (await see()).adjustments;
+    expect(a).toMatchObject({ counted: '36.000', reason: 'Faltan cuatro', mine: false });
+    const say = (approve: boolean, who = w.boss) =>
+      code('stock.approve', { adjustmentId: a!.id, approve }, who);
+    expect(await say(true, rider)).toBe('forbidden');
+    // Lo que salió después de contar no cambia la diferencia encontrada.
+    await w.send(w.boss, w.consume('10'));
+    expect(await say(true)).toBe('ok');
+    expect(await w.stock()).toBe(26);
+    expect(await say(true)).toBe('proposal_closed');
+    expect((await see()).adjustments).toEqual([]);
+
+    const fix = (await moves()).find((m) => m.reason === 'count')!;
+    expect(await code('stock.reverse', { movementId: fix.id, reason: 'Me apuré' })).toBe('ok');
+    expect(await w.stock()).toBe(30);
+    expect((await see()).adjustments).toHaveLength(1);
+    expect(await say(false)).toBe('ok');
+    expect(await w.stock()).toBe(30);
+  });
+  it('con una regla, ni el propietario se aprueba solo', async () => {
+    const manager = await w.join('manager');
+    expect(await code('stock.policy', { approvalPct: 5 }, manager)).toBe('forbidden');
+    expect(await code('stock.policy', { approvalPct: 5 })).toBe('ok');
+    expect(await code('stock.count', count('40', '38', 'Dos rotos'))).toBe('ok');
+    expect(await w.stock()).toBe(38);
+    expect(await code('stock.count', count('38', '30', 'No cierra'))).toBe('ok');
+    expect(await w.stock()).toBe(38);
+    const [a] = (await see()).adjustments;
+    expect(a!.mine).toBe(true);
+    const yes = { adjustmentId: a!.id, approve: true };
+    expect(await code('stock.approve', yes)).toBe('forbidden');
+    await expect(
+      owner.query(
+        `update app.stock_adjustment set status = 'approved', decided_by = author_id where id = $1`,
+        [a!.id],
+      ),
+    ).rejects.toThrow();
+    // Dos aprobaciones a la vez descuentan una sola vez.
+    const both = await Promise.all([1, 2].map(() => code('stock.approve', yes, manager)));
+    expect(both.sort()).toEqual(['ok', 'proposal_closed']);
+    expect(await w.stock()).toBe(30);
+  });
+  it('un recuento de otra organización no existe', async () => {
+    const rider = await w.join('rider');
+    await code('stock.count', count('40', '36', 'Faltan cuatro'), rider);
+    const [a] = (await see()).adjustments;
+    const other = await world();
+    const r = await other.send(other.boss, {
+      type: 'stock.approve',
+      payload: { adjustmentId: a!.id, approve: true },
+    });
+    expect(r.status).toBe(404);
+    expect((await other.boss.must('GET', `${other.base}/sync`)).snapshot.adjustments).toEqual([]);
+  });
+});
+
+describe('devolución al proveedor y envases', () => {
+  const partner = async (name = 'Agro ficticio') =>
+    (await w.send(w.boss, { type: 'partner.create', payload: { name } })).body.refId as string;
+  const back = (partnerId: string, quantity: string) => ({
+    warehouseId: w.north,
+    itemId: w.alfalfa,
+    partnerId,
+    quantity,
+    occurredOn: today,
+    reason: 'Vinieron húmedos',
+  });
+  it('descuenta el depósito, se anula entera y no figura como gasto', async () => {
+    const id = await partner();
+    expect(await code('stock.return', back(id, '41'))).toBe('insufficient_stock');
+    expect(await code('stock.return', back(randomUUID(), '5'))).toBe('not_found');
+    expect(await code('stock.return', back(id, '5'), await w.join('rider'))).toBe('forbidden');
+    expect(await code('stock.return', back(id, '5'))).toBe('ok');
+    expect(await w.stock()).toBe(35);
+    const out = (await moves()).find((m) => m.reason === 'return')!;
+    expect(out).toMatchObject({ partnerId: id, quantity: '-5.000' });
+    const { economics } = await see();
+    expect(economics!.entries.some((e) => e.eventId === undefined)).toBe(false);
+    expect(economics!.entries.filter((e) => e.label.includes('alfalfa'))).toEqual([]);
+    const report = await w.boss.must(
+      'GET',
+      `${w.base}/farms/${w.farmId}/report?from=${today.slice(0, 7)}&to=${today.slice(0, 7)}`,
+    );
+    const usage = report.sections.find((x: { id: string }) => x.id === 'usage');
+    expect(usage.rows[0].slice(1, 4)).toEqual(['Devuelto a Agro ficticio', 'rollos', 5]);
+    expect(await code('stock.reverse', { movementId: out.id, reason: 'No se la llevaron' })).toBe(
+      'ok',
+    );
+    expect(await w.stock()).toBe(40);
+  });
+  it('el envase queda en el catálogo y se puede sacar', async () => {
+    const pack = (name: string | null, size: string | null) =>
+      code('item.pack', { itemId: w.alfalfa, name, size });
+    expect(await pack('Jaula', '14')).toBe('ok');
+    const item = async () => (await see()).items.find((i) => i.id === w.alfalfa)!;
+    expect(await item()).toMatchObject({ packName: 'jaula', packSize: '14.000' });
+    expect(await pack('jaula', '1.5')).toBe('validation');
+    expect(await pack('rollo', '2')).toBe('validation');
+    expect(await pack('jaula', null)).toBe('validation');
+    expect(await pack(null, null)).toBe('ok');
+    expect((await item()).packName).toBeNull();
   });
 });
 

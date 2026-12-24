@@ -245,7 +245,7 @@ describe('calendario', () => {
       title: 'Service del tractor',
       dueOn: '2027-01-15',
       remindDays: [5],
-      repeatDays: 90,
+      repeatMonths: 3,
     });
     expect(op('Recordame pagar la cuota del crédito el 10/1').command.payload).toMatchObject({
       kind: 'financial_due',
@@ -315,5 +315,30 @@ describe('maneras de decirlo', () => {
   it('los porcentajes llevan coma', () => {
     const r = interpret('Tacto de 150 vacas: 130 preñadas y 20 vacías', ctx);
     expect(r.kind === 'operation' && r.summary).toContain('86,7% de preñez');
+  });
+});
+
+describe('tareas que se repiten', () => {
+  it('por mes conserva el día; por semana cuenta días', () => {
+    expect(op('Recordame pagar la luz el 10 de cada mes').command.payload).toMatchObject({
+      title: 'Pagar la luz',
+      dueOn: '2027-01-10',
+      repeatMonths: 1,
+    });
+    expect(
+      op('Agendá revisar los molinos para el lunes, todas las semanas').command.payload,
+    ).toMatchObject({ dueOn: '2026-12-28', repeatDays: 7 });
+    expect(
+      op('Agendá renovar el seguro para el 5 de marzo, todos los años').command.payload,
+    ).toMatchObject({ dueOn: '2027-03-05', repeatMonths: 12 });
+  });
+  it('cambia el ritmo o deja de repetir', () => {
+    expect(op('Que la tarea del molino se repita cada 15 días').command).toMatchObject({
+      type: 'task.update',
+      payload: { repeat: { days: 15 } },
+    });
+    expect(op('Que la tarea del molino no se repita más').command.payload).toMatchObject({
+      repeat: null,
+    });
   });
 });

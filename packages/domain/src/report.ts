@@ -21,6 +21,7 @@ export const REPORT_SECTIONS = [
   'health',
   'reproduction',
   'stock',
+  'usage',
   'rain',
   'works',
   'tasks',

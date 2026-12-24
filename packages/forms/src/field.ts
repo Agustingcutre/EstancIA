@@ -25,6 +25,7 @@ import {
   type Snapshot,
 } from '@estancia/domain';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
+import { quantityFields, quantityOf } from './packs.ts';
 
 const pick = (list: readonly { id: string; name: string }[]) =>
   list.map((x) => ({ value: x.id, label: x.name }));
@@ -109,11 +110,7 @@ export function fieldSpecs({
               ? `Hay ${formatQuantity(stockOf(item.id, place?.id), item.unit)}`
               : undefined,
         },
-        {
-          name: 'quantity',
-          label: `Cantidad${item ? ` (${UNIT_LABELS[item.unit].many})` : ''}`,
-          type: 'decimal',
-        },
+        ...quantityFields(item, v, { name: 'quantity', label: 'Cantidad', type: 'decimal' }),
         // Un agroquímico no se carga en una máquina: se descuenta con la labor.
         !entry &&
           machines.length > 0 &&
@@ -129,7 +126,10 @@ export function fieldSpecs({
       payload: {
         warehouseId: v.warehouse,
         itemId: v.item,
-        quantity: decimal(v.quantity),
+        quantity: quantityOf(
+          supplies.find((i) => i.id === v.item),
+          v,
+        ),
         occurredOn: v.date,
         ...(!entry && v.machine && inputs.every((i) => i.id !== v.item)
           ? { machineId: v.machine }
@@ -288,6 +288,35 @@ export function fieldSpecs({
       build: (v) => ({
         type: 'machine.meter',
         payload: { machineId: v.machine, value: decimal(v.value), occurredOn: v.date },
+      }),
+    }),
+    machineSwap: () => ({
+      title: 'Se cambió el medidor',
+      submit: 'Registrar cambio',
+      intro:
+        'El uso de la máquina sigue contando desde donde quedó el medidor viejo, y los mantenimientos no pierden su fecha.',
+      more: 'Agregar una nota',
+      initial: { date: today, value: '0' },
+      fields: (v) => [
+        { ...reading(v, 'Cuánto marcaba el viejo')!, name: 'last' },
+        {
+          name: 'value',
+          label: 'En cuánto arranca el nuevo',
+          type: 'decimal',
+          hint: 'Si es a estrenar, 0',
+        },
+        DATE,
+        NOTE,
+      ],
+      build: (v) => ({
+        type: 'machine.swap',
+        payload: {
+          machineId: v.machine,
+          lastValue: decimal(v.last),
+          value: decimal(v.value),
+          occurredOn: v.date,
+          ...note(v),
+        },
       }),
     }),
     machinePlan: () => ({

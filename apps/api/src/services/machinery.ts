@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import {
   addDays,
   DomainError,
@@ -30,12 +30,23 @@ const inUse = (m: FoundMachine) => {
   if (m.status === 'retired')
     throw new DomainError('validation', `${m.name} está dada de baja y no admite registros`);
 };
-const readingsOf = (ctx: TenantContext, ids: string[]) =>
-  ctx.tx
+const tenth = (n: number) => String(Math.round(n * 10) / 10);
+/**
+ * Las lecturas con el uso total de la máquina: lo que marca el medidor más lo que ya habían
+ * contado los anteriores. Con el mismo total, el medidor nuevo va después del que reemplazó.
+ */
+async function readingsOf(ctx: TenantContext, ids: string[]) {
+  const total = sql`${t.machineReading.value} + ${t.machineReading.meterOffset}`;
+  const rows = await ctx.tx
     .select()
     .from(t.machineReading)
     .where(and(inArray(t.machineReading.machineId, ids), standing(ctx, t.machineReading.eventId)))
-    .orderBy(asc(t.machineReading.occurredOn), asc(t.machineReading.value));
+    .orderBy(asc(t.machineReading.occurredOn), asc(total), asc(t.machineReading.fresh));
+  return rows.map((r) => ({ ...r, total: Number(r.value) + Number(r.meterOffset) }));
+}
+/** Lo que hay que sumarle a lo que marcaba el medidor que estaba puesto ese día. */
+const offsetOn = (readings: Awaited<ReturnType<typeof readingsOf>>, on: string) =>
+  (readings.filter((r) => r.occurredOn <= on).at(-1) ?? readings[0])?.meterOffset ?? '0';
 
 /** Un horómetro no retrocede: la lectura tiene que caber entre la anterior y la siguiente. */
 async function addReading(
@@ -44,8 +55,12 @@ async function addReading(
   value: string,
   occurredOn: string,
   eventId: string,
+  meterOffset: string,
+  fresh = false,
 ) {
   await ctx.tx.insert(t.machineReading).values({
+    meterOffset,
+    fresh,
     orgId: ctx.orgId,
     farmId: m.farmId,
     machineId: m.id,
@@ -58,18 +73,21 @@ async function checkReading(ctx: TenantContext, m: FoundMachine, value: string, 
   if (m.meter === 'none')
     throw new DomainError('validation', `${m.name} no tiene horómetro ni cuentakilómetros`);
   const list = await readingsOf(ctx, [m.id]);
+  const offset = offsetOn(list, on);
+  const total = Number(value) + Number(offset);
   const before = list.filter((r) => r.occurredOn <= on).at(-1);
   const after = list.find((r) => r.occurredOn > on);
-  if (before && Number(before.value) > Number(value))
+  if (before && before.total > total)
     throw new DomainError(
       'validation',
-      `El ${formatDate(before.occurredOn)} ${m.name} marcaba ${formatMeter(before.value, m.meter)}: no puede marcar ${formatMeter(value, m.meter)} después. Revisá el número o anulá la lectura anterior.`,
+      `El ${formatDate(before.occurredOn)} ${m.name} marcaba ${formatMeter(before.value, m.meter)}: no puede marcar ${formatMeter(value, m.meter)} después. Revisá el número, anulá la lectura anterior o, si se cambió el medidor, registralo.`,
     );
-  if (after && Number(after.value) < Number(value))
+  if (after && after.total < total)
     throw new DomainError(
       'validation',
       `El ${formatDate(after.occurredOn)} ${m.name} marcaba ${formatMeter(after.value, m.meter)}: antes no podía marcar ${formatMeter(value, m.meter)}`,
     );
+  return offset;
 }
 
 /** Los planes con su última vez, contada desde los hechos en pie. */
@@ -92,6 +110,7 @@ async function plansOf(ctx: TenantContext, machineIds: string[]) {
       ...p,
       lastOn: last?.occurredOn ?? p.baseOn,
       lastValue: last ? last.value : p.baseValue,
+      lastOffset: last ? last.meterOffset : p.meterOffset,
     };
   });
 }
@@ -105,7 +124,18 @@ export async function syncPlans(ctx: TenantContext, machineId: string, eventId: 
   if (!m) return;
   const readings = await readingsOf(ctx, [machineId]);
   for (const p of await plansOf(ctx, [machineId])) {
-    const next = m.status === 'retired' ? null : nextService(p, readings);
+    // El cálculo mira el uso total: un medidor nuevo no hace retroceder a la máquina.
+    const use = {
+      ...p,
+      lastValue: p.lastValue && tenth(Number(p.lastValue) + Number(p.lastOffset)),
+    };
+    const next =
+      m.status === 'retired'
+        ? null
+        : nextService(
+            use,
+            readings.map((r) => ({ value: tenth(r.total), occurredOn: r.occurredOn })),
+          );
     const [open] = await ctx.tx
       .select()
       .from(t.task)
@@ -161,7 +191,7 @@ export async function createMachine(run: Run, p: Payload<'machine.create'>): Pro
       plate: p.plate || null,
     })
     .returning();
-  if (p.value) await addReading(ctx, { ...row!, farm }, p.value, p.readOn!, eventId);
+  if (p.value) await addReading(ctx, { ...row!, farm }, p.value, p.readOn!, eventId, '0');
   return { refId: row!.id, balance: null, summary };
 }
 
@@ -189,12 +219,73 @@ export async function recordMeter(run: Run, p: Payload<'machine.meter'>): Promis
   const m = await getMachine(ctx, p.machineId);
   inUse(m);
   notFuture(p.occurredOn, m.farm);
-  await checkReading(ctx, m, p.value, p.occurredOn);
+  const offset = await checkReading(ctx, m, p.value, p.occurredOn);
   const summary = `Lectura de ${m.name}: ${formatMeter(p.value, m.meter)}, ${formatDate(p.occurredOn)}`;
   const eventId = await run.record(m.farmId, summary);
-  await addReading(ctx, m, p.value, p.occurredOn, eventId);
+  await addReading(ctx, m, p.value, p.occurredOn, eventId, offset);
   await syncPlans(ctx, m.id, eventId);
   return { refId: m.id, balance: null, summary };
+}
+
+/** Se cambió el medidor. El uso total sigue contando desde donde quedó el viejo. */
+export async function swapMeter(run: Run, p: Payload<'machine.swap'>): Promise<Outcome> {
+  const { ctx } = run;
+  const m = await getMachine(ctx, p.machineId);
+  inUse(m);
+  notFuture(p.occurredOn, m.farm);
+  const offset = await checkReading(ctx, m, p.lastValue, p.occurredOn);
+  const [later] = (await readingsOf(ctx, [m.id])).filter((r) => r.occurredOn > p.occurredOn);
+  if (later)
+    throw new DomainError(
+      'validation',
+      `${m.name} ya tiene una lectura del ${formatDate(later.occurredOn)}, posterior al cambio. Anulala y cargala de nuevo después.`,
+    );
+  const next = tenth(Number(offset) + Number(p.lastValue) - Number(p.value));
+  const summary = `Cambio de medidor de ${m.name}: el anterior quedó en ${formatMeter(p.lastValue, m.meter)} y el nuevo arranca en ${formatMeter(p.value, m.meter)}, ${formatDate(p.occurredOn)}`;
+  const eventId = await run.record(m.farmId, summary);
+  await addReading(ctx, m, p.lastValue, p.occurredOn, eventId, offset);
+  await addReading(ctx, m, p.value, p.occurredOn, eventId, next, true);
+  await syncPlans(ctx, m.id, eventId);
+  return { refId: m.id, balance: null, summary };
+}
+
+/** Lo cargado con el medidor nuevo cuenta desde el cambio: no se puede sacar de abajo. */
+export async function checkSwapUndo(
+  ctx: TenantContext,
+  event: { id: string; type: string; createdAt: Date; payload: unknown },
+) {
+  if (event.type !== 'machine.swap') return;
+  const { machineId } = event.payload as { machineId: string };
+  const [reading] = await ctx.tx
+    .select({ id: t.machineReading.id })
+    .from(t.machineReading)
+    .where(
+      and(
+        eq(t.machineReading.machineId, machineId),
+        ne(t.machineReading.eventId, event.id),
+        gt(t.machineReading.createdAt, event.createdAt),
+        standing(ctx, t.machineReading.eventId),
+      ),
+    )
+    .limit(1);
+  const [plan] = await ctx.tx
+    .select({ id: t.machinePlan.id })
+    .from(t.machinePlan)
+    .innerJoin(t.domainEvent, eq(t.domainEvent.id, t.machinePlan.eventId))
+    .where(
+      and(
+        eq(t.machinePlan.machineId, machineId),
+        eq(t.machinePlan.active, true),
+        isNotNull(t.machinePlan.baseValue),
+        gt(t.domainEvent.createdAt, event.createdAt),
+      ),
+    )
+    .limit(1);
+  if (reading || plan)
+    throw new DomainError(
+      'not_reversible',
+      'Ya hay lecturas o mantenimientos cargados con el medidor nuevo. Anulá primero eso.',
+    );
 }
 
 export async function createPlan(run: Run, p: Payload<'machine.plan'>): Promise<Outcome> {
@@ -221,6 +312,7 @@ export async function createPlan(run: Run, p: Payload<'machine.plan'>): Promise<
       everyDays: p.everyDays ?? null,
       baseOn: p.lastOn,
       baseValue: p.lastValue ?? null,
+      meterOffset: offsetOn(await readingsOf(ctx, [m.id]), p.lastOn),
       eventId,
     })
     .returning({ id: t.machinePlan.id });
@@ -261,7 +353,7 @@ export async function recordService(run: Run, p: Payload<'machine.service'>): Pr
       'validation',
       `${plan.name} se cuenta por uso: cargá cuánto marcaba ${m.name}`,
     );
-  if (p.value) await checkReading(ctx, m, p.value, p.occurredOn);
+  const offset = p.value ? await checkReading(ctx, m, p.value, p.occurredOn) : '0';
   const summary = `${p.kind === 'service' ? 'Mantenimiento' : 'Reparación'} de ${m.name}: ${p.detail}${p.value ? `, con ${formatMeter(p.value, m.meter)}` : ''}, ${formatDate(p.occurredOn)}`;
   const fixed = p.works && m.status === 'broken';
   const eventId = await run.record(
@@ -280,13 +372,14 @@ export async function recordService(run: Run, p: Payload<'machine.service'>): Pr
       detail: p.detail,
       occurredOn: p.occurredOn,
       value: p.value ?? null,
+      meterOffset: offset,
       cost: p.cost ?? null,
       currency: p.currency ?? null,
       note: p.note || null,
       eventId,
     })
     .returning({ id: t.machineService.id });
-  if (p.value) await addReading(ctx, m, p.value, p.occurredOn, eventId);
+  if (p.value) await addReading(ctx, m, p.value, p.occurredOn, eventId, offset);
   if (fixed)
     await ctx.tx
       .update(t.machine)
@@ -352,15 +445,25 @@ export async function listMachines(ctx: TenantContext): Promise<Machine[]> {
       ...m,
       reading: last ? { value: last.value, occurredOn: last.occurredOn } : null,
       fuel90: fuel.find((f) => f.machineId === m.id)?.litres ?? '0',
-      usage90:
-        recent.length > 1
-          ? String(Math.round((Number(recent.at(-1)!.value) - Number(recent[0]!.value)) * 10) / 10)
-          : null,
+      usage90: recent.length > 1 ? tenth(recent.at(-1)!.total - recent[0]!.total) : null,
       plans: plans
         .filter((p) => p.machineId === m.id)
         .map((p) => {
           const task = tasks.find((x) => x.planId === p.id);
-          return { ...p, dueOn: task?.dueOn ?? null, estimated: task?.estimated ?? false };
+          return {
+            ...p,
+            dueOn: task?.dueOn ?? null,
+            estimated: task?.estimated ?? false,
+            dueValue:
+              p.everyMeter && p.lastValue
+                ? tenth(
+                    Number(p.lastValue) +
+                      Number(p.lastOffset) +
+                      p.everyMeter -
+                      Number(last?.meterOffset ?? 0),
+                  )
+                : null,
+          };
         }),
     };
   });

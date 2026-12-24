@@ -110,6 +110,18 @@ if (me.organizations.some((o) => o.isDemo)) {
   token = vet;
   await call('POST', '/invitations/accept', { token: invitation.token });
   token = boss;
+  // Y un recorredor ficticio: cuenta, pero no corrige el saldo.
+  const riderMail = 'recorredor@estancia.local';
+  const second = await call<{ token: string }>('POST', `${o}/invitations`, {
+    email: riderMail,
+    role: 'rider',
+    farmIds: [farmId],
+  });
+  const rider = (await call<{ token: string }>('POST', '/auth/dev-login', { email: riderMail }))
+    .token;
+  token = rider;
+  await call('POST', '/invitations/accept', { token: second.token });
+  token = boss;
 
   const cria = await send('herd.create', { farmId, name: 'Cría' });
   const recria = await send('herd.create', { farmId, name: 'Recría' });
@@ -513,6 +525,32 @@ if (me.organizations.some((o) => o.isDemo)) {
   });
   await send('stock.minimum', { farmId, itemId: alfalfa, quantity: '120' });
   await send('stock.minimum', { farmId, itemId: fuel, quantity: '500' });
+  await send('item.pack', { itemId: urea, name: 'bolsa', size: '50' });
+  await send(
+    'stock.count',
+    {
+      warehouseId: south,
+      itemId: alfalfa,
+      expected: '25',
+      counted: '22',
+      occurredOn: today,
+      reason: 'Tres rollos podridos abajo',
+    },
+    rider,
+  );
+  await send('task.create', {
+    farmId,
+    kind: 'admin_due',
+    title: 'Pagar la luz del campo',
+    dueOn: on(6),
+    repeatMonths: 1,
+  });
+  await send('machine.swap', {
+    machineId: truck,
+    lastValue: '125400',
+    value: '0',
+    occurredOn: on(-3),
+  });
 
   // Costos: supuestos inventados para mostrar el tablero, no una referencia.
   await send('fx.record', { on: on(-120), arsPerUsd: '1400', source: 'Valor inventado' });

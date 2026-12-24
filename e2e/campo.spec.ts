@@ -302,6 +302,76 @@ test('depósitos: pasar rollos, contar con diferencia y avisar por debajo del m�
   await box.getByRole('button', { name: 'Cerrar' }).click();
   await page.getByRole('link', { name: 'Hoy' }).click();
   await expect(page.getByRole('region', { name: 'Por debajo del mínimo' })).toContainText('38');
+
+  await page.getByRole('link', { name: 'Inventario' }).click();
+  await page.getByRole('button', { name: 'Quién aprueba los recuentos' }).click();
+  await form.getByLabel('Cuando hay una diferencia').selectOption('above');
+  await form.getByRole('button', { name: 'Guardar' }).click();
+  await page.getByRole('button', { name: 'Registrar recuento' }).click();
+  await form.getByLabel(/^Cuánto hay/).fill('10');
+  await expect(form.getByText('El saldo se ajusta cuando lo apruebe otra persona')).toBeVisible();
+  await form.getByLabel('Motivo de la diferencia').fill('No cierra');
+  await form.getByRole('button', { name: 'Registrar recuento' }).click();
+  const waiting = page.getByRole('region', { name: 'Recuentos por aprobar' });
+  await expect(waiting).toContainText('faltan 13 rollos');
+  // Lo contó esta misma persona: no se le ofrece aprobarlo.
+  await expect(waiting.getByRole('button')).toHaveCount(0);
+  await expect(page.locator('.stock .qty')).toHaveText([/23/, /15/]);
+});
+
+test('envases, devolución, medidor nuevo y tarea mensual', async ({ page }) => {
+  await ranch(page);
+  const form = page.getByRole('dialog');
+  await page.getByRole('link', { name: 'Inventario' }).click();
+  await addItem(page, 'Insumo agrícola', 'Glifosato', 'litros');
+  await page.getByRole('button', { name: 'Cómo viene envasado' }).click();
+  await form.getByLabel('Artículo').selectOption({ label: 'Glifosato' });
+  await form.getByLabel('Envase').fill('Bidón');
+  await form.getByLabel(/^Cuánto trae/).fill('20');
+  await form.getByRole('button', { name: 'Guardar envase' }).click();
+  await expect(page.getByText('Glifosato (bidón de 20 litros)')).toBeVisible();
+  await page.getByRole('button', { name: 'Cargar entrada' }).last().click();
+  await form.getByLabel('Se cuenta en').selectOption('pack');
+  await form.getByLabel('Cantidad (bidones)').fill('5');
+  await expect(form.getByText('Son 100 litros')).toBeVisible();
+  await form.getByRole('button', { name: 'Registrar entrada' }).click();
+  await expect(page.getByRole('status')).toContainText('Quedan 100');
+
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  const say = async (what: string) => {
+    await box.getByLabel('Mensaje').fill(what);
+    await box.getByRole('button', { name: 'Enviar' }).click();
+    await box.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(box.getByRole('button', { name: 'Confirmar' })).toHaveCount(0);
+  };
+  await say('Agregá el proveedor Agro ficticio');
+  await say('Devolvimos 2 bidones de glifosato a Agro ficticio porque vinieron rotos');
+  await say('Recordame pagar la luz el 10 de cada mes');
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(page.locator('.log').getByText(/Devolución a Agro ficticio/)).toBeVisible();
+  await expect(page.locator('.stock .qty').filter({ hasText: '60' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Calendario' }).click();
+  await page
+    .getByRole('button', { name: /Pagar la luz/ })
+    .first()
+    .click();
+  await expect(form.getByText('El 10 de cada mes')).toBeVisible();
+  await page.getByRole('button', { name: 'Cambiar', exact: true }).click();
+  await expect(form.getByLabel('Se repite')).toHaveValue('m1');
+  await form.getByRole('button', { name: 'Cancelar' }).first().click();
+
+  await page.getByRole('link', { name: 'Maquinaria' }).click();
+  await page.getByRole('button', { name: 'Agregar máquina' }).click();
+  await form.getByLabel('Nombre').fill('Tractor grande');
+  await form.getByLabel('Cuánto marca hoy').fill('3400');
+  await form.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await page.getByRole('button', { name: 'Se cambió el medidor' }).click();
+  await form.getByLabel('Cuánto marcaba el viejo').fill('3410');
+  await form.getByRole('button', { name: 'Registrar cambio' }).click();
+  await expect(page.getByRole('status')).toContainText('el nuevo arranca en 0');
+  await expect(page.locator('.figure', { hasText: '0 h' })).toBeVisible();
 });
 
 test('costos: un gasto se imputa solo, se corrige, se compara, se simula y se pregunta', async ({

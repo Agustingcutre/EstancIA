@@ -230,7 +230,7 @@ export async function reverse(run: Run, p: Payload<'stock.reverse'>): Promise<Ou
       'Esa entrada es de un pedido: anulá la recepción desde Compras y ventas',
     );
   // Las dos puntas de un traslado se anulan juntas.
-  if (m.reason === 'transfer' || m.reason === 'count')
+  if (m.reason === 'transfer' || m.reason === 'count' || m.reason === 'return')
     return reverseRecord(run, { eventId: m.eventId, reason: p.reason });
   if (farm.status === 'archived')
     throw new DomainError('farm_archived', 'El campo está archivado y no admite movimientos');

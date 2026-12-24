@@ -11,7 +11,9 @@ import {
   HEALTH_LABELS,
   isOpen,
   isOverdue,
+  nextDue,
   relativeDay,
+  repeatText,
   TASK_LABELS,
   taskSupply,
   type Category,
@@ -66,7 +68,11 @@ import { detectTreasury, TREASURY_TOOLS } from './treasury.ts';
 function detect(plain: string, raw: string): Tool | null {
   const cattle = CATTLE_WORD.test(plain);
   const kind = kindIn(plain);
-  const question = raw.includes('?') || raw.includes('¿') || QUESTION.test(plain);
+  // "Que la tarea se repita" es un pedido, no una pregunta.
+  const question =
+    raw.includes('?') ||
+    raw.includes('¿') ||
+    (QUESTION.test(plain) && !/^que (la|el|las|los|lo|no) /.test(plain));
   if (question) {
     // Gastos y conteos de Vision no son hacienda ni calendario: los explica el intérprete general.
     if (/\b(gast\w*|cobr\w*|factur\w*)\b|\bcont(o|aron)\b/.test(plain)) return null;
@@ -89,7 +95,7 @@ function detect(plain: string, raw: string): Tool | null {
   )
     return 'weight.correct';
   const change =
-    /\b(pasa(la|lo|r)?|move(la|lo|r)?|corre(la|lo|r)?|reprogram\w*|posterg\w*|adelant\w*|cambia(la|lo|r)?|asigna\w*|cancela\w*|suspende\w*|pon(e|er|ela|elo|eme) .*a cargo|que (lo|la) haga|encarga\w*)\b/.test(
+    /\b(pasa(la|lo|r)?|move(la|lo|r)?|corre(la|lo|r)?|reprogram\w*|posterg\w*|adelant\w*|cambia(la|lo|r)?|asigna\w*|cancela\w*|suspende\w*|pon(e|er|ela|elo|eme) .*a cargo|que (lo|la) haga|encarga\w*|repit\w*|repet\w*)\b/.test(
       plain,
     );
   if (
@@ -923,7 +929,10 @@ function titleOf(said: Said, ctx: AssistantContext): string {
         ' ',
       )
       .replace(/\b(a cargo de|responsable|y avisame|avisame|avisa) .*$/, ' ')
-      .replace(/\b(cada \d+ (dias?|semanas?|mes(es)?)|tod[oa]s (los meses|las semanas))\b/, ' ')
+      .replace(
+        /\b((el (dia )?\d+ de )?cada (\d+ |una? )?(dias?|semanas?|mes(es)?|anos?)|tod[oa]s l[oa]s (dias|meses|semanas|anos))\b/,
+        ' ',
+      )
       .replace(/\s+/g, ' ')
       .trim()
       .replace(/^(que |de |una? |el |la |los |las )+/, '')
@@ -970,10 +979,15 @@ function createTask(said: Said, s: Slots, ctx: AssistantContext): Interpretation
   said.herd(s);
   const [place] = said.paddocks();
   if (place) s.paddock = place.id;
-  const every = /\bcada (\d+|un|una)? ?(dias?|semanas?|mes(?:es)?)\b/.exec(said.text);
-  if (every) {
-    const n = Number(every[1]) || 1;
-    s.repeat = String(n * (every[2]!.startsWith('d') ? 1 : every[2]!.startsWith('s') ? 7 : 30));
+  rhythm(said, s);
+  // "El 10 de cada mes" ya dice cuándo empieza.
+  const day = Number(/\bel (?:dia )?(\d{1,2}) de cada mes\b/.exec(said.text)?.[1]);
+  if (day >= 1 && day <= 28) {
+    const now = `${ctx.today.slice(0, 7)}-${String(day).padStart(2, '0')}`;
+    s.date =
+      now >= ctx.today
+        ? now
+        : nextDue({ dueOn: now, repeatDays: null, repeatMonths: 1, repeatDay: day }, ctx.today)!;
   }
   if (!said.asking) {
     s.kind = kindIn(said.plain) ?? 'general';
@@ -986,6 +1000,7 @@ function createTask(said: Said, s: Slots, ctx: AssistantContext): Interpretation
   }
   if (!s.date) throw ask('date', '¿Para qué día?', ['Mañana', 'En 7 días']);
   const person = ctx.data.people.find((p) => p.userId === s.person);
+  const every = sayRhythm(s, s.date);
   return operation(
     {
       type: 'task.create',
@@ -999,11 +1014,33 @@ function createTask(said: Said, s: Slots, ctx: AssistantContext): Interpretation
         ...(person ? { assigneeId: person.userId } : {}),
         ...remindDays(s),
         ...(s.repeat ? { repeatDays: Number(s.repeat) } : {}),
+        ...(s.months ? { repeatMonths: Number(s.months) } : {}),
       },
     },
-    `Agendar "${s.title}" (${TASK_LABELS[kind].toLowerCase()}) para el ${formatDate(s.date)}${person ? `, a cargo de ${person.name}` : ''}${s.remind ? `, con aviso ${s.remind.split(',').join(' y ')} días antes` : ''}${s.repeat ? `, y repetir cada ${s.repeat} días` : ''}`,
+    `Agendar "${s.title}" (${TASK_LABELS[kind].toLowerCase()}) para el ${formatDate(s.date)}${person ? `, a cargo de ${person.name}` : ''}${s.remind ? `, con aviso ${s.remind.split(',').join(' y ')} días antes` : ''}${every ? `. Se repite ${every}` : ''}`,
   );
 }
+
+/** "Cada 15 días", "todos los meses", "el 10 de cada mes", "todos los años". */
+function rhythm(said: Said, s: Slots) {
+  const t = said.text;
+  const m = /\bcada (?:(\d+) |una? )?(dias?|semanas?|mes(?:es)?|anos?)\b/.exec(t);
+  const all = /\btod[oa]s l[oa]s (dias|semanas|meses|anos)\b/.exec(t);
+  const unit = m?.[2] ?? all?.[1];
+  if (!unit) return false;
+  const n = Number(m?.[1]) || 1;
+  delete s.repeat;
+  delete s.months;
+  if (/^[ma]/.test(unit)) s.months = String(n * (unit.startsWith('a') ? 12 : 1));
+  else s.repeat = String(n * (unit.startsWith('s') ? 7 : 1));
+  return true;
+}
+const sayRhythm = (s: Slots, dueOn: string) =>
+  repeatText({
+    repeatDays: Number(s.repeat) || null,
+    repeatMonths: Number(s.months) || null,
+    repeatDay: Number(dueOn.slice(8)),
+  });
 
 const taskLabel = (t: Task) => `${t.title} (${formatDate(t.dueOn).slice(0, 5)})`;
 function findTask(said: Said, s: Slots, ctx: AssistantContext, question: string): Task {
@@ -1041,10 +1078,14 @@ function updateTask(said: Said, s: Slots, ctx: AssistantContext): Interpretation
   reminders(said, s);
   if (said.asking !== 'task') {
     if (/\b(cancela\w*|suspende\w*)\b/.test(said.plain)) s.action = 'cancel';
-    else if (/\basigna\w*|\ba cargo de\b|\bque l[oa] haga\b|\bencarga\w*/.test(said.plain))
+    else if (/\b(repit\w*|repet\w*)\b/.test(said.plain)) {
+      s.action = 'repeat';
+      if (/\bno\b.*\b(repit\w*|repet\w*)\b/.test(said.plain)) s.stop = '1';
+      else rhythm(said, s);
+    } else if (/\basigna\w*|\ba cargo de\b|\bque l[oa] haga\b|\bencarga\w*/.test(said.plain))
       s.action = 'assign';
     if (said.asking === 'reason') s.reason = said.raw.trim();
-    else if (s.action !== 'cancel') said.date(s, 'task.update');
+    else if (s.action !== 'cancel' && s.action !== 'repeat') said.date(s, 'task.update');
     if (s.action === 'assign' || said.asking === 'person') said.person(s);
   }
   const task = findTask(said, s, ctx, '¿Cuál de estas?');
@@ -1057,6 +1098,26 @@ function updateTask(said: Said, s: Slots, ctx: AssistantContext): Interpretation
     return operation(
       { type: 'task.update', payload: { taskId: task.id, status: 'cancelled', reason: s.reason } },
       `Cancelar "${task.title}" del ${formatDate(task.dueOn)}. Motivo: ${s.reason}`,
+    );
+  }
+  if (s.action === 'repeat') {
+    if (said.asking === 'every') rhythm(said, s);
+    if (task.source !== 'manual')
+      throw decline(`"${task.title}" la agenda el sistema con lo registrado: no se repite sola.`);
+    if (!s.stop && !s.repeat && !s.months)
+      throw ask('every', `¿Cada cuánto se repite "${task.title}"?`, [
+        'Cada 7 días',
+        'Todos los meses',
+        'Todos los años',
+      ]);
+    const repeat = s.stop
+      ? null
+      : s.months
+        ? { months: Number(s.months) }
+        : { days: Number(s.repeat) };
+    return operation(
+      { type: 'task.update', payload: { taskId: task.id, repeat } },
+      `"${task.title}" ${repeat ? `se repite ${sayRhythm(s, task.dueOn)}` : 'no se repite más. La fecha pendiente queda'}`,
     );
   }
   if (s.action === 'assign' && !s.person)
@@ -1108,9 +1169,10 @@ function completeTask(said: Said, s: Slots, ctx: AssistantContext): Interpretati
       `"${task.title}" se cierra registrando lo que se hizo, así queda en la historia. Decime por ejemplo ${HOW[task.kind]}.`,
     );
   const occurredOn = when(s, ctx);
+  const again = nextDue(task, occurredOn);
   return operation(
     { type: 'task.complete', payload: { taskId: task.id, occurredOn } },
-    `Marcar como hecha "${task.title}", ${formatDate(occurredOn)}${task.repeatDays ? `. Se vuelve a agendar para el ${formatDate(addDays(occurredOn, task.repeatDays))}` : ''}`,
+    `Marcar como hecha "${task.title}", ${formatDate(occurredOn)}${again ? `. Se vuelve a agendar para el ${formatDate(again)}` : ''}`,
   );
 }
 

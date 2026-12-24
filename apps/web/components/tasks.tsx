@@ -14,7 +14,7 @@ import {
   todayIn,
   type Task,
 } from '@estancia/domain';
-import { recordFor, taskFacts } from '@estancia/forms';
+import { recordFor, taskFacts, taskValues } from '@estancia/forms';
 import { useOrg } from '@/lib/org';
 import { useAct, type ActionName } from './actions';
 
@@ -118,18 +118,7 @@ export function TaskDetail({ task: t, onClose }: { task: Task; onClose: () => vo
           )}
           {open && !fixed && allowed('task.write') && (
             <>
-              <button
-                onClick={() =>
-                  go('editTask', {
-                    due: t.dueOn,
-                    person: t.assigneeId ?? '',
-                    remind: t.remindDays.join(', '),
-                    status: t.status,
-                  })
-                }
-              >
-                Cambiar
-              </button>
+              <button onClick={() => go('editTask', taskValues(t))}>Cambiar</button>
               <button className="plain" onClick={() => go('cancelTask')}>
                 Cancelar tarea
               </button>

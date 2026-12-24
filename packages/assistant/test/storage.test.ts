@@ -108,3 +108,106 @@ describe('stock mínimo', () => {
     expect((none as { text: string }).text).toContain('Todavía no hay stock mínimo');
   });
 });
+
+describe('envases, devoluciones y recuentos por aprobar', () => {
+  const [GLIFO, SUR] = [id(13), id(301)];
+  const c: AssistantContext = {
+    ...ctx,
+    data: {
+      ...ctx.data,
+      supplies: [
+        ...ctx.data.supplies,
+        {
+          id: GLIFO,
+          kind: 'agro_input',
+          name: 'Glifosato',
+          unit: 'litro',
+          packName: 'bidón',
+          packSize: '20.000',
+        },
+      ],
+      stock: [...ctx.data.stock, line(NORTH, GLIFO, '100')],
+      partners: [{ id: SUR, name: 'Agro del Sur', taxId: null }],
+      adjustments: [
+        {
+          id: id(401),
+          farmId: FARM,
+          warehouseId: NORTH,
+          itemId: GLIFO,
+          batchId: null,
+          expected: '100.000',
+          counted: '90.000',
+          occurredOn: '2026-12-22',
+          reason: 'Se derramó',
+          authorName: 'Juan Demo',
+          mine: false,
+        },
+      ],
+    },
+  };
+  const say = (text: string, draft?: Draft) => interpret(text, c, draft);
+  it('pasa los envases a la unidad del artículo', () => {
+    expect(
+      op('Llegaron 3 bidones de glifosato al galpón norte', undefined, c).command,
+    ).toMatchObject({ type: 'supply.receive', payload: { itemId: GLIFO, quantity: '60' } });
+    expect(op('Usamos un bidón de glifosato del galpón norte', undefined, c).command).toMatchObject(
+      {
+        type: 'supply.consume',
+        payload: { quantity: '20' },
+      },
+    );
+    expect(
+      op('Llegaron 2 tambores de 200 litros de gasoil al galpón norte', undefined, c).command,
+    ).toMatchObject({ payload: { itemId: FUEL, quantity: '400' } });
+  });
+  it('si no sabe cuánto trae el envase, pregunta en vez de guardar 3 litros', () => {
+    const q = say('Llegaron 3 tambores de gasoil al galpón norte');
+    expect(q).toMatchObject({ kind: 'question', draft: { asking: 'quantity' } });
+  });
+  it('aprende cómo viene envasado', () => {
+    expect(op('Cada bidón de glifosato trae 10 litros', undefined, c).command).toEqual({
+      type: 'item.pack',
+      payload: { itemId: GLIFO, name: 'bidón', size: '10' },
+    });
+    expect(say('Cada bidón de glifosato trae 10 kilos')).toMatchObject({ kind: 'declined' });
+  });
+  it('devuelve al proveedor con motivo', () => {
+    expect(
+      op('Devolvimos 2 bidones de glifosato a Agro del Sur porque vinieron rotos', undefined, c)
+        .command,
+    ).toEqual({
+      type: 'stock.return',
+      payload: {
+        warehouseId: NORTH,
+        itemId: GLIFO,
+        partnerId: SUR,
+        quantity: '40',
+        occurredOn: '2026-12-23',
+        reason: 'vinieron rotos',
+      },
+    });
+    const q = say('Devolvimos 500 litros de glifosato a Agro del Sur');
+    expect(q).toMatchObject({ kind: 'question', draft: { asking: 'quantity' } });
+  });
+  it('consulta, aprueba y rechaza lo que contó otro', () => {
+    const list = say('¿Qué recuentos hay pendientes?');
+    expect(list.kind === 'answer' && list.text).toContain('Faltan 10 litros de Glifosato');
+    expect(op('Aprobá el ajuste del glifosato', undefined, c).command).toEqual({
+      type: 'stock.approve',
+      payload: { adjustmentId: id(401), approve: true },
+    });
+    expect(op('Rechazá el recuento', undefined, c).command.payload).toMatchObject({
+      approve: false,
+    });
+    expect(interpret('Aprobá el recuento', ctx)).toMatchObject({ kind: 'declined' });
+  });
+  it('define quién aprueba y dice dónde ver en qué se usó', () => {
+    expect(
+      op('Las diferencias de más del 5% en los recuentos las aprueba otra persona').command.payload,
+    ).toEqual({ approvalPct: 5 });
+    expect(say('¿En qué usamos el gasoil?')).toMatchObject({
+      kind: 'answer',
+      open: { screen: 'reportes' },
+    });
+  });
+});

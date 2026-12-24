@@ -30,6 +30,7 @@ import { listFeeding, occupancyByPaddock } from './grazing.ts';
 import { standing } from './livestock.ts';
 import { listMachines } from './machinery.ts';
 import { listRain } from './rain.ts';
+import { getPolicy, listAdjustments } from './storage.ts';
 import { status as reproStatus } from './reproduction.ts';
 
 export const me = (db: Database, userId: string): Promise<Me> =>
@@ -262,6 +263,8 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     minimums: seesStock
       ? await tx.select().from(t.stockMinimum).where(gt(t.stockMinimum.quantity, '0'))
       : [],
+    adjustments: seesStock ? await listAdjustments(ctx) : [],
+    approvalPct: (await getPolicy(ctx))?.approvalPct ?? null,
     herds: seesCattle ? await tx.select().from(t.herd).orderBy(asc(t.herd.name)) : [],
     cattle: seesCattle
       ? await tx

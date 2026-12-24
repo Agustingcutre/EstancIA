@@ -12,7 +12,7 @@ import {
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
-import { addTask, getPlanning } from './calendar.ts';
+import { addTask, closeTask, getPlanning } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
 import { settle } from './health.ts';
 import {
@@ -88,11 +88,7 @@ export async function service(run: Run, p: Payload<'repro.service'>): Promise<Ou
     occurredOn: p.startOn,
     endOn: p.endOn ?? null,
   });
-  if (task)
-    await ctx.tx
-      .update(t.task)
-      .set({ status: 'done', completedOn: p.startOn, closedEventId: eventId })
-      .where(eq(t.task.id, task.id));
+  if (task) await closeTask(ctx, task.id, p.startOn, eventId);
   const who = `${herd.name} (${CATEGORY_LABELS[p.category].many})`;
   const common = {
     farmId: herd.farmId,
@@ -310,19 +306,12 @@ export async function weaning(run: Run, p: Payload<'repro.weaning'>): Promise<Ou
           inArray(t.cattleBalance.category, ['ternero', 'ternera']),
         ),
       );
-    await ctx.tx
-      .update(t.task)
-      .set(
-        left!.n === 0
-          ? {
-              status: 'done',
-              completedOn: p.occurredOn,
-              closedEventId: eventId,
-              statusReason: null,
-            }
-          : { status: 'in_progress', statusReason: `Quedan ${left!.n} al pie` },
-      )
-      .where(eq(t.task.id, task.id));
+    if (left!.n === 0) await closeTask(ctx, task.id, p.occurredOn, eventId);
+    else
+      await ctx.tx
+        .update(t.task)
+        .set({ status: 'in_progress', statusReason: `Quedan ${left!.n} al pie` })
+        .where(eq(t.task.id, task.id));
   }
   return { refId, balance: null, summary };
 }

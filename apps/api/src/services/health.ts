@@ -14,7 +14,7 @@ import {
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
-import { addTask, checkAssignee } from './calendar.ts';
+import { addTask, closeTask, checkAssignee } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
 import { getHerd, headsIn, notFuture, requireHeads, standing } from './livestock.ts';
 import { balance, getItem, getWarehouse } from './stock.ts';
@@ -334,13 +334,11 @@ export async function settle(
     .from(t.reproEvent)
     .where(and(eq(t.reproEvent.taskId, taskId), standing(ctx, t.reproEvent.eventId)));
   const left = (await headsIn(ctx, herdId, category)) - a!.n - b!.n;
-  await ctx.tx
-    .update(t.task)
-    .set(
-      left <= 0
-        ? { status: 'done', completedOn: on, closedEventId: eventId, statusReason: null }
-        : { status: 'in_progress', statusReason: `Faltan ${formatHeads(left, category)}` },
-    )
-    .where(eq(t.task.id, taskId));
+  if (left <= 0) await closeTask(ctx, taskId, on, eventId);
+  else
+    await ctx.tx
+      .update(t.task)
+      .set({ status: 'in_progress', statusReason: `Faltan ${formatHeads(left, category)}` })
+      .where(eq(t.task.id, taskId));
   return left <= 0;
 }

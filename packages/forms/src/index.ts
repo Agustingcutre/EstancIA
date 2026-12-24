@@ -82,5 +82,5 @@ export function describe(spec: FormSpec, values: Values): string {
 
 export { linkName, nameOf } from './documents.ts';
 export { fromPlan } from './field.ts';
-export { specs, type ActionName } from './specs.ts';
+export { specs, taskValues, type ActionName } from './specs.ts';
 export { recordFor, taskFacts, taskGroups } from './tasks.ts';
