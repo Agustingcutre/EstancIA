@@ -1292,3 +1292,13 @@ tr.total td {
     break-inside: avoid;
   }
 }
+/* Un nombre de fila que se puede abrir: se alinea como el texto que reemplaza. */
+td > button.cell {
+  display: block;
+  margin: -10px;
+  padding: 10px;
+  text-align: left;
+}
+table.mid td {
+  vertical-align: middle;
+}

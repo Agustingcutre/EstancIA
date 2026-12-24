@@ -141,7 +141,7 @@ export function MoneyScreen({ act }: { act: Act }) {
     .sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'));
   const cheques = finance.cheques.filter(inPlay);
   const month = today.slice(0, 7);
-  const vat = vatPosition(finance.vat, month);
+  const vat = vatPosition(finance.vat, month, month, finance.taxes);
   const row = (b: Bill) => (
     <View key={b.id} style={[s.line, { gap: 6 }]}>
       <Text style={s.label}>{data.partners.find((p) => p.id === b.partnerId)?.name ?? ''}</Text>
@@ -204,12 +204,16 @@ export function MoneyScreen({ act }: { act: Act }) {
               <Text style={s.soft}>
                 {`${x.company}: ventas ${formatMoney(x.debit, x.currency)}, compras ${formatMoney(x.credit, x.currency)}`}
               </Text>
+              {toCents(x.prepaid) !== 0n && (
+                <Text style={s.soft}>
+                  {`A cuenta, ${formatMoney(x.prepaid, x.currency)} de percepciones y retenciones de IVA: ${toCents(x.net) < 0n ? `queda ${formatMoney(negate(x.net), x.currency)} a favor` : `queda ${formatMoney(x.net, x.currency)} a pagar`}`}
+                </Text>
+              )}
             </View>
           );
         })}
         <Text style={s.soft}>
-          Según las facturas cargadas. No es la declaración: faltan saldos anteriores, retenciones y
-          percepciones.
+          Según las facturas cargadas. No es la declaración: faltan saldos anteriores.
         </Text>
       </View>
       {cheques.length > 0 && (

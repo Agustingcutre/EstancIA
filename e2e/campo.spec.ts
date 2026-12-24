@@ -813,3 +813,66 @@ test('cotizaciones: se comparan y la elegida pasa a pedido con su precio', async
     '1.000 kg',
   );
 });
+
+test('contabilidad: subcuenta propia, factura con percepciones, asiento y mayor', async ({
+  page,
+}) => {
+  await onboard(page);
+  const form = page.getByRole('dialog');
+  await page.getByRole('link', { name: 'Finanzas' }).click();
+  await page.getByRole('button', { name: 'Contabilidad' }).click();
+  await page.getByRole('button', { name: 'Agregar subcuenta' }).click();
+  await form.getByLabel('Dentro de').selectOption({ label: '5.6 Combustible' });
+  await expect(form.getByText('Vacío: 5.6.1')).toBeVisible();
+  await form.getByLabel('Nombre').fill('Gasoil de prueba');
+  await form.getByRole('button', { name: 'Agregar subcuenta' }).click();
+  await expect(page.getByRole('table', { name: 'Plan de cuentas' })).toContainText(
+    '5.6.1Gasoil de prueba',
+  );
+
+  await page.getByRole('link', { name: 'Compras y ventas' }).click();
+  await page.getByRole('button', { name: 'Agregar proveedor o comprador' }).click();
+  await form.getByLabel('Nombre o razón social').fill('Proveedor de prueba');
+  await form.getByRole('button', { name: 'Agregar' }).click();
+  await page.getByRole('button', { name: 'Facturas de compra' }).click();
+  await page.getByRole('button', { name: 'Cargar factura' }).click();
+  await form.getByLabel('Concepto').selectOption({ label: 'Combustible: Gasoil de prueba' });
+  await form.getByLabel('Neto, sin IVA').first().fill('100.000');
+  await form.getByRole('combobox', { name: 'IVA', exact: true }).first().selectOption('21');
+  await form.getByText('Percepciones, imputación y nota').click();
+  await form.getByLabel('Percepción de IVA').fill('3.000');
+  await form.getByLabel('Percepción de Ingresos Brutos').fill('1.500');
+  await form.getByLabel('De qué provincia').selectOption('Buenos Aires');
+  await expect(form.getByText(/Total \$\s125\.500/)).toBeVisible();
+  await form.getByRole('button', { name: 'Guardar factura' }).click();
+  await expect(form).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Finanzas' }).click();
+  await expect(page.getByRole('table', { name: /^IVA de/ })).toContainText(
+    /Queda a favor\$\s24\.000/,
+  );
+  await expect(page.getByRole('table', { name: 'Percepciones y retenciones' })).toContainText(
+    'Percepción de Ingresos Brutos, Buenos Aires',
+  );
+  await page.getByRole('button', { name: 'Contabilidad' }).click();
+  await page.getByRole('button', { name: 'Cargar asiento' }).click();
+  await form.getByLabel('Motivo').fill('Ajuste de prueba');
+  await form.getByLabel('Debe 1').fill('500');
+  await form.getByRole('button', { name: 'Guardar asiento' }).click();
+  await expect(form.getByText('Elegí la cuenta').last()).toBeVisible();
+  await form.getByLabel('Cuenta 1').selectOption({ label: 'Combustible: Gasoil de prueba' });
+  await form.getByLabel('Debe 1').fill('500');
+  await form.getByLabel('Cuenta 2').selectOption({ label: 'Saldos iniciales' });
+  await form.getByLabel('Haber 2').fill('400');
+  await expect(form.getByText('Todavía no cierra')).toBeVisible();
+  await form.getByLabel('Haber 2').fill('500');
+  await expect(form.getByText(/haber \$\s500\. Cierra/)).toBeVisible();
+  await form.getByRole('button', { name: 'Guardar asiento' }).click();
+  await expect(form).toHaveCount(0);
+  const trial = page.getByRole('table', { name: 'Sumas y saldos' });
+  await expect(trial.getByRole('row', { name: /Gasoil de prueba/ })).toContainText(/100\.500/);
+  await trial.getByRole('button', { name: /Gasoil de prueba/ }).click();
+  await expect(page.getByRole('table', { name: 'Mayor de Gasoil de prueba' })).toContainText(
+    'Ajuste de prueba',
+  );
+});

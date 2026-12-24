@@ -13,7 +13,9 @@ import {
   formatTons,
   INCOMES,
   ITEM_KIND_LABELS,
-  LEDGER,
+  JURISDICTIONS,
+  PERCEPTIONS,
+  WITHHOLDING_LABELS,
   lineTotal,
   moneySchema,
   pendingOf,
@@ -29,6 +31,7 @@ import {
   type VatRate,
 } from '@estancia/domain';
 import { decimal, type Field, type FormSpec, type Values } from './index.ts';
+import { accountChoices, accountOf } from './accounting.ts';
 import { haulOptions } from './sales.ts';
 import { settleHint } from './contracts.ts';
 import { tripOptions } from './grain.ts';
@@ -62,6 +65,19 @@ const vat = (name: string): Field => ({
     })),
   ],
 });
+
+const perceptionsOf = (v: Values) =>
+  PERCEPTIONS.flatMap((tax) =>
+    v[`p_${tax}`]
+      ? [
+          {
+            tax,
+            amount: decimal(v[`p_${tax}`]),
+            ...(tax === 'gross_income' && v.p_place ? { jurisdiction: v.p_place } : {}),
+          },
+        ]
+      : [],
+  );
 
 /** Compras, ventas, cuentas, pagos y gastos. */
 export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }) {
@@ -206,7 +222,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
       i === 0 || v[`net${i}`]
         ? [
             {
-              account: v[`concept${i}`],
+              ...accountOf(v[`concept${i}`]),
               net: decimal(v[`net${i}`]),
               vatRate: (v[`vat${i}`] ?? '') as VatRate,
               ...(i === 0 && v.detail ? { description: v.detail } : {}),
@@ -219,15 +235,17 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
   const billTotal = (v: Values) => {
     const lines = billLines(v);
     const other = v.other ? decimal(v.other) : '0';
+    const perceptions = perceptionsOf(v);
     if (
       lines.length === 0 ||
       lines.some((l) => !isAmount(l.net) || !VAT_RATES.includes(l.vatRate)) ||
-      (v.other && !isAmount(other))
+      (v.other && !isAmount(other)) ||
+      perceptions.some((p) => !isAmount(p.amount))
     )
       return undefined;
-    const t = billTotals(lines, other);
+    const t = billTotals(lines, other, perceptions);
     const c = (v.currency ?? 'ARS') as Currency;
-    return `Neto ${formatMoney(t.net, c)}, IVA ${formatMoney(t.vat, c)}. Total ${formatMoney(t.total, c)}`;
+    return `Neto ${formatMoney(t.net, c)}, IVA ${formatMoney(t.vat, c)}${Number(t.other) > 0 ? `, percepciones y tributos ${formatMoney(t.other, c)}` : ''}. Total ${formatMoney(t.total, c)}`;
   };
 
   return {
@@ -461,11 +479,11 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
     bill: (preset: Values) => {
       const sale = preset.direction === 'sale';
       const pool = sale ? INCOMES : EXPENSES;
-      const concepts = pool.map((a) => ({ value: a, label: LEDGER[a].name }));
+      const concepts = accountChoices(finance?.chart ?? [], pool);
       return {
         title: sale ? 'Cargar una factura de venta' : 'Cargar una factura de compra',
         submit: 'Guardar factura',
-        more: 'Otros tributos, imputación y nota',
+        more: 'Percepciones, imputación y nota',
         intro: 'Registra el comprobante que ya tenés: no emite facturas ante ARCA.',
         initial: { date: today },
         fields: (v) => {
@@ -633,9 +651,30 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
               min: v.date ?? today,
             },
             ...lines.map((f, i) => (i === lines.length - 1 && total ? { ...f, hint: total } : f)),
+            ...PERCEPTIONS.flatMap((tax): Field[] => [
+              {
+                name: `p_${tax}`,
+                label: `Percepción de ${WITHHOLDING_LABELS[tax]}`,
+                type: 'decimal',
+                optional: true,
+                more: true,
+              },
+              ...(tax === 'gross_income' && v.p_gross_income
+                ? [
+                    {
+                      name: 'p_place',
+                      label: 'De qué provincia',
+                      type: 'select',
+                      optional: true,
+                      more: true,
+                      options: JURISDICTIONS.map((j) => ({ value: j, label: j })),
+                    } satisfies Field,
+                  ]
+                : []),
+            ]),
             {
               name: 'other',
-              label: 'Percepciones y otros tributos',
+              label: 'Otros tributos',
               type: 'decimal',
               optional: true,
               more: true,
@@ -656,6 +695,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
             ...(v.due ? { dueOn: v.due } : {}),
             currency: v.currency,
             ...(v.other ? { otherTaxes: decimal(v.other) } : {}),
+            ...(perceptionsOf(v).length > 0 ? { perceptions: perceptionsOf(v) } : {}),
             lines: billLines({ ...v, direction: sale ? 'sale' : 'purchase' }),
             ...(sale && v.exit ? { exitEventId: v.exit } : {}),
             ...(!sale && !v.order && haulsOf(v) ? { haulIds: haulsOf(v)!.ids } : {}),
@@ -677,7 +717,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
           name: 'category',
           label: 'Tipo de gasto',
           type: 'select',
-          options: EXPENSES.map((a) => ({ value: a, label: LEDGER[a].name })),
+          options: accountChoices(finance?.chart ?? [], EXPENSES),
         },
         { name: 'amount', label: 'Importe', type: 'decimal', half: true },
         DATE,
@@ -689,7 +729,10 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
         payload: {
           farmId,
           accountId: v.account,
-          category: v.category,
+          category: accountOf(v.category).account,
+          ...(accountOf(v.category).subaccountId
+            ? { subaccountId: accountOf(v.category).subaccountId }
+            : {}),
           amount: decimal(v.amount),
           occurredOn: v.date,
           description: v.detail,

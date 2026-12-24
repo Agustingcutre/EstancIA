@@ -4,6 +4,10 @@ import {
   formatDate,
   formatMoney,
   monthName,
+  perceptionName,
+  PERCEPTIONS,
+  sumMoney,
+  WITHHOLDING_LABELS,
   negate,
   toCents,
   vatPosition,
@@ -23,6 +27,7 @@ const HEADER = [
   'Moneda',
   'Neto',
   'IVA',
+  ...PERCEPTIONS.map((t) => `Percepción de ${WITHHOLDING_LABELS[t]}`),
   'Otros tributos',
   'Total',
 ];
@@ -31,7 +36,8 @@ const HEADER = [
 export function Vat({ finance, month }: { finance: Finance; month: string }) {
   const { orgId } = useOrg();
   const [problem, setProblem] = useState<string | null>(null);
-  const list = vatPosition(finance.vat, month);
+  const list = vatPosition(finance.vat, month, month, finance.taxes);
+  const taxes = finance.taxes.filter((x) => x.month === month);
   const many = new Set(finance.vat.map((v) => v.companyId)).size > 1;
   const download = async () => {
     try {
@@ -46,7 +52,15 @@ export function Vat({ finance, month }: { finance: Finance; month: string }) {
           b.taxId ?? '',
           b.company,
           b.currency,
-          ...[b.net, b.vat, b.other, b.total].map((v) => v.replace('.', ',')),
+          ...[
+            b.net,
+            b.vat,
+            ...PERCEPTIONS.map((t) =>
+              sumMoney(b.perceptions.filter((p) => p.tax === t).map((p) => p.amount)),
+            ),
+            sumMoney([b.other, ...b.perceptions.map((p) => negate(p.amount))]),
+            b.total,
+          ].map((v) => v.replace('.', ',')),
         ]),
       ]);
       setProblem(null);
@@ -94,11 +108,61 @@ export function Vat({ finance, month }: { finance: Finance; month: string }) {
                     <td />
                     <th className="n">{m(n < 0n ? negate(x.balance) : x.balance)}</th>
                   </tr>
+                  {toCents(x.prepaid) !== 0n && (
+                    <>
+                      <tr>
+                        <td>Percepciones y retenciones de IVA</td>
+                        <td />
+                        <td className="n">{m(negate(x.prepaid))}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">
+                          {toCents(x.net) < 0n ? 'Queda a favor' : 'Queda a pagar'}
+                        </th>
+                        <td />
+                        <th className="n">{m(toCents(x.net) < 0n ? negate(x.net) : x.net)}</th>
+                      </tr>
+                    </>
+                  )}
                 </tbody>
               </table>
             </div>
           );
         })
+      )}
+      {taxes.length > 0 && (
+        <div className="scroll">
+          <table aria-label="Percepciones y retenciones">
+            <thead>
+              <tr>
+                <th>Percepciones y retenciones</th>
+                <th className="n">Nos hicieron</th>
+                <th className="n">Hicimos</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ...Map.groupBy(
+                  taxes,
+                  (x) =>
+                    `${x.source === 'perception' ? 'Percepción' : 'Retención'} de ${perceptionName(x)}${many ? `, ${x.company}` : ''}|${x.currency}`,
+                ),
+              ].map(([key, rows]) => {
+                const of = (suffered: boolean) =>
+                  sumMoney(rows.filter((r) => r.suffered === suffered).map((r) => r.amount));
+                const cell = (v: string) =>
+                  toCents(v) === 0n ? '' : formatMoney(v, rows[0]!.currency);
+                return (
+                  <tr key={key}>
+                    <td>{key.split('|')[0]}</td>
+                    <td className="n">{cell(of(true))}</td>
+                    <td className="n">{cell(of(false))}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {problem && (
         <p className="notice error" role="alert">
@@ -107,8 +171,7 @@ export function Vat({ finance, month }: { finance: Finance; month: string }) {
       )}
       <p className="soft small">
         IVA de ventas menos IVA de compras, por fecha de factura. No es la declaración: faltan
-        saldos anteriores, retenciones y percepciones, y los gastos sin factura no suman crédito.
-        Revisalo con tu contador.
+        saldos anteriores, y los gastos sin factura no suman crédito. Revisalo con tu contador.
       </p>
     </section>
   );

@@ -22,6 +22,7 @@ const bill = (n: number, extra: Partial<Bill>): Bill => ({
   total: '121000.00',
   paid: '0.00',
   credited: '0.00',
+  perceptions: [],
   lines: [],
   ...extra,
 });
@@ -91,6 +92,9 @@ const finance: Finance = {
     company: 'Empresa Demo',
     currency: 'ARS' as const,
   })),
+  taxes: [],
+  chart: [],
+  books: [],
   rate: null,
   unbilled: [],
   unbilledHauls: [],

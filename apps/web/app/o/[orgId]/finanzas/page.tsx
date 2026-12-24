@@ -1,7 +1,9 @@
 'use client';
 import { useState } from 'react';
 import {
+  accountTitle,
   addCosts,
+  chartEntries,
   addDays,
   CROP_LABELS,
   CURRENCIES,
@@ -10,7 +12,6 @@ import {
   formatMoney,
   INCOMES,
   isPaid,
-  LEDGER,
   owed,
   penResult,
   relativeDay,
@@ -24,6 +25,7 @@ import {
   type Currency,
   type Direction,
 } from '@estancia/domain';
+import { Accounting } from '@/components/accounting';
 import { useAct } from '@/components/actions';
 import { History } from '@/components/history';
 import { Closing, Credits, Cheques, Reconcile } from '@/components/treasury';
@@ -46,6 +48,7 @@ const TABS = [
   ['summary', 'Resumen'],
   ['treasury', 'Cheques y saldos a favor'],
   ['books', 'Conciliación y cierre'],
+  ['accounting', 'Contabilidad'],
 ] as const;
 const MONTH = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
@@ -79,7 +82,10 @@ export default function Money() {
         rows.filter((r) => pool.includes(r.account)),
         (r) => r.account,
       ),
-    ].map(([a, list]) => ({ name: LEDGER[a].name, totals: both(list) }));
+    ].map(([a, list]) => ({
+      name: accountTitle(finance.chart, { account: a }),
+      totals: both(list),
+    }));
   const due = finance.bills
     .filter((b) => !isPaid(b))
     .sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'));
@@ -118,13 +124,16 @@ export default function Money() {
     try {
       const journal = await api.journal(orgId);
       const amount = (v: string) => v.replace('.', ',');
+      const chart = chartEntries(finance.chart);
+      const entry = (l: (typeof journal)[number]) =>
+        chart.find((e) => e.account === l.account && e.subaccountId === l.subaccountId)!;
       downloadCsv(`libro-diario-${today}.csv`, [
         ['Fecha', 'Asiento', 'Cuenta', 'Nombre de la cuenta', 'Detalle', 'Moneda', 'Debe', 'Haber'],
         ...journal.map((l) => [
           formatDate(l.occurredOn),
           l.summary,
-          LEDGER[l.account].number,
-          LEDGER[l.account].name,
+          entry(l).number,
+          entry(l).name,
           l.detail ?? '',
           l.currency,
           l.amount.startsWith('-') ? '' : amount(l.amount),
@@ -173,6 +182,7 @@ export default function Money() {
           <Closing finance={finance} today={today} />
         </>
       )}
+      {tab === 'accounting' && <Accounting finance={finance} today={today} />}
       {tab === 'summary' && (
         <>
           {finance.accounts.length === 0 ? (
@@ -432,7 +442,9 @@ export default function Money() {
               ? ['bill', 'payment', 'expense', 'money', 'account', 'fx', 'tax']
               : tab === 'treasury'
                 ? ['cheque', 'credit', 'payment']
-                : ['bank', 'period']
+                : tab === 'books'
+                  ? ['bank', 'period']
+                  : ['chart', 'journal']
           }
         />
       </section>

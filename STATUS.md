@@ -1,13 +1,13 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, aguadas e instalaciones, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: **importar el plano del campo** desde KML, KMZ, GeoJSON o una foto que se calca, y exportarlo. Antes, contratos de grano a fijar con análisis de calidad, disponibilidad de pasto, cotizaciones y la importación del extracto del banco. Antes, reservas de venta y viajes, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, aguadas e instalaciones, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: **plan de cuentas propio** con subcuentas, asiento manual, sumas y saldos, mayor y percepciones por impuesto. Antes, **importar el plano del campo** desde KML, KMZ, GeoJSON o una foto que se calca, y exportarlo. Antes, contratos de grano a fijar con análisis de calidad, disponibilidad de pasto, cotizaciones y la importación del extracto del banco. Antes, reservas de venta y viajes, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 742 de 742, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 38 de 38 en Chromium: 24 de la web y 14 de la app en vista previa |
+| `pnpm test`                                        | 775 de 775, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 39 de 39 en Chromium: 25 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
@@ -15,6 +15,8 @@ No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supa
 
 ## Fallas encontradas y corregidas en esta etapa
 
+- El asiento manual proponía una cuenta ya elegida en cada renglón: ahora hay que elegirla.
+- "Creá la subcuenta…, número…" se leía como un cambio de nombre.
 - Al calcar una foto del plano, los puntos quedaban corridos respecto de donde se tocaba.
 - En el celular, de día y de noche, el sol o la luna de la portada tapaba el nombre del campo.
 - "Se rompió el molino, hay que arreglarlo mañana" se leía como una consulta de stock.
@@ -46,12 +48,15 @@ No quedan fallas graves conocidas abiertas.
 - El tacto por caravana en la manga no actualiza solo el resumen del rodeo: la pantalla ofrece registrarlo.
 - Los costos de labores no se cargan por voz.
 - **El costo por promedio ponderado está por confirmar con Agustín y su contador antes de usar datos reales** (decisión 23).
-- Finanzas no tiene plan de cuentas propio. El extracto se importa de un Excel o CSV en la web, sin conexión con el banco; no se probó con archivos de bancos reales, y dos cobros acreditados juntos se marcan a mano. Una factura se paga desde una cuenta de su misma moneda.
+- El plan de cuentas cambia números y nombres y suma subcuentas de ingresos y gastos; las cuentas principales son las del sistema. Los ingresos y gastos no se cierran solos a fin de año. En la app, el libro y el plan se consultan hablando: la pantalla está en la web.
+- Un asiento manual no cambia los costos de rodeos ni cultivos. Las percepciones van a una sola cuenta contable; su detalle por impuesto sale de las facturas.
+- **El tratamiento de percepciones y retenciones a cuenta del IVA está por confirmar con el contador** (decisión 60).
+- El extracto se importa de un Excel o CSV en la web, sin conexión con el banco; no se probó con archivos de bancos reales, y dos cobros acreditados juntos se marcan a mano. Una factura se paga desde una cuenta de su misma moneda.
 - Una nota de crédito no saca mercadería del depósito: la devolución física se registra aparte, en Inventario. Devolver tampoco reabre el pedido.
 - Las retenciones y percepciones se cargan, no se calculan. Un anticipo con cheque se carga en pantalla, no por voz.
 - Cerrar un mes frena los asientos, no los registros productivos: un consumo cargado tarde todavía cambia el costo de ese mes.
 - Un gasto cargado dos veces se avisa en Costos, pero no se descuenta solo.
-- El IVA del mes sale de las facturas: no cuenta saldos anteriores, retenciones ni percepciones, y no se presenta ante ARCA.
+- El IVA del mes sale de las facturas: no cuenta saldos anteriores, y no se presenta ante ARCA.
 - No hay pantalla para sumar una segunda empresa a la organización.
 - Los costos no se ajustan por inflación. Los precios de referencia y la cotización se cargan a mano.
 - Lo que sale directo del lote, sin pasar por un depósito, figura como ingreso recién cuando se factura a ese cultivo. El grano guardado necesita un precio de referencia: sin él no se muestra margen.

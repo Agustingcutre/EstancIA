@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
+  accountTitle,
   billTotals,
   can,
   DomainError,
@@ -11,7 +12,6 @@ import {
   formatQuantity,
   INCOMES,
   isWholeUnit,
-  LEDGER,
   negate,
   owed,
   pendingOf,
@@ -30,6 +30,14 @@ import {
   type ValuedMove,
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
+import {
+  checkSubaccount,
+  listBooks,
+  listChart,
+  listTaxes,
+  perceptionsByBill,
+  savePerceptions,
+} from './accounting.ts';
 import * as t from '../schema.ts';
 import { haulsToBill, unbilledHauls } from './sales.ts';
 import { checkQuotes } from './quotes.ts';
@@ -345,6 +353,7 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
   const items: (string | null)[] = [];
   for (const l of p.lines) {
     await checkCenter(ctx, farm.id, l);
+    await checkSubaccount(ctx, l.account, l.subaccountId);
     const order = orders.find((o) => o.lines.some((x) => x.id === l.orderLineId));
     const line = order?.lines.find((x) => x.id === l.orderLineId);
     if (l.orderLineId) {
@@ -388,7 +397,7 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
     // El flete de una carga de un solo rodeo es costo de ese rodeo, salvo que se diga otra cosa.
     carried && l.account === 'freight' && !l.herdId && !l.cropId ? { ...l, herdId: carried } : l,
   );
-  const totals = billTotals(p.lines, p.otherTaxes);
+  const totals = billTotals(p.lines, p.otherTaxes, p.perceptions);
   const sale = p.direction === 'sale';
   const summary = `Factura ${p.number ? `${p.number} ` : ''}${sale ? 'a' : 'de'} ${partner.name}: ${formatMoney(totals.total, p.currency)}${p.dueOn ? `, vence el ${formatDate(p.dueOn)}` : ''}`;
   const eventId = await run.record(farm.id, summary);
@@ -409,6 +418,7 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
       eventId,
     })
     .returning({ id: t.bill.id });
+  await savePerceptions(ctx, { id: row!.id, currency: p.currency }, p.perceptions);
   if (p.deliveryIds)
     await ctx.tx.insert(t.billDelivery).values(
       p.deliveryIds.map((eventId) => ({
@@ -434,6 +444,7 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
       billId: row!.id,
       seq,
       account: l.account,
+      subaccountId: l.subaccountId ?? null,
       description: l.description || null,
       net: l.net,
       vatRate: l.vatRate,
@@ -452,6 +463,7 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
     ...lines.map((l) => ({
       ...common,
       account: l.account,
+      subaccountId: l.subaccountId,
       amount: sign(l.net),
       herdId: l.herdId,
       cropId: l.cropId,
@@ -485,13 +497,21 @@ export async function recordExpense(run: Run, p: Payload<'expense.record'>): Pro
   const farm = await activeFarm(ctx, p.farmId);
   notFuture(p.occurredOn, farm);
   await checkCenter(ctx, farm.id, p);
+  await checkSubaccount(ctx, p.category, p.subaccountId);
   const account = await getAccount(ctx, p.accountId);
   await enoughCash(ctx, account, p.amount);
-  const summary = `Gasto: ${p.description}, ${formatMoney(p.amount, account.currency)} (${LEDGER[p.category].name}) desde ${account.name}, ${formatDate(p.occurredOn)}`;
+  const summary = `Gasto: ${p.description}, ${formatMoney(p.amount, account.currency)} (${accountTitle(await listChart(ctx), { account: p.category, subaccountId: p.subaccountId })}) desde ${account.name}, ${formatDate(p.occurredOn)}`;
   const eventId = await run.record(farm.id, summary);
   const common = { currency: account.currency, farmId: farm.id };
   await post(ctx, eventId, p.occurredOn, [
-    { ...common, account: p.category, amount: p.amount, herdId: p.herdId, cropId: p.cropId },
+    {
+      ...common,
+      account: p.category,
+      subaccountId: p.subaccountId,
+      amount: p.amount,
+      herdId: p.herdId,
+      cropId: p.cropId,
+    },
     { ...common, account: 'cash', amount: negate(p.amount), moneyAccountId: account.id },
   ]);
   return { refId: eventId, balance: null, summary };
@@ -838,10 +858,12 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
     .where(standing(ctx, t.creditNote.eventId))
     .groupBy(t.creditNote.billId);
   const credited = new Map(notes.map((n) => [n.id, n.total]));
+  const perceived = await perceptionsByBill(ctx);
   const bills: Bill[] = shown.map((b) => ({
     ...b,
     paid: paid.get(b.id) ?? '0.00',
     credited: credited.get(b.id) ?? '0.00',
+    perceptions: perceived.get(b.id) ?? [],
     lines: lines
       .filter((l) => l.billId === b.id)
       .map((l) => ({ ...l, credited: back.get(l.id) ?? '0.00' })),
@@ -961,6 +983,9 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
       amount: INCOMES.includes(r.account) ? negate(r.amount) : r.amount,
     })),
     vat: [...vat, ...vatBack],
+    taxes: await listTaxes(ctx),
+    chart: await listChart(ctx),
+    books: await listBooks(ctx),
     rate: costs.rate,
     unbilled: await unbilledSales(ctx),
     unbilledHauls: await unbilledHauls(ctx),
@@ -1000,6 +1025,8 @@ export async function listTaxBills(ctx: TenantContext, month: string): Promise<T
   const bills = await ctx.tx
     .select({
       ...who,
+      billId: b.id,
+      noteId: sql<string | null>`null`,
       kind: sql<'bill'>`'bill'`,
       issuedOn: b.issuedOn,
       number: b.number,
@@ -1017,6 +1044,8 @@ export async function listTaxBills(ctx: TenantContext, month: string): Promise<T
   const notes = await ctx.tx
     .select({
       ...who,
+      billId: b.id,
+      noteId: n.id,
       kind: sql<'credit'>`'credit'`,
       issuedOn: n.issuedOn,
       number: n.number,
@@ -1032,7 +1061,27 @@ export async function listTaxBills(ctx: TenantContext, month: string): Promise<T
     .innerJoin(t.company, eq(t.company.id, t.farm.companyId))
     .where(and(standing(ctx, n.eventId), sql`to_char(${n.issuedOn}, 'YYYY-MM') = ${month}`))
     .orderBy(asc(n.issuedOn), asc(n.createdAt));
-  return [...bills, ...notes].sort((x, y) => x.issuedOn.localeCompare(y.issuedOn));
+  const list = [...bills, ...notes];
+  const perceived =
+    list.length > 0
+      ? await ctx.tx
+          .select()
+          .from(t.perception)
+          .where(
+            inArray(
+              t.perception.billId,
+              list.map((x) => x.billId),
+            ),
+          )
+      : [];
+  return list
+    .map(({ billId, noteId, ...x }) => ({
+      ...x,
+      perceptions: perceived
+        .filter((p) => p.billId === billId && p.noteId === noteId)
+        .map((p) => ({ ...p, amount: noteId ? negate(p.amount) : p.amount })),
+    }))
+    .sort((x, y) => x.issuedOn.localeCompare(y.issuedOn));
 }
 /** Libro diario, para mirarlo o llevárselo al contador. */
 export async function listJournal(ctx: TenantContext): Promise<JournalLine[]> {
@@ -1055,6 +1104,7 @@ export async function listJournal(ctx: TenantContext): Promise<JournalLine[]> {
     occurredOn: l.occurredOn,
     summary,
     account: l.account,
+    subaccountId: l.subaccountId,
     detail: cash ?? partner,
     currency: l.currency,
     amount: l.amount,

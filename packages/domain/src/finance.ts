@@ -69,6 +69,67 @@ export const INCOMES = inGroup('income');
 export const VAT_RATES = ['0', '2.5', '5', '10.5', '21', '27'] as const;
 export type VatRate = (typeof VAT_RATES)[number];
 
+export const WITHHOLDINGS = ['income', 'vat', 'gross_income', 'social'] as const;
+export type Withholding = (typeof WITHHOLDINGS)[number];
+export const WITHHOLDING_LABELS: Record<Withholding, string> = {
+  income: 'Ganancias',
+  vat: 'IVA',
+  gross_income: 'Ingresos Brutos',
+  social: 'Seguridad social',
+};
+export const PERCEPTIONS = ['vat', 'gross_income', 'income'] as const;
+export type Perception = (typeof PERCEPTIONS)[number];
+export const JURISDICTIONS = [
+  'Buenos Aires',
+  'Ciudad de Buenos Aires',
+  'Catamarca',
+  'Chaco',
+  'Chubut',
+  'Córdoba',
+  'Corrientes',
+  'Entre Ríos',
+  'Formosa',
+  'Jujuy',
+  'La Pampa',
+  'La Rioja',
+  'Mendoza',
+  'Misiones',
+  'Neuquén',
+  'Río Negro',
+  'Salta',
+  'San Juan',
+  'San Luis',
+  'Santa Cruz',
+  'Santa Fe',
+  'Santiago del Estero',
+  'Tierra del Fuego',
+  'Tucumán',
+] as const;
+/** Lo percibido en un comprobante, por impuesto. Se copia del papel: no se calcula. */
+export const perceptionsSchema = z
+  .array(
+    z
+      .strictObject({
+        tax: z.enum(PERCEPTIONS),
+        /** De qué provincia, si es de Ingresos Brutos. */
+        jurisdiction: z.enum(JURISDICTIONS).optional(),
+        amount: moneySchema,
+      })
+      .refine((p) => p.tax === 'gross_income' || !p.jurisdiction, {
+        path: ['jurisdiction'],
+        message: 'La provincia va solo con Ingresos Brutos',
+      }),
+  )
+  .min(1)
+  .max(10)
+  .refine(
+    (l) => new Set(l.map((x) => `${x.tax} ${x.jurisdiction ?? ''}`)).size === l.length,
+    'Hay una percepción repetida',
+  );
+export type PerceptionInput = z.infer<typeof perceptionsSchema>[number];
+export const perceptionName = (p: { tax: Withholding; jurisdiction?: string | null | undefined }) =>
+  `${WITHHOLDING_LABELS[p.tax]}${p.jurisdiction ? `, ${p.jurisdiction}` : ''}`;
+
 /** CUIT: once dígitos, con dígito verificador. */
 export function validTaxId(v: string): boolean {
   if (!/^\d{11}$/.test(v)) return false;
@@ -138,6 +199,8 @@ export const DIRECTIONS = ['purchase', 'sale'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 export const billLineSchema = z.strictObject({
   account: z.enum(LEDGER_ACCOUNTS),
+  /** Subcuenta propia, si la hay. */
+  subaccountId: uuid.optional(),
   description: z.string().trim().max(160).optional(),
   net: moneySchema,
   vatRate: z.enum(VAT_RATES, 'Elegí la alícuota de IVA'),
@@ -159,6 +222,8 @@ export const billRecordSchema = z
     issuedOn: date,
     dueOn: date.optional(),
     currency,
+    perceptions: perceptionsSchema.optional(),
+    /** Tributos sin discriminar, aparte de las percepciones. */
     otherTaxes: moneySchema.optional(),
     lines: z.array(billLineSchema).min(1).max(20),
     /** La salida de hacienda que se está facturando. */
@@ -223,6 +288,7 @@ export const billCreditSchema = z.strictObject({
   billId: uuid,
   number: z.string().trim().max(30).optional(),
   issuedOn: date,
+  perceptions: perceptionsSchema.optional(),
   otherTaxes: moneySchema.optional(),
   reason: z.string().trim().min(3, 'Contá por qué se emitió').max(300),
   lines: z
@@ -239,14 +305,6 @@ export const billCreditSchema = z.strictObject({
     .refine((l) => new Set(l.map((x) => x.lineId)).size === l.length, 'Hay un renglón repetido'),
 });
 
-export const WITHHOLDINGS = ['income', 'vat', 'gross_income', 'social'] as const;
-export type Withholding = (typeof WITHHOLDINGS)[number];
-export const WITHHOLDING_LABELS: Record<Withholding, string> = {
-  income: 'Ganancias',
-  vat: 'IVA',
-  gross_income: 'Ingresos Brutos',
-  social: 'Seguridad social',
-};
 /**
  * Con qué se paga o se cobra. Cuenta sola: dinero. Cuenta y cheque: un cheque propio de esa cuenta.
  * Cheque solo: uno de terceros que se recibe. `chequeId`: uno de terceros que se entrega.
@@ -387,6 +445,7 @@ export const expenseRecordSchema = z
     farmId: uuid,
     accountId: uuid,
     category: z.enum(LEDGER_ACCOUNTS).refine((a) => EXPENSES.includes(a), 'Elegí un tipo de gasto'),
+    subaccountId: uuid.optional(),
     amount: moneySchema,
     occurredOn: date,
     description: z.string().trim().min(2, 'Contá en qué se gastó').max(160),
@@ -416,6 +475,7 @@ export const fxRecordSchema = z.strictObject({
 
 export interface Entry {
   account: LedgerAccount;
+  subaccountId?: string | undefined;
   /** Positivo al debe, negativo al haber. */
   amount: string;
   currency: Currency;
@@ -426,10 +486,15 @@ export interface Entry {
   cropId?: string | undefined;
 }
 type Line = Pick<z.infer<typeof billLineSchema>, 'net' | 'vatRate'>;
-export function billTotals(lines: readonly Line[], otherTaxes = '0') {
+export function billTotals(
+  lines: readonly Line[],
+  otherTaxes = '0',
+  perceptions: readonly { amount: string }[] = [],
+) {
+  const other = addMoney('0', otherTaxes, ...perceptions.map((p) => p.amount));
   const net = addMoney('0', ...lines.map((l) => l.net));
   const vat = addMoney('0', ...lines.map((l) => percentOf(l.net, l.vatRate)));
-  return { net, vat, other: addMoney(otherTaxes), total: addMoney(net, vat, otherTaxes) };
+  return { net, vat, other, total: addMoney(net, vat, other) };
 }
 /** Un asiento cierra en cero en cada moneda, o no se guarda. */
 export const balanced = (entries: readonly Entry[]) =>
@@ -492,10 +557,20 @@ export const billSchema = z.object({
   paid: z.string(),
   /** Total de sus notas de crédito. */
   credited: z.string(),
+  /** Lo percibido, y cuánto queda sin devolver en notas de crédito. */
+  perceptions: z.array(
+    z.object({
+      tax: z.enum(PERCEPTIONS),
+      jurisdiction: z.enum(JURISDICTIONS).nullable(),
+      amount: z.string(),
+      left: z.string(),
+    }),
+  ),
   lines: z.array(
     z.object({
       id: uuid,
       account: z.enum(LEDGER_ACCOUNTS),
+      subaccountId: nullableId,
       description: z.string().nullable(),
       net: z.string(),
       credited: z.string(),
@@ -582,6 +657,42 @@ export const financeSchema = z.object({
       vat: z.string(),
     }),
   ),
+  /** Percepciones y retenciones por mes. `suffered`: las que nos hicieron, a cuenta de impuestos. */
+  taxes: z.array(
+    z.object({
+      month: z.string(),
+      companyId: uuid,
+      company: z.string(),
+      source: z.enum(['perception', 'withholding']),
+      suffered: z.boolean(),
+      tax: z.enum(WITHHOLDINGS),
+      jurisdiction: z.string().nullable(),
+      currency,
+      amount: z.string(),
+    }),
+  ),
+  /** Números y nombres propios (`main`) y subcuentas. Lo que falta usa el plan de fábrica. */
+  chart: z.array(
+    z.object({
+      id: uuid,
+      account: z.enum(LEDGER_ACCOUNTS),
+      main: z.boolean(),
+      number: z.string(),
+      name: z.string(),
+      active: z.boolean(),
+    }),
+  ),
+  /** Debe y haber de cada cuenta por mes, de todo el libro diario. */
+  books: z.array(
+    z.object({
+      month: z.string(),
+      account: z.enum(LEDGER_ACCOUNTS),
+      subaccountId: nullableId,
+      currency,
+      debit: z.string(),
+      credit: z.string(),
+    }),
+  ),
   rate: z.object({ on: z.string(), arsPerUsd: z.string(), source: z.string() }).nullable(),
   /** Ventas de hacienda que ya salieron y no tienen comprobante. */
   unbilled: z.array(
@@ -620,6 +731,7 @@ export const journalSchema = z.object({
   occurredOn: z.string(),
   summary: z.string(),
   account: z.enum(LEDGER_ACCOUNTS),
+  subaccountId: nullableId,
   detail: z.string().nullable(),
   currency,
   amount: z.string(),
@@ -636,7 +748,15 @@ export const taxBillSchema = z.object({
   currency,
   net: z.string(),
   vat: z.string(),
+  /** Todo lo que no es neto ni IVA, con las percepciones adentro. */
   other: z.string(),
+  perceptions: z.array(
+    z.object({
+      tax: z.enum(PERCEPTIONS),
+      jurisdiction: z.string().nullable(),
+      amount: z.string(),
+    }),
+  ),
   total: z.string(),
 });
 export type TaxBill = z.infer<typeof taxBillSchema>;
@@ -672,20 +792,31 @@ export function addCosts(...list: Cost[]): Cost {
 }
 /**
  * Posición de IVA de cada empresa y moneda: débito de las ventas menos crédito de las compras.
- * No es la declaración jurada: faltan saldos anteriores, retenciones, percepciones y prorrateos.
+ * No es la declaración jurada: faltan saldos anteriores y prorrateos.
  */
-export function vatPosition(rows: readonly Finance['vat'][number][], from: string, to = from) {
+export function vatPosition(
+  rows: readonly Finance['vat'][number][],
+  from: string,
+  to = from,
+  taxes: Finance['taxes'] = [],
+) {
   const inside = rows.filter((r) => r.month >= from && r.month <= to);
   return [...Map.groupBy(inside, (r) => `${r.companyId} ${r.currency}`).values()].map((list) => {
     const of = (d: Direction) => sumMoney(list.filter((r) => r.direction === d).map((r) => r.vat));
     const [debit, credit] = [of('sale'), of('purchase')];
+    const { companyId, currency } = list[0]!;
+    const balance = addMoney(debit, negate(credit));
+    const prepaid = sufferedOf(taxes, { tax: 'vat', companyId, currency, from, to });
     return {
       companyId: list[0]!.companyId,
       company: list[0]!.company,
       currency: list[0]!.currency,
       debit,
       credit,
-      balance: addMoney(debit, negate(credit)),
+      balance,
+      /** Percepciones y retenciones de IVA que nos hicieron, y lo que queda al tomarlas a cuenta. */
+      prepaid,
+      net: addMoney(balance, negate(prepaid)),
       rows: DIRECTIONS.toReversed().flatMap((direction) =>
         VAT_RATES.toReversed().flatMap((rate) => {
           const same = list.filter(
@@ -708,3 +839,22 @@ export function vatPosition(rows: readonly Finance['vat'][number][], from: strin
 }
 export const pendingOf = (l: { quantity: string; received: string }) =>
   String(Math.max(0, Math.round((Number(l.quantity) - Number(l.received)) * 1000) / 1000));
+
+/** Lo que nos percibieron y retuvieron de un impuesto: se toma a cuenta de lo que haya que pagar. */
+export const sufferedOf = (
+  taxes: Finance['taxes'],
+  of: { tax: Withholding; companyId: string; currency: Currency; from: string; to: string },
+) =>
+  sumMoney(
+    taxes
+      .filter(
+        (x) =>
+          x.suffered &&
+          x.tax === of.tax &&
+          x.companyId === of.companyId &&
+          x.currency === of.currency &&
+          x.month >= of.from &&
+          x.month <= of.to,
+      )
+      .map((x) => x.amount),
+  );

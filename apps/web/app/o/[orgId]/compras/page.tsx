@@ -1,12 +1,12 @@
 'use client';
 import {
+  accountTitle,
   formatDate,
   formatTons,
   formatHeads,
   formatMoney,
   formatQuantity,
   isPaid,
-  LEDGER,
   owed,
   pendingOf,
   toCents,
@@ -105,7 +105,8 @@ export default function Trade() {
               <h3>{partner(b.partnerId)}</h3>
               <p className="small soft">
                 {b.number ? `${b.number}, ` : ''}
-                {formatDate(b.issuedOn)}. {b.lines.map((l) => LEDGER[l.account].name).join(', ')}
+                {formatDate(b.issuedOn)}.{' '}
+                {b.lines.map((l) => accountTitle(data.finance?.chart ?? [], l)).join(', ')}
               </p>
               <p className="num">
                 <strong>{formatMoney(b.total, b.currency)}</strong>

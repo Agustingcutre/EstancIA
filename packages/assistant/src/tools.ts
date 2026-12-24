@@ -24,6 +24,7 @@ import {
   type Tool,
   type Weight,
 } from '@estancia/domain';
+import { ACCOUNTING_TOOLS, detectAccounting } from './accounting.ts';
 import { COST_TOOLS, detectCosts } from './costs.ts';
 import { CHUTE_TOOLS, detectChute } from './chute.ts';
 import type { AssistantContext } from './context.ts';
@@ -163,6 +164,7 @@ export function interpretTool(
   const plain = normalize(raw);
   const fresh =
     detectChute(plain, raw, ctx) ??
+    detectAccounting(new Said(raw, plain, ctx), ctx) ??
     detectContracts(new Said(raw, plain, ctx), ctx) ??
     detectDocuments(new Said(raw, plain, ctx)) ??
     detectSales(new Said(raw, plain, ctx), ctx) ??
@@ -1379,6 +1381,7 @@ const TOOLS_BY_INTENT: Record<
   ...MONEY_TOOLS,
   ...QUOTE_TOOLS,
   ...TREASURY_TOOLS,
+  ...ACCOUNTING_TOOLS,
   ...COST_TOOLS,
   ...STORAGE_TOOLS,
   ...GRAIN_TOOLS,

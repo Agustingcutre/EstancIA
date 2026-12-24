@@ -1,4 +1,6 @@
 import {
+  accountTitle,
+  perceptionName,
   addMonths,
   CHEQUE_STATE_LABELS,
   CURRENCIES,
@@ -6,7 +8,6 @@ import {
   formatDate,
   formatMoney,
   isPaid,
-  LEDGER,
   monthName,
   monthsIn,
   owed,
@@ -33,6 +34,25 @@ const note = (v: Values) => (v.note ? { note: v.note } : {});
 const isAmount = (v: string) => moneySchema.safeParse(v).success;
 /** Cuántos meses hacia atrás se ofrecen para cerrar. */
 const CLOSABLE = 24;
+
+/** Las percepciones de una factura que todavía se pueden devolver. */
+const backable = (b?: Bill) => (b?.perceptions ?? []).filter((p) => toCents(p.left) > 0n);
+/** Los tributos que se cargaron sin discriminar. */
+const loose = (b: Bill) => addMoney(b.other, ...b.perceptions.map((p) => negate(p.amount)));
+const backOf = (v: Values, b?: Bill) => {
+  const perceptions = backable(b).flatMap((p, i) =>
+    v[`p_${i}`]
+      ? [
+          {
+            tax: p.tax,
+            ...(p.jurisdiction ? { jurisdiction: p.jurisdiction } : {}),
+            amount: decimal(v[`p_${i}`]),
+          },
+        ]
+      : [],
+  );
+  return perceptions.length > 0 ? { perceptions } : {};
+};
 
 /** Pagos, saldos a favor, cheques, impuestos y cierres. */
 export function treasurySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }) {
@@ -248,7 +268,7 @@ export function treasurySpecs({ data, farm }: { data: Snapshot; farm: Farm | nul
       return {
         title: 'Cargar una nota de crédito',
         submit: 'Guardar nota',
-        more: 'Número y otros tributos',
+        more: 'Número y percepciones',
         intro:
           'Corrige una factura sin tocarla. Baja lo que se debe, el IVA y el costo; si ya estaba paga, la diferencia queda como saldo a favor.',
         initial: { date: today },
@@ -263,7 +283,7 @@ export function treasurySpecs({ data, farm }: { data: Snapshot; farm: Farm | nul
             },
             ...creditable(b).map((l, i, list): Field => ({
               name: `net_${l.id}`,
-              label: `${l.description ?? LEDGER[l.account].name}: neto a descontar`,
+              label: `${l.description ?? accountTitle(finance?.chart ?? [], l)}: neto a descontar`,
               type: 'decimal',
               optional: list.length > 1,
               hint: `Hasta ${formatMoney(l.left, b!.currency)}, ${Number(l.vatRate) === 0 ? 'sin IVA' : `más IVA del ${String(Number(l.vatRate)).replace('.', ',')} %`}`,
@@ -271,10 +291,18 @@ export function treasurySpecs({ data, farm }: { data: Snapshot; farm: Farm | nul
             { name: 'reason', label: 'Motivo' },
             { ...DATE, half: false, min: b?.issuedOn },
             { name: 'number', label: 'Número', optional: true, more: true },
-            b && toCents(b.other) > 0n
+            ...backable(b).map((p, i): Field => ({
+              name: `p_${i}`,
+              label: `Percepción de ${perceptionName(p)} que devuelve`,
+              type: 'decimal',
+              optional: true,
+              more: true,
+              hint: `Hasta ${formatMoney(p.left, b!.currency)}`,
+            })),
+            b && toCents(loose(b)) > 0n
               ? {
                   name: 'other',
-                  label: 'Percepciones y otros tributos que devuelve',
+                  label: 'Otros tributos que devuelve',
                   type: 'decimal',
                   optional: true,
                   more: true,
@@ -285,6 +313,7 @@ export function treasurySpecs({ data, farm }: { data: Snapshot; farm: Farm | nul
         build: (v) => ({
           type: 'bill.credit',
           payload: {
+            ...backOf(v, all.find((b) => b.id === v.bill) ?? all[0]),
             billId: v.bill,
             issuedOn: v.date,
             reason: v.reason,

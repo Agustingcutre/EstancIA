@@ -26,6 +26,7 @@ import {
   type PendingLine,
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
+import { checkPerceptionsBack, savePerceptions } from './accounting.ts';
 import * as t from '../schema.ts';
 import { addTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
@@ -602,12 +603,13 @@ export async function recordCreditNote(run: Run, p: Payload<'bill.credit'>): Pro
       quantity: line.orderLineId && whole ? billed.toFixed(3) : (l.quantity ?? null),
     };
   });
-  const otherLeft = addMoney(b.other, ...earlier.map((n) => negate(n.other)));
-  if (p.otherTaxes && toCents(p.otherTaxes) > toCents(otherLeft))
-    throw refuse(
-      `De los otros tributos de esa factura quedan ${formatMoney(otherLeft, b.currency)}`,
-    );
-  const totals = billTotals(lines, p.otherTaxes);
+  await checkPerceptionsBack(
+    ctx,
+    b,
+    earlier.map((n) => n.other),
+    p,
+  );
+  const totals = billTotals(lines, p.otherTaxes, p.perceptions);
   const rest = owed({ total: b.total, paid: await paidOn(ctx, b.id) });
   const applied = toCents(totals.total) > toCents(rest) ? rest : totals.total;
   const excess = addMoney(totals.total, negate(applied));
@@ -627,6 +629,7 @@ export async function recordCreditNote(run: Run, p: Payload<'bill.credit'>): Pro
     })
     .returning({ id: t.creditNote.id });
   const noteId = note!.id;
+  await savePerceptions(ctx, b, p.perceptions, noteId);
   await ctx.tx.insert(t.creditNoteLine).values(
     lines.map((l) => ({
       orgId: ctx.orgId,
@@ -655,6 +658,7 @@ export async function recordCreditNote(run: Run, p: Payload<'bill.credit'>): Pro
     ...lines.map((l) => ({
       ...common,
       account: l.line.account,
+      subaccountId: l.line.subaccountId ?? undefined,
       amount: sign(l.net),
       herdId: l.line.herdId ?? undefined,
       cropId: l.line.cropId ?? undefined,

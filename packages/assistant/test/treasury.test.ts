@@ -27,10 +27,12 @@ const bill = (extra: Partial<Bill>): Bill => ({
   total: '121000.00',
   paid: '0.00',
   credited: '0.00',
+  perceptions: [],
   lines: [
     {
       id: LINE,
       account: 'freight',
+      subaccountId: null,
       description: null,
       net: '100000.00',
       credited: '0.00',
@@ -112,6 +114,9 @@ const finance: Finance = {
   closedThrough: null,
   results: [],
   vat: [],
+  taxes: [],
+  chart: [],
+  books: [],
   rate: null,
   unbilled: [],
   unbilledHauls: [],

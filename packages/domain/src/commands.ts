@@ -1,4 +1,10 @@
 import { paddockImportSchema } from './plan.ts';
+import {
+  chartAddSchema,
+  chartCloseSchema,
+  chartNameSchema,
+  journalEntrySchema,
+} from './accounting.ts';
 import { grainTestSchema, saleFixSchema } from './contracts.ts';
 import {
   feedRecordSchema,
@@ -248,6 +254,10 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('tax.pay', taxPaySchema),
   command('bank.reconcile', bankReconcileSchema),
   command('period.close', periodCloseSchema),
+  command('chart.add', chartAddSchema),
+  command('chart.name', chartNameSchema),
+  command('chart.close', chartCloseSchema),
+  command('journal.entry', journalEntrySchema),
   command('expense.record', expenseRecordSchema),
   command('money.transfer', moneyTransferSchema),
   command('fx.record', fxRecordSchema),
@@ -356,6 +366,10 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'tax.pay': 'finance.write',
   'bank.reconcile': 'finance.write',
   'period.close': 'finance.write',
+  'chart.add': 'finance.write',
+  'chart.name': 'finance.write',
+  'chart.close': 'finance.write',
+  'journal.entry': 'finance.write',
   'expense.record': 'finance.write',
   'money.transfer': 'finance.write',
   'fx.record': 'finance.write',

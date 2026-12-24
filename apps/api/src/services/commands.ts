@@ -29,6 +29,7 @@ import { recordRain } from './rain.ts';
 import * as reproduction from './reproduction.ts';
 import * as quotes from './quotes.ts';
 import { importPaddocks } from './organization.ts';
+import * as accounting from './accounting.ts';
 import * as contracts from './contracts.ts';
 import * as sales from './sales.ts';
 import * as stock from './stock.ts';
@@ -130,6 +131,10 @@ const HANDLERS: Handlers = {
   'tax.pay': treasury.payTax,
   'bank.reconcile': treasury.reconcile,
   'period.close': treasury.closePeriod,
+  'chart.add': accounting.addSubaccount,
+  'chart.name': accounting.nameAccount,
+  'chart.close': accounting.closeSubaccount,
+  'journal.entry': accounting.recordEntry,
   'expense.record': finance.recordExpense,
   'money.transfer': finance.transferMoney,
   'fx.record': finance.recordRate,

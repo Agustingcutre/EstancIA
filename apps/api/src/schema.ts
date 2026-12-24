@@ -18,6 +18,8 @@ import {
   MOVEMENT_REASONS,
   ROLES,
   UNITS,
+  JURISDICTIONS,
+  PERCEPTIONS,
   WITHHOLDINGS,
   type Activity,
   type Behavior,
@@ -847,6 +849,7 @@ export const billLine = app.table('bill_line', {
   kilos: numeric('kilos'),
   herdId: uuid('herd_id'),
   cropId: uuid('crop_id'),
+  subaccountId: uuid('subaccount_id'),
 });
 export const payment = app.table('payment', {
   id: id(),
@@ -980,6 +983,28 @@ export const journalLine = app.table('journal_line', {
   farmId: uuid('farm_id'),
   herdId: uuid('herd_id'),
   cropId: uuid('crop_id'),
+  subaccountId: uuid('subaccount_id'),
+});
+export const chartAccount = app.table('chart_account', {
+  id: id(),
+  orgId: orgId(),
+  account: text('account').$type<LedgerAccount>().notNull(),
+  main: boolean('main').notNull(),
+  number: text('number').notNull(),
+  name: text('name').notNull(),
+  active: boolean('active').notNull().default(true),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const perception = app.table('perception', {
+  id: id(),
+  orgId: orgId(),
+  billId: uuid('bill_id').notNull(),
+  noteId: uuid('note_id'),
+  currency: currencyOf(),
+  tax: text('tax', { enum: PERCEPTIONS }).notNull(),
+  jurisdiction: text('jurisdiction', { enum: JURISDICTIONS }),
+  amount: money('amount').notNull(),
 });
 
 const seq = () => bigint('seq', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();

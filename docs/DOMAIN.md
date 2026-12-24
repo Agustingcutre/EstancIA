@@ -119,6 +119,8 @@ El grano:
 
 ### Pastoreo y corrales
 
+Cada asiento lleva la cuenta del sistema y, si la hay, una subcuenta propia de esa misma cuenta. La base impide mezclarlas. Las percepciones se guardan por impuesto y provincia, y una nota de crédito no devuelve más de lo percibido.
+
 Un plano se importa en un solo hecho: crea potreros o les cambia el contorno, y la superficie la calcula la base. Los contornos que se cruzan se rechazan con su nombre.
 
 El pasto disponible sale de la última medición del potrero: lo medido menos lo que se quiere dejar, por la superficie, menos lo que comió la hacienda presente cada día desde entonces. Si falta un dato se nombra cuál; nunca se supone.

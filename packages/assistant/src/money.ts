@@ -1,4 +1,10 @@
 import {
+  accountTitle,
+  chartEntries,
+  JURISDICTIONS,
+  perceptionName,
+  type Perception,
+  type PerceptionInput,
   addCosts,
   addDays,
   billTotals,
@@ -13,7 +19,6 @@ import {
   INCOMES,
   isPaid,
   isWholeUnit,
-  LEDGER,
   lineTotal,
   netFrom,
   owed,
@@ -111,11 +116,59 @@ const WORDS: readonly (readonly [RegExp, LedgerAccount])[] = [
   ],
   [/\b(hacienda|terner\w+|novill\w+|vacas?|vaquillonas?|toros?)\b/, 'cattle_purchase'],
 ];
-const accountIn = (said: Said, pool: readonly LedgerAccount[]) =>
-  pick(
+/** El concepto dicho: primero los nombres y subcuentas propios, después las palabras de todos los días. */
+function conceptSaid(said: Said, s: Slots, pool: readonly LedgerAccount[], ctx: AssistantContext) {
+  const [named] = pick(
     said.text,
-    pool.map((id) => ({ id, name: LEDGER[id].name })),
-  )[0]?.id ?? WORDS.find(([re, a]) => pool.includes(a) && re.test(said.plain))?.[1];
+    chartEntries(ctx.data.finance?.chart ?? []).flatMap((e) =>
+      e.active && pool.includes(e.account) ? [{ ...e, id: e.subaccountId ?? e.account }] : [],
+    ),
+  );
+  const account =
+    named?.account ?? WORDS.find(([re, a]) => pool.includes(a) && re.test(said.plain))?.[1];
+  if (!account) return;
+  s.concept = account;
+  if (named?.subaccountId) s.sub = named.subaccountId;
+}
+const conceptOf = (s: Slots) => ({
+  account: s.concept as LedgerAccount,
+  ...(s.sub ? { subaccountId: s.sub } : {}),
+});
+const conceptName = (s: Slots, ctx: AssistantContext) =>
+  accountTitle(ctx.data.finance?.chart ?? [], conceptOf(s));
+
+const PROVINCES = JURISDICTIONS.map((name) => ({ name, said: normalize(name) }));
+const PERCEIVED: Record<string, Perception> = {
+  iva: 'vat',
+  'ingresos brutos': 'gross_income',
+  iibb: 'gross_income',
+  ganancias: 'income',
+};
+const TAX = '(iva|ingresos brutos|iibb|ganancias)';
+const PLACE = `(?: (?:de |en )?(${[...PROVINCES]
+  .sort((a, b) => b.said.length - a.said.length)
+  .map((p) => p.said)
+  .join('|')}))?`;
+const SUM = '(\\d+(?:\\.\\d+)?)(?: pesos| dolares)?';
+const PERCEPTION = new RegExp(
+  `(?: (?:y|mas|con))?(?: (?:un|una|el|la))? percepcion(?:es)?(?: (?:de|por))? ${TAX}${PLACE}(?: (?:de|por))? \\$? ?${SUM}|(?: (?:y|mas|con))? ${SUM} de percepcion(?:es)?(?: (?:de|por))? ${TAX}${PLACE}`,
+  'g',
+);
+/** Las percepciones dichas, y la frase sin ellas para no confundir sus importes. */
+function perceptionsSaid(plain: string) {
+  const list: PerceptionInput[] = [];
+  const rest = ` ${plain}`.replace(PERCEPTION, (_, t1, p1, a1, a2, t2, p2) => {
+    const tax = PERCEIVED[(t1 ?? t2) as string]!;
+    const place = PROVINCES.find((p) => p.said === (p1 ?? p2))?.name;
+    list.push({
+      tax,
+      amount: Number(a1 ?? a2).toFixed(2),
+      ...(tax === 'gross_income' && place ? { jurisdiction: place } : {}),
+    });
+    return ' ';
+  });
+  return { list, rest: rest.trim() };
+}
 
 const BILL = /\b(facturas?|facturamos|facture)\b/;
 export const PAID =
@@ -535,7 +588,14 @@ function bill(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
     else if (/\b(no|sin)\b/.test(said.plain)) s.due = 'none';
     else throw ask('due', '¿Qué día vence?', ['Sin vencimiento']);
   }
-  const { plain } = said;
+  // Las percepciones se sacan antes: traen su propio importe y nombran impuestos.
+  const perceived = perceptionsSaid(digitizeMoney(said.plain));
+  if (perceived.list.length > 0) s.perceptions = JSON.stringify(perceived.list);
+  else if (/\bpercep\w*\b/.test(said.plain) && !said.asking)
+    throw decline(
+      'No entendí la percepción. Decime por ejemplo "con percepción de IVA de 2000" o "percepción de Ingresos Brutos de Buenos Aires de 1500". No guardé nada.',
+    );
+  const plain = perceived.list.length > 0 ? perceived.rest : said.plain;
   if (!s.direction)
     s.direction = /\b(facturamos|facture|factura (de venta|a)|vendimos|venta)\b/.test(plain)
       ? 'sale'
@@ -563,20 +623,22 @@ function bill(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   if (!s.currency) throw ask('currency', '¿En pesos o en dólares?', ['Pesos', 'Dólares']);
   const pool = sale ? INCOMES : EXPENSES;
   if (!s.concept || said.asking === 'concept') {
-    const a = sale
-      ? /\b(terner\w+|novill\w+|vacas?|vaquillonas?|toros?|hacienda)\b/.test(plain)
-        ? 'cattle_sale'
-        : /\b(soja|maiz|trigo|girasol|sorgo|cebada|granos?)\b/.test(plain)
-          ? 'grain_sale'
-          : accountIn(said, pool)
-      : accountIn(said, pool);
+    conceptSaid(said, s, pool, ctx);
+    const a =
+      sale && !s.sub
+        ? /\b(terner\w+|novill\w+|vacas?|vaquillonas?|toros?|hacienda)\b/.test(plain)
+          ? 'cattle_sale'
+          : /\b(soja|maiz|trigo|girasol|sorgo|cebada|granos?)\b/.test(plain)
+            ? 'grain_sale'
+            : undefined
+        : undefined;
     if (a) s.concept = a;
   }
   if (!s.concept)
     throw ask(
       'concept',
       '¿Qué se facturó?',
-      pool.map((a) => LEDGER[a].name),
+      pool.map((a) => accountTitle(ctx.data.finance!.chart, { account: a })),
     );
   // En la respuesta a otra pregunta no se busca una alícuota.
   vatSaid(!said.asking || said.asking === 'vat' ? plain : '', said.asking === 'vat', s);
@@ -584,7 +646,8 @@ function bill(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   const vatRate = s.vat as VatRate;
   const net = s.included === '1' ? netFrom(s.amount, vatRate) : s.amount;
   const currency = s.currency as Currency;
-  const totals = billTotals([{ net, vatRate }]);
+  const perceptions: PerceptionInput[] = s.perceptions ? JSON.parse(s.perceptions) : [];
+  const totals = billTotals([{ net, vatRate }], '0', perceptions);
   const dueOn = s.due === 'none' ? undefined : s.due;
   const money = (v: string) => formatMoney(v, currency);
   return operation(
@@ -598,10 +661,11 @@ function bill(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
         ...(s.number ? { number: s.number } : {}),
         ...(dueOn ? { dueOn } : {}),
         currency,
-        lines: [{ account: s.concept as LedgerAccount, net, vatRate }],
+        ...(perceptions.length > 0 ? { perceptions } : {}),
+        lines: [{ ...conceptOf(s), net, vatRate }],
       },
     },
-    `Factura ${sale ? 'a' : 'de'} ${partner.name}${s.number ? `, ${s.number}` : ''}: ${LEDGER[s.concept as LedgerAccount].name}, neto ${money(net)}${vatRate === '0' ? ', sin IVA' : `, IVA ${money(totals.vat)}`}, total ${money(totals.total)}, con fecha de hoy, ${dueOn ? `vence el ${formatDate(dueOn)}` : 'sin vencimiento'}`,
+    `Factura ${sale ? 'a' : 'de'} ${partner.name}${s.number ? `, ${s.number}` : ''}: ${conceptName(s, ctx)}, neto ${money(net)}${vatRate === '0' ? ', sin IVA' : `, IVA ${money(totals.vat)}`}${perceptions.map((p) => `, percepción de ${perceptionName(p)} ${money(p.amount)}`).join('')}, total ${money(totals.total)}, con fecha de hoy, ${dueOn ? `vence el ${formatDate(dueOn)}` : 'sin vencimiento'}`,
     [
       'Si es de un pedido o de una salida de hacienda, cargala desde Compras y ventas para que queden vinculados.',
     ],
@@ -741,8 +805,7 @@ function spend(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   said.date(s, 'expense.record');
   if (!said.asking || said.asking === 'amount') amountSaid(said, s, '¿Cuánto se gastó?');
   if (!s.concept || said.asking === 'concept') {
-    const a = accountIn(said, EXPENSES);
-    if (a) s.concept = a;
+    conceptSaid(said, s, EXPENSES, ctx);
   }
   if (!said.asking) {
     centerSaid(said, s, ctx);
@@ -756,8 +819,8 @@ function spend(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
     throw ask(
       'concept',
       '¿Qué tipo de gasto es?',
-      ['fuel', 'machinery', 'supplies', 'freight', 'services', 'other_expense'].map(
-        (a) => LEDGER[a as LedgerAccount].name,
+      ['fuel', 'machinery', 'supplies', 'freight', 'services', 'other_expense'].map((a) =>
+        accountTitle(f.chart, { account: a as LedgerAccount }),
       ),
     );
   const account = accountSaid(
@@ -766,8 +829,7 @@ function spend(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
     f.accounts.filter((a) => !s.currency || a.currency === s.currency),
     '¿De qué caja o banco salió?',
   );
-  const category = s.concept as LedgerAccount;
-  const words = s.what ?? LEDGER[category].name;
+  const words = s.what ?? conceptName(s, ctx);
   const description = words[0]!.toUpperCase() + words.slice(1);
   const occurredOn = when(s, ctx);
   return operation(
@@ -776,14 +838,15 @@ function spend(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
       payload: {
         farmId: ctx.data.farmId,
         accountId: account.id,
-        category,
+        category: s.concept as LedgerAccount,
+        ...(s.sub ? { subaccountId: s.sub } : {}),
         amount: s.amount!,
         occurredOn,
         description,
         ...center(s),
       },
     },
-    `Gasto: ${description}, ${formatMoney(s.amount!, account.currency)} (${LEDGER[category].name})${centerName(s, ctx)}, desde ${account.name}, ${formatDate(occurredOn)}`,
+    `Gasto: ${description}, ${formatMoney(s.amount!, account.currency)} (${conceptName(s, ctx)})${centerName(s, ctx)}, desde ${account.name}, ${formatDate(occurredOn)}`,
   );
 }
 
@@ -944,7 +1007,7 @@ function query(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   if (/\biva\b/.test(asked)) {
     const month = ctx.today.slice(0, 7);
     const p = periodSaid(asked, ctx.today) ?? { from: month, to: month, name: 'este mes' };
-    const list = vatPosition(f.vat, p.from, p.to);
+    const list = vatPosition(f.vat, p.from, p.to, f.taxes);
     if (list.length === 0) return answer(`No hay facturas cargadas ${p.name}, así que no hay IVA.`);
     const many = new Set(list.map((x) => x.companyId)).size > 1;
     const said = list.map((x) => {
@@ -956,10 +1019,10 @@ function query(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
           : n < 0n
             ? `da ${m(negate(x.balance))} a favor`
             : 'da cero';
-      return `${many ? `${x.company}: ` : ''}débito ${m(x.debit)} por ventas, menos crédito ${m(x.credit)} por compras, ${end}`;
+      return `${many ? `${x.company}: ` : ''}débito ${m(x.debit)} por ventas, menos crédito ${m(x.credit)} por compras, ${end}${toCents(x.prepaid) === 0n ? '' : `. A cuenta hay ${m(x.prepaid)} de percepciones y retenciones de IVA: ${toCents(x.net) < 0n ? `queda ${m(negate(x.net))} a favor` : `queda ${m(x.net)} a pagar`}`}`;
     });
     return answer(
-      `IVA ${p.name}, según las facturas cargadas: ${said.join('. ')}. No es la declaración: no cuenta saldos anteriores, retenciones ni percepciones. Revisalo con tu contador.`,
+      `IVA ${p.name}, según las facturas cargadas: ${said.join('. ')}. No es la declaración: no cuenta saldos anteriores. Revisalo con tu contador.`,
     );
   }
   if (/\b(deb(emos|o|en|e)|adeud\w*|deudas?|(por|que) cobrar|(por|que) pagar)\b/.test(asked)) {
@@ -1070,7 +1133,7 @@ function query(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   const what = herd
     ? ` imputado a ${herd.name}`
     : only && !sales && !result
-      ? ` en ${LEDGER[only].name.toLowerCase()}`
+      ? ` en ${accountTitle(f.chart, { account: only }).toLowerCase()}`
       : '';
   const basis = 'Cuento facturas y gastos cargados, sin IVA; no lo efectivamente pagado o cobrado';
   if (result) {
@@ -1084,7 +1147,7 @@ function query(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
       `No hay ${sales ? 'ventas facturadas' : 'gastos'}${what} ${period.name} en ${ctx.farmName}, según lo cargado.${herd && !sales ? ' El alimento y la sanidad que se usaron no figuran acá: se cargan por cantidad.' : ''}`,
     );
   const by = [...Map.groupBy(rows, (r) => r.account)]
-    .map(([a, list]) => `${LEDGER[a].name}, ${saidTotals(list)}`)
+    .map(([a, list]) => `${accountTitle(f.chart, { account: a })}, ${saidTotals(list)}`)
     .slice(0, 6);
   return answer(
     `${sales ? 'Ventas facturadas' : 'Gastos'}${what} ${period.name}: ${saidTotals(rows)}${by.length > 1 ? `. ${by.join('; ')}` : ''}. ${basis}.`,

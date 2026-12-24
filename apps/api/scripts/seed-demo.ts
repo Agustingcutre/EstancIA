@@ -717,6 +717,38 @@ if (me.organizations.some((o) => o.isDemo)) {
       occurredOn: on(days),
       description,
     });
+  const diesel = await send('chart.add', { account: 'fuel', number: '5.6.1', name: 'Gasoil' });
+  await send('bill.record', {
+    farmId,
+    direction: 'purchase',
+    partnerId: supplier,
+    number: 'DEMO-0009',
+    issuedOn: on(-3),
+    dueOn: on(20),
+    currency: 'ARS',
+    perceptions: [
+      { tax: 'vat', amount: '27000' },
+      { tax: 'gross_income', jurisdiction: 'Buenos Aires', amount: '13500' },
+    ],
+    lines: [
+      {
+        account: 'fuel',
+        subaccountId: diesel,
+        description: 'Gasoil demo',
+        net: '900000',
+        vatRate: '21',
+      },
+    ],
+  });
+  await send('journal.entry', {
+    occurredOn: on(-1),
+    currency: 'ARS',
+    description: 'Ajuste demo del contador',
+    lines: [
+      { account: 'taxes', side: 'debit', amount: '13500' },
+      { account: 'other_taxes', side: 'credit', amount: '13500' },
+    ],
+  });
   await send('stock.transfer', {
     itemId: alfalfa,
     fromWarehouseId: north,
