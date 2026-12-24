@@ -1,3 +1,4 @@
+import { grainTestSchema, saleFixSchema } from './contracts.ts';
 import {
   feedRecordSchema,
   paddockConfigureSchema,
@@ -226,6 +227,8 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('account.open', accountOpenSchema),
   command('sale.reserve', saleReserveSchema),
   command('sale.close', saleCloseSchema),
+  command('sale.fix', saleFixSchema),
+  command('grain.test', grainTestSchema),
   command('haul.plan', haulPlanSchema),
   command('haul.arrive', haulArriveSchema),
   command('haul.cancel', haulCancelSchema),
@@ -280,6 +283,8 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'cattle.exit': 'cattle.write',
   'sale.reserve': 'sale.write',
   'sale.close': 'sale.write',
+  'sale.fix': 'sale.write',
+  'grain.test': 'stock.consume',
   'haul.plan': 'sale.write',
   'haul.cancel': 'sale.write',
   // Quien recorre despacha y puede anotar lo que pesó en destino.

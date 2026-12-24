@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { HAUL_LABELS, relativeDay } from '@estancia/domain';
+import { contractPending, contractState, HAUL_LABELS, relativeDay } from '@estancia/domain';
 import {
   fromReservation,
   haulFacts,
@@ -15,7 +15,7 @@ export function SalesScreen({ act }: { act: Act }) {
   const { data, farm, allowed, today } = useFarm();
   if (!allowed('stock.read')) return <Notice>Tu rol no incluye las ventas.</Notice>;
   const write = allowed('sale.write');
-  const open = data.reservations.filter((r) => r.farmId === farm.id && r.status === 'open');
+  const open = data.reservations.filter((r) => r.farmId === farm.id && contractPending(r));
   const own = data.hauls.filter((h) => h.farmId === farm.id && h.status !== 'cancelled');
   const hauls = [
     ...own.filter((h) => h.status === 'loaded'),
@@ -40,53 +40,64 @@ export function SalesScreen({ act }: { act: Act }) {
           frigorífico».
         </Text>
       )}
-      {open.map((r) => (
-        <View key={r.id} style={[s.line, { gap: 6 }]}>
-          <Text style={s.label}>{reservationName(r, data)}</Text>
-          {reservationFacts(r).map((x) => (
-            <Text key={x} style={s.soft}>
-              {x}
-            </Text>
-          ))}
-          {r.deliverOn && (
-            <View style={s.row}>
-              <Tag tone={r.deliverOn < today ? 'error' : 'plain'}>
-                {`${r.deliverOn < today ? 'Entrega atrasada: era' : 'Entrega'} ${relativeDay(r.deliverOn, today)}`}
-              </Tag>
+      {open.map((r) => {
+        const toFix = r.pricing === 'open' && contractState(r).toFix > 0;
+        const active = r.status === 'open';
+        return (
+          <View key={r.id} style={[s.line, { gap: 6 }]}>
+            <Text style={s.label}>{reservationName(r, data)}</Text>
+            {reservationFacts(r).map((x) => (
+              <Text key={x} style={s.soft}>
+                {x}
+              </Text>
+            ))}
+            {active && r.deliverOn && (
+              <View style={s.row}>
+                <Tag tone={r.deliverOn < today ? 'error' : 'plain'}>
+                  {`${r.deliverOn < today ? 'Entrega atrasada: era' : 'Entrega'} ${relativeDay(r.deliverOn, today)}`}
+                </Tag>
+              </View>
+            )}
+            <View style={[s.row, { marginLeft: -8 }]}>
+              {toFix && write && (
+                <Button
+                  plain
+                  title="Fijar precio"
+                  onPress={() => act('saleFix', { reservation: r.id })}
+                />
+              )}
+              {active && allowed(r.kind === 'cattle' ? 'cattle.write' : 'stock.consume') && (
+                <Button
+                  plain
+                  title="Entregar"
+                  onPress={() =>
+                    act(r.kind === 'cattle' ? 'exit' : 'grainDeliver', fromReservation(r, data))
+                  }
+                />
+              )}
+              {active && write && (
+                <Button
+                  plain
+                  title="Programar viaje"
+                  onPress={() => act('haulPlan', { reservation: r.id })}
+                />
+              )}
+              {active && write && (
+                <Button
+                  plain
+                  title="Cerrar"
+                  onPress={() => act('saleClose', { reservation: r.id })}
+                />
+              )}
             </View>
-          )}
-          <View style={[s.row, { marginLeft: -8 }]}>
-            {allowed(r.kind === 'cattle' ? 'cattle.write' : 'stock.consume') && (
-              <Button
-                plain
-                title="Entregar"
-                onPress={() =>
-                  act(r.kind === 'cattle' ? 'exit' : 'grainDeliver', fromReservation(r, data))
-                }
-              />
-            )}
-            {write && (
-              <Button
-                plain
-                title="Programar viaje"
-                onPress={() => act('haulPlan', { reservation: r.id })}
-              />
-            )}
-            {write && (
-              <Button
-                plain
-                title="Cerrar"
-                onPress={() => act('saleClose', { reservation: r.id })}
-              />
-            )}
           </View>
-        </View>
-      ))}
+        );
+      })}
       <Heading>Viajes</Heading>
       {hauls.length === 0 && <Text style={s.body}>No hay viajes pendientes.</Text>}
       {write && <Button title="Programar un viaje" onPress={() => act('haulPlan')} />}
       {hauls.map((h) => {
-        const r = open.find((x) => x.id === h.reservationId);
+        const r = open.find((x) => x.id === h.reservationId && x.status === 'open');
         const cattle = r ? r.kind === 'cattle' : data.cattle.some((c) => c.farmId === farm.id);
         const late = h.status === 'planned' && h.plannedOn < today;
         return (

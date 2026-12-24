@@ -26,6 +26,7 @@ import { listFarming } from './farming.ts';
 import { hidesMoney } from './history.ts';
 import { getEconomics } from './costs.ts';
 import { listQuotes, seesQuotes } from './quotes.ts';
+import { listTests, listTrips } from './contracts.ts';
 import { listHauls, listReservations } from './sales.ts';
 import { getFinance, listOrders, listPartners, seesFinance, stockCosts } from './finance.ts';
 import { listFeeding, listPastures, occupancyByPaddock } from './grazing.ts';
@@ -326,6 +327,8 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     quotes: seesQuotes(ctx) ? await listQuotes(ctx) : null,
     reservations: seesStock ? await listReservations(ctx) : [],
     hauls: seesStock ? await listHauls(ctx) : [],
+    grainTrips: seesStock ? await listTrips(ctx) : [],
+    grainTests: seesStock ? await listTests(ctx) : [],
     finance: costs && (await getFinance(ctx, costs)),
     economics: costs && (await getEconomics(ctx, costs)),
     documents: await listDocuments(ctx),

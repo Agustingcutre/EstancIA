@@ -6,7 +6,7 @@
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 693 de 693, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test`                                        | 720 de 720, con PostgreSQL 16 y PostGIS 3.4                       |
 | `pnpm test:e2e`                                    | 36 de 36 en Chromium: 22 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
@@ -54,7 +54,7 @@ No quedan fallas graves conocidas abiertas.
 - No hay pantalla para sumar una segunda empresa a la organización.
 - Los costos no se ajustan por inflación. Los precios de referencia y la cotización se cargan a mano.
 - Lo que sale directo del lote, sin pasar por un depósito, figura como ingreso recién cuando se factura a ese cultivo. El grano guardado necesita un precio de referencia: sin él no se muestra margen.
-- Una cosecha se guarda en un solo depósito por registro, y una orden es de un solo lote. No hay contratos de grano ni análisis de calidad.
+- Una cosecha se guarda en un solo depósito por registro, y una orden es de un solo lote. El precio fijado de un contrato no cambia la valorización del grano guardado, que sigue a precio de referencia. La ventana de entrega de un contrato se carga en pantalla; por voz, solo la fecha final. No hay canje por insumos.
 - La primera cosecha de un cultivo cargada sin señal muestra el grano recién al sincronizar.
 - **El valor del grano guardado y del que come la hacienda está por confirmar con Agustín y su contador** (decisiones 41 y 42).
 - El flete de una carga de grano, o de hacienda de varios rodeos, no se reparte solo: se corrige en Costos.
@@ -89,6 +89,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Contratos y calidad de grano. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
+Lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

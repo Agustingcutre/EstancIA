@@ -2,6 +2,7 @@ import {
   formatDate,
   formatQuantity,
   formatTons,
+  netKilos,
   todayIn,
   type Farm,
   type Snapshot,
@@ -131,13 +132,15 @@ export function grainSpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
 
 /** Los viajes sin liquidar de un comprador, juntos por grano o de a uno. */
 export function tripOptions(data: Snapshot, farmId: string, partnerId: string | undefined) {
+  // La merma del análisis ya viene descontada: es lo que se cobra.
+  const net = (x: { eventId: string; kilos: string }) => netKilos(x, data.grainTests);
   const trips = (data.finance?.unbilledGrain ?? []).filter(
     (x) => x.farmId === farmId && (!x.partnerId || x.partnerId === partnerId),
   );
   const out: { value: string; label: string; ids: string[]; kilos: number }[] = [];
   for (const [itemId, list] of Map.groupBy(trips, (x) => x.itemId)) {
     const name = data.items.find((i) => i.id === itemId)?.name ?? 'Grano';
-    const total = list.reduce((n, x) => n + Number(x.kilos), 0);
+    const total = list.reduce((n, x) => n + net(x), 0);
     if (list.length > 1)
       out.push({
         value: `all:${itemId}`,
@@ -148,9 +151,9 @@ export function tripOptions(data: Snapshot, farmId: string, partnerId: string | 
     for (const x of list)
       out.push({
         value: x.eventId,
-        label: `${name}, ${formatTons(x.kilos)} del ${formatDate(x.occurredOn)}${x.waybill ? `, carta de porte ${x.waybill}` : ''}`,
+        label: `${name}, ${formatTons(net(x))} del ${formatDate(x.occurredOn)}${x.waybill ? `, carta de porte ${x.waybill}` : ''}`,
         ids: [x.eventId],
-        kilos: Number(x.kilos),
+        kilos: net(x),
       });
   }
   return out;

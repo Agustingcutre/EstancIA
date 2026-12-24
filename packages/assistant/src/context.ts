@@ -30,6 +30,8 @@ type Collections =
   | 'pastures'
   | 'reservations'
   | 'hauls'
+  | 'grainTrips'
+  | 'grainTests'
   | 'finance'
   | 'economics'
   | 'documents';
@@ -103,6 +105,8 @@ export function contextFrom(
       quotes: s.quotes && local(s.quotes),
       reservations: local(s.reservations),
       hauls: local(s.hauls),
+      grainTrips: local(s.grainTrips),
+      grainTests: local(s.grainTests),
       // Las cuentas son de toda la organización; las facturas, también: se paga desde donde sea.
       finance: s.finance,
       economics: s.economics,

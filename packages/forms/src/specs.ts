@@ -24,6 +24,7 @@ import { costSpecs } from './costs.ts';
 import { moneySpecs } from './money.ts';
 import { treasurySpecs } from './treasury.ts';
 import { leaving, leavingFields, saleSpecs } from './sales.ts';
+import { contractSpecs } from './contracts.ts';
 import { grainSpecs } from './grain.ts';
 import { storageSpecs } from './storage.ts';
 import { penSpecs } from './pens.ts';
@@ -171,6 +172,7 @@ export function specs({
     ...costSpecs({ data, farm }),
     ...storageSpecs({ data, farm }),
     ...grainSpecs({ data, farm }),
+    ...contractSpecs({ data, farm }),
     ...saleSpecs({ data, farm }),
     ...documentSpecs(data, farm, today),
     receive: () => forage('forage.receive'),

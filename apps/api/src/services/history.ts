@@ -20,6 +20,7 @@ import { activeFarm, headsIn, moveAnimals, standing } from './livestock.ts';
 import { checkSwapUndo, syncPlans } from './machinery.ts';
 import { wholeOrg } from './organization.ts';
 import { checkQuoteUndo } from './quotes.ts';
+import { checkContractUndo } from './contracts.ts';
 import { checkSaleUndo } from './sales.ts';
 import { balance } from './stock.ts';
 import { undoAdjustment } from './storage.ts';
@@ -55,6 +56,8 @@ const REVERSIBLE: readonly CommandType[] = [
   'pen.open',
   'pen.close',
   'sale.reserve',
+  'sale.fix',
+  'grain.test',
   'haul.plan',
   'haul.arrive',
   'pasture.measure',
@@ -310,6 +313,7 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
   await checkFinanceUndo(ctx, event);
   await checkSwapUndo(ctx, event);
   await checkSaleUndo(ctx, event);
+  await checkContractUndo(ctx, event);
   await checkQuoteUndo(ctx, event);
 
   const { kind, cropId } = event.payload as { kind?: string; cropId?: string };

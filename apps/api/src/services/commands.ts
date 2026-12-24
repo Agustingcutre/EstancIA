@@ -28,6 +28,7 @@ import * as machinery from './machinery.ts';
 import { recordRain } from './rain.ts';
 import * as reproduction from './reproduction.ts';
 import * as quotes from './quotes.ts';
+import * as contracts from './contracts.ts';
 import * as sales from './sales.ts';
 import * as stock from './stock.ts';
 import * as treasury from './treasury.ts';
@@ -108,6 +109,8 @@ const HANDLERS: Handlers = {
   'item.pack': storage.setPack,
   'sale.reserve': sales.reserveSale,
   'sale.close': sales.closeSale,
+  'sale.fix': contracts.fixSale,
+  'grain.test': contracts.testGrain,
   'haul.plan': sales.planHaul,
   'haul.arrive': sales.arriveHaul,
   'haul.cancel': sales.cancelHaul,

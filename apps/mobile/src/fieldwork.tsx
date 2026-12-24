@@ -36,7 +36,7 @@ import {
   type Finding,
   type Task,
 } from '@estancia/domain';
-import { decimal, pasturePreset } from '@estancia/forms';
+import { decimal, pasturePreset, qualityLine, tripName } from '@estancia/forms';
 import { ZodError } from 'zod';
 import { useSession } from './session';
 import { LowStock, PendingCounts, TaskList, useFarm, type Act } from './screens';
@@ -485,6 +485,7 @@ export function FarmingScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) => 
       ? [{ ...x, item, place }]
       : [];
   });
+  const trips = data.grainTrips.filter((x) => x.farmId === farm.id).slice(0, 4);
   const orders = tasks.flatMap((t) => {
     const plan = data.workPlans.find((p) => p.taskId === t.id);
     return plan ? [{ plan, t }] : [];
@@ -548,6 +549,7 @@ export function FarmingScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) => 
               <View style={{ flex: 1 }}>
                 <Text style={s.label}>{x.item.name}</Text>
                 <Text style={s.soft}>{x.place.name}</Text>
+                {qualityLine(data, x) && <Text style={s.soft}>{qualityLine(data, x)}</Text>}
               </View>
               <Text style={s.label}>{formatTons(x.quantity)}</Text>
             </View>
@@ -556,8 +558,32 @@ export function FarmingScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) => 
             <View style={s.row}>
               <Button title="Entregar grano" onPress={() => act('grainDeliver')} />
               <Button title="Pasar a alimento" onPress={() => act('grainFeed')} />
+              <Button title="Cargar un análisis" onPress={() => act('grainTest')} />
             </View>
           )}
+        </View>
+      )}
+      {trips.length > 0 && allowed('stock.read') && (
+        <View style={{ gap: 12 }}>
+          <Heading>Últimas entregas de grano</Heading>
+          {trips.map((x) => {
+            const quality = qualityLine(data, { deliveryId: x.eventId });
+            return (
+              <View key={x.eventId} style={[s.line, { gap: 6 }]}>
+                <Text style={s.label}>{tripName(x, data)}</Text>
+                <Text style={s.soft}>{quality ?? 'Sin análisis cargado'}</Text>
+                {!quality && allowed('stock.consume') && (
+                  <View style={[s.row, { marginLeft: -8 }]}>
+                    <Button
+                      plain
+                      title="Cargar análisis"
+                      onPress={() => act('grainTest', { sample: x.eventId })}
+                    />
+                  </View>
+                )}
+              </View>
+            );
+          })}
         </View>
       )}
       {campaign && <Heading>{`Campaña ${campaign.name}`}</Heading>}

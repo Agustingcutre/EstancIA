@@ -91,5 +91,6 @@ export {
   reservationFacts,
   reservationName,
 } from './sales.ts';
+export { contractsToFix, qualityLine, tripName } from './contracts.ts';
 export { specs, taskValues, type ActionName } from './specs.ts';
 export { recordFor, taskFacts, taskGroups } from './tasks.ts';

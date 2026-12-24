@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { formatHeads } from './livestock.ts';
 import { CATEGORIES, type Category } from './livestock.ts';
+import { CROPS } from './farming.ts';
 import { formatTons } from './grain.ts';
 import { CURRENCIES, moneySchema } from './money.ts';
 
@@ -19,6 +20,7 @@ const price = z
   .regex(/^\d{1,10}(\.\d{1,4})?$/, 'Escribí un precio, por ejemplo 2500.50')
   .refine((v) => Number(v) > 0, 'El precio tiene que ser mayor que cero');
 
+export const PRICINGS = ['fixed', 'open'] as const;
 /** Un acuerdo de venta. No saca nada del campo ni genera plata: aparta lo prometido. */
 const agreed = {
   farmId: uuid,
@@ -39,8 +41,43 @@ export const saleReserveSchema = z
       category: z.enum(CATEGORIES),
       heads: z.int('Tiene que ser un número entero').min(1).max(100_000),
     }),
-    z.strictObject({ kind: z.literal('grain'), ...agreed, itemId: uuid, kilos }),
+    z.strictObject({
+      kind: z.literal('grain'),
+      ...agreed,
+      /** Un grano ya cosechado, o el cultivo si todavía no se cosechó nunca. */
+      itemId: uuid.optional(),
+      crop: z.enum(CROPS).optional(),
+      kilos,
+      contractNo: z.string().trim().min(1).max(40).optional(),
+      deliverFrom: date.optional(),
+      /** A fijar: el precio se pone después, de una vez o por partes. */
+      pricing: z.enum(PRICINGS).optional(),
+      fixBy: date.optional(),
+    }),
   ])
+  .refine((v) => v.kind !== 'grain' || Boolean(v.itemId) !== Boolean(v.crop), {
+    path: ['itemId'],
+    message: 'Elegí el grano',
+  })
+  .refine((v) => v.kind !== 'grain' || v.pricing !== 'open' || !v.unitPrice, {
+    path: ['unitPrice'],
+    message: 'Un contrato a fijar no lleva precio: se pone después',
+  })
+  .refine((v) => v.kind !== 'grain' || !v.fixBy || v.pricing === 'open', {
+    path: ['fixBy'],
+    message: 'El plazo para fijar es de un contrato a fijar',
+  })
+  .refine((v) => v.kind !== 'grain' || !v.fixBy || v.fixBy >= v.agreedOn, {
+    path: ['fixBy'],
+    message: 'El plazo no puede ser anterior al acuerdo',
+  })
+  .refine(
+    (v) =>
+      v.kind !== 'grain' ||
+      !v.deliverFrom ||
+      (v.deliverFrom >= v.agreedOn && v.deliverOn !== undefined && v.deliverFrom <= v.deliverOn),
+    { path: ['deliverFrom'], message: 'La entrega va desde una fecha hasta otra posterior' },
+  )
   .refine((v) => !v.deliverOn || v.deliverOn >= v.agreedOn, {
     path: ['deliverOn'],
     message: 'La entrega no puede ser anterior al acuerdo',
@@ -110,6 +147,21 @@ export const reservationSchema = z.object({
   status: z.enum(['open', 'done', 'closed']),
   closedReason: z.string().nullable(),
   taskId: uuid.nullable(),
+  contractNo: z.string().nullable(),
+  deliverFrom: z.string().nullable(),
+  pricing: z.enum(PRICINGS),
+  fixBy: z.string().nullable(),
+  /** El aviso del plazo para fijar. */
+  fixTaskId: uuid.nullable(),
+  fixings: z.array(
+    z.object({
+      eventId: uuid,
+      occurredOn: z.string(),
+      kilos: z.string(),
+      /** Null si el rol no ve costos. */
+      unitPrice: z.string().nullable(),
+    }),
+  ),
 });
 export type Reservation = z.infer<typeof reservationSchema>;
 export const haulSchema = z.object({

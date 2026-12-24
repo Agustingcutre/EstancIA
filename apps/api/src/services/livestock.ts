@@ -52,6 +52,8 @@ export const standing = (
     | typeof t.saleReservation.eventId
     | typeof t.purchaseQuote.eventId
     | typeof t.pastureMeasure.eventId
+    | typeof t.saleFixing.eventId
+    | typeof t.grainTest.eventId
     | typeof t.haul.eventId
     | typeof t.haulArrival.eventId
     | typeof t.dispatch.eventId

@@ -41,7 +41,7 @@ export default function Trade() {
     ...(data.quotes ? ([['quotes', 'Cotizaciones']] as [Tab, string][]) : []),
     ['orders', 'Pedidos'],
     ...(finance ? ([['purchase', 'Facturas de compra']] as [Tab, string][]) : []),
-    ['reserved', 'Reservas'],
+    ['reserved', 'Reservas y contratos'],
     ['hauls', 'Viajes'],
     ...(finance ? ([['sale', 'Facturas de venta']] as [Tab, string][]) : []),
   ];

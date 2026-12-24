@@ -216,11 +216,27 @@ test('granos: orden en papel, cosecha al depósito, viajes y una sola liquidaci�
   await form.getByRole('button', { name: 'Registrar entrega' }).click();
   await expect(silos).toHaveText('62 t');
 
+  // Un contrato a fijar, por voz; el análisis de una entrega descuenta su merma al liquidar.
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  await say('Vendimos 40 toneladas de soja a Acopio ficticio a fijar sin plazo, contrato 77');
+  await confirm();
+  await say('Fijé 10 toneladas del contrato 77 a 310 dólares');
+  await confirm();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('button', { name: 'Cargar análisis' }).first().click();
+  await form.getByLabel('Humedad, %').fill('14,8');
+  await form.getByLabel('Kilos de merma').fill('400');
+  await form.getByRole('button', { name: 'Guardar análisis' }).click();
+  await expect(page.getByText(/humedad 14,8 %, merma 400 kg/).first()).toBeVisible();
+
   await page.getByRole('link', { name: 'Compras y ventas' }).click();
+  await page.getByRole('button', { name: 'Reservas y contratos' }).click();
+  await expect(page.getByText(/Fijadas 10 t a .*promedio; faltan 30 t/)).toBeVisible();
   await page.getByRole('button', { name: 'Facturas de venta' }).click();
   await expect(page.getByText('Grano entregado sin liquidar')).toBeVisible();
   await page.getByRole('button', { name: 'Cargar su liquidación' }).first().click();
   await form.getByLabel('Entregas de grano que liquida').selectOption({ index: 1 });
+  await expect(form.getByText('Vacío: 57.600 kg')).toBeVisible();
   await form.getByLabel(/^Precio por tonelada/).fill('300.000');
   await form.getByRole('combobox', { name: 'IVA', exact: true }).selectOption('10.5');
   await form.getByRole('button', { name: 'Guardar factura' }).click();
@@ -663,7 +679,7 @@ test('ventas: se reserva, sale en su viaje, llega con desbaste y se factura el f
     await form.getByRole('button', { name: 'Agregar' }).click();
     await expect(form).toHaveCount(0);
   }
-  await page.getByRole('button', { name: 'Reservas', exact: true }).click();
+  await page.getByRole('button', { name: 'Reservas y contratos' }).click();
   await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
   const box = page.getByRole('complementary', { name: 'Asistente' });
   await box
@@ -688,7 +704,7 @@ test('ventas: se reserva, sale en su viaje, llega con desbaste y se factura el f
   await form.getByRole('button', { name: 'Cancelar' }).click();
 
   await page.getByRole('link', { name: 'Compras y ventas' }).click();
-  await page.getByRole('button', { name: 'Reservas', exact: true }).click();
+  await page.getByRole('button', { name: 'Reservas y contratos' }).click();
   await page.getByRole('button', { name: 'Programar viaje' }).click();
   await form.getByLabel('Cuándo se carga').fill(new Date().toISOString().slice(0, 10));
   await form.getByLabel('A dónde va').fill('Planta ficticia');

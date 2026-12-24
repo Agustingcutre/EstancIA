@@ -1,5 +1,6 @@
 import {
   addDays,
+  contractPrice,
   billTotals,
   CROP_LABELS,
   formatDate,
@@ -9,7 +10,9 @@ import {
   formatTons,
   grainName,
   lineTotal,
+  lastTest,
   netFrom,
+  netKilos,
   relativeDay,
   times,
   WORK_LABELS,
@@ -245,16 +248,31 @@ function settle(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   const trips = own.filter((x) => !x.partnerId || x.partnerId === partner.id);
   if (trips.length === 0)
     throw decline(`No hay viajes sin liquidar entregados a ${partner.name}. No guardé nada.`);
-  const kilos = trips.reduce((n, x) => n + Number(x.kilos), 0);
+  // La merma del último análisis de cada viaje no se cobra.
+  const sent = trips.reduce((n, x) => n + Number(x.kilos), 0);
+  const kilos = trips.reduce((n, x) => n + netKilos(x, ctx.data.grainTests), 0);
+  const deals = [...new Set(trips.map((x) => x.reservationId))];
+  const agreed =
+    deals.length === 1 ? contractPrice(ctx.data.reservations.find((r) => r.id === deals[0])) : null;
   const money = digitizeMoney(said.plain);
   const price =
-    said.asking === 'price'
-      ? /\b(\d+(?:\.\d+)?)\b/.exec(money)?.[1]
+    said.asking === 'price' || /\bprecio del contrato\b/.test(said.plain)
+      ? agreed && /\bcontrato\b/.test(said.plain)
+        ? String(agreed.price)
+        : /\b(\d+(?:\.\d+)?)\b/.exec(money)?.[1]
       : /\ba \$? ?(\d+(?:\.\d+)?)\b/.exec(money)?.[1];
   if (price) s.price = price;
   const c = currencySaid(said.plain);
   if (c) s.currency = c;
-  if (!s.price) throw ask('price', '¿A cuánto la tonelada?');
+  if (price && agreed && /\bcontrato\b/.test(said.plain)) s.currency = agreed.currency;
+  if (!s.price)
+    throw ask(
+      'price',
+      agreed
+        ? `¿A cuánto la tonelada? En el contrato está a ${formatMoney(agreed.price.toFixed(2), agreed.currency)}.`
+        : '¿A cuánto la tonelada?',
+      agreed ? ['Al precio del contrato'] : undefined,
+    );
   if (!s.currency) throw ask('currency', '¿En pesos o en dólares?', ['Pesos', 'Dólares']);
   s.amount = lineTotal((kilos / 1000).toFixed(3), s.price);
   vatSaid(!said.asking || said.asking === 'vat' ? said.plain : '', said.asking === 'vat', s);
@@ -278,6 +296,9 @@ function settle(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
     kilos: String(Math.round(kilos * 1000) / 1000),
   };
   const totals = billTotals([line]);
+  const changed = trips.some(
+    (x) => lastTest(ctx.data.grainTests, { deliveryId: x.eventId })?.priceChange,
+  );
   const due = s.due === 'none' ? undefined : s.due;
   return operation(
     {
@@ -294,7 +315,15 @@ function settle(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
       },
     },
     `Liquidación de ${partner.name}: ${trips.length === 1 ? 'un viaje' : `${trips.length} viajes`} de ${item.name}, ${formatTons(kilos)} a ${formatMoney(s.price, currency)} la tonelada. Neto ${formatMoney(net, currency)}, total ${formatMoney(totals.total, currency)}, con fecha de hoy, ${due ? `se cobra el ${formatDate(due)}` : 'sin vencimiento'}`,
-    ['Si los kilos o las retenciones de la liquidación son otros, cargala desde Compras y ventas.'],
+    [
+      ...(kilos < sent
+        ? [`Ya descuenta ${formatQuantity(sent - kilos, 'kg')} de merma de los análisis.`]
+        : []),
+      ...(changed
+        ? ['Un análisis marca rebaja o bonificación: revisá si el precio la incluye.']
+        : []),
+      'Si los kilos o las retenciones de la liquidación son otros, cargala desde Compras y ventas.',
+    ],
   );
 }
 

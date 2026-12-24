@@ -1,5 +1,12 @@
 'use client';
-import { formatDate, HAUL_LABELS, RESERVATION_LABELS, todayIn } from '@estancia/domain';
+import {
+  contractPending,
+  contractState,
+  formatDate,
+  HAUL_LABELS,
+  RESERVATION_LABELS,
+  todayIn,
+} from '@estancia/domain';
 import {
   fromReservation,
   haulFacts,
@@ -17,10 +24,7 @@ export function Reservations() {
   const today = todayIn(farm!.timezone);
   const write = allowed('sale.write');
   const own = data.reservations.filter((r) => r.farmId === farm!.id);
-  const list = [
-    ...own.filter((r) => r.status === 'open'),
-    ...own.filter((r) => r.status !== 'open'),
-  ];
+  const list = [...own.filter(contractPending), ...own.filter((r) => !contractPending(r))];
   if (list.length === 0)
     return (
       <div className="empty">
@@ -33,6 +37,8 @@ export function Reservations() {
   return (
     <ul className="log wide">
       {list.map((r) => {
+        const toFix = r.pricing === 'open' && contractState(r).toFix > 0;
+        const lateFix = toFix && r.fixBy !== null && r.fixBy < today;
         const late = r.status === 'open' && r.deliverOn !== null && r.deliverOn < today;
         return (
           <li key={r.id}>
@@ -40,7 +46,11 @@ export function Reservations() {
               <h3>{reservationName(r, data)}</h3>
               <p className="small soft">
                 Acordado el {formatDate(r.agreedOn)}
-                {r.deliverOn ? `, entrega el ${formatDate(r.deliverOn)}` : ''}
+                {r.deliverOn
+                  ? r.deliverFrom
+                    ? `, entrega del ${formatDate(r.deliverFrom)} al ${formatDate(r.deliverOn)}`
+                    : `, entrega el ${formatDate(r.deliverOn)}`
+                  : ''}
               </p>
               {reservationFacts(r).map((x) => (
                 <p key={x} className="small num">
@@ -49,21 +59,28 @@ export function Reservations() {
               ))}
               <span className={r.status === 'done' ? 'tag good' : late ? 'tag bad' : 'tag'}>
                 {late ? 'Entrega atrasada' : RESERVATION_LABELS[r.status]}
-              </span>
+              </span>{' '}
+              {lateFix && <span className="tag bad">Venció el plazo para fijar</span>}
             </div>
-            {r.status === 'open' && (
+            {(r.status === 'open' || toFix) && (
               <div className="row act">
-                {allowed(r.kind === 'cattle' ? 'cattle.write' : 'stock.consume') && (
-                  <button
-                    className="plain"
-                    onClick={() =>
-                      act(r.kind === 'cattle' ? 'exit' : 'grainDeliver', fromReservation(r, data))
-                    }
-                  >
-                    Entregar
+                {toFix && write && (
+                  <button className="plain" onClick={() => act('saleFix', { reservation: r.id })}>
+                    Fijar precio
                   </button>
                 )}
-                {write && (
+                {r.status === 'open' &&
+                  allowed(r.kind === 'cattle' ? 'cattle.write' : 'stock.consume') && (
+                    <button
+                      className="plain"
+                      onClick={() =>
+                        act(r.kind === 'cattle' ? 'exit' : 'grainDeliver', fromReservation(r, data))
+                      }
+                    >
+                      Entregar
+                    </button>
+                  )}
+                {r.status === 'open' && write && (
                   <>
                     <button
                       className="plain"

@@ -44,6 +44,8 @@ const base = {
   pastures: [],
   reservations: [],
   hauls: [],
+  grainTrips: [],
+  grainTests: [],
   finance: null,
   items: [],
   people: [],
@@ -317,6 +319,7 @@ describe('avisos programados en el teléfono', () => {
 describe('granos sin señal', () => {
   const grown = {
     ...base,
+    warehouses: [{ id: 'w', farmId: 'f', name: 'Silo' }],
     items: [{ id: 'g', kind: 'grain', name: 'Grano de maíz', unit: 'kg', crop: 'maiz' }],
     crops: [
       {
@@ -364,5 +367,51 @@ describe('granos sin señal', () => {
     );
     const of = (id: string) => Number(s.stock.find((x) => x.itemId === id)?.quantity);
     expect([of('g'), of('m')]).toEqual([45000, 5000]);
+  });
+  it('fijar un precio y analizar una entrega se ven antes de tener señal', () => {
+    const contract = {
+      id: 'r',
+      status: 'open',
+      pricing: 'open',
+      quantity: '30000',
+      delivered: '0',
+      partnerId: 'p',
+      currency: null,
+      fixings: [],
+      taskId: null,
+      fixTaskId: null,
+    };
+    const s = project(
+      { ...grown, reservations: [contract] } as unknown as Snapshot,
+      [
+        {
+          type: 'grain.deliver',
+          payload: {
+            warehouseId: 'w',
+            itemId: 'g',
+            quantity: '10000',
+            occurredOn: '2026-12-23',
+            reservationId: 'r',
+          },
+        },
+        {
+          type: 'grain.test',
+          payload: { farmId: 'f', deliveryId: 'c0', testedOn: '2026-12-23', kilosOff: '100' },
+        },
+        {
+          type: 'sale.fix',
+          payload: {
+            reservationId: 'r',
+            occurredOn: '2026-12-23',
+            kilos: '5000',
+            unitPrice: '300',
+            currency: 'USD',
+          },
+        },
+      ].map((command, i) => ({ commandId: `c${i}`, command: command as CommandBody })),
+    );
+    expect(s.grainTrips[0]).toMatchObject({ eventId: 'c0', partnerId: 'p', reservationId: 'r' });
+    expect(s.grainTests[0]).toMatchObject({ deliveryId: 'c0', itemId: 'g', kilosOff: '100' });
+    expect(s.reservations[0]).toMatchObject({ currency: 'USD', fixings: [{ kilos: '5000' }] });
   });
 });

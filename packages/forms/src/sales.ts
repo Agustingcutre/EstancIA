@@ -1,6 +1,7 @@
 import {
   CATEGORIES,
   CATEGORY_LABELS,
+  contractText,
   formatDate,
   formatHeads,
   formatLoad,
@@ -17,6 +18,7 @@ import {
   type Reservation,
   type Snapshot,
 } from '@estancia/domain';
+import { cropsWithoutGrain } from './contracts.ts';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
 
 /** "40 novillos de Feedlot para Frigorífico Demo". */
@@ -25,7 +27,7 @@ export const reservationName = (r: Reservation, data: Snapshot) => {
     r.kind === 'cattle'
       ? data.herds.find((h) => h.id === r.herdId)?.name
       : data.items.find((i) => i.id === r.itemId)?.name.toLowerCase();
-  return `${formatLoad({ ...r, quantity: leftToDeliver(r) || r.quantity })}${what ? ` de ${what}` : ''} para ${data.partners.find((p) => p.id === r.partnerId)?.name ?? ''}`;
+  return `${r.contractNo ? `Contrato ${r.contractNo}: ` : ''}${formatLoad({ ...r, quantity: leftToDeliver(r) || r.quantity })}${what ? ` de ${what}` : ''} para ${data.partners.find((p) => p.id === r.partnerId)?.name ?? ''}`;
 };
 export const haulName = (h: Haul) =>
   `${h.destination}, ${formatDate(h.plannedOn)}${h.plate ? `, ${h.plate}` : ''}`;
@@ -141,7 +143,12 @@ export function saleSpecs({ data, farm }: { data: Snapshot; farm: Farm | null })
   const herds = data.herds.filter(
     (h) => h.farmId === farmId && data.cattle.some((c) => c.herdId === h.id && c.heads > 0),
   );
-  const grains = data.items.filter((i) => i.kind === 'grain');
+  const grains = [
+    ...data.items
+      .filter((i) => i.kind === 'grain')
+      .map((i) => ({ value: i.id, label: i.name, id: i.id })),
+    ...cropsWithoutGrain(data, farmId).map((c) => ({ ...c, id: null })),
+  ];
   const reservations = data.reservations.filter((r) => r.farmId === farmId);
   const hauls = data.hauls.filter((h) => h.farmId === farmId);
   const CURRENCY: Field = {
@@ -157,6 +164,7 @@ export function saleSpecs({ data, farm }: { data: Snapshot; farm: Farm | null })
   const NOTE: Field = { name: 'note', label: 'Nota', optional: true, more: true };
   const DATE: Field = { name: 'date', label: 'Fecha', type: 'date', max: today, half: true };
   const note = (v: Values) => (v.note ? { note: v.note } : {});
+  const isGrain = (v: Values) => v.kind === 'grain' || herds.length === 0;
   return {
     saleReserve: () => ({
       title: 'Reservar una venta',
@@ -176,7 +184,7 @@ export function saleSpecs({ data, farm }: { data: Snapshot; farm: Farm | null })
           ? reservedOf(reservations, { farmId, herdId: herd.id, category: category ?? null })
               .quantity
           : 0;
-        const item = grains.find((g) => g.id === v.item) ?? grains[0];
+        const item = grains.find((g) => g.value === v.item) ?? grains[0];
         const stored = data.stock
           .filter(
             (s) =>
@@ -184,6 +192,7 @@ export function saleSpecs({ data, farm }: { data: Snapshot; farm: Farm | null })
               data.warehouses.some((w) => w.id === s.warehouseId && w.farmId === farmId),
           )
           .reduce((n, s) => n + Number(s.quantity), 0);
+        const toFix = !cattle && v.pricing === 'open';
         const tons = Number(decimal(v.kilos)) / 1000;
         const price = decimal(v.price);
         const worth =
@@ -232,28 +241,64 @@ export function saleSpecs({ data, farm }: { data: Snapshot; farm: Farm | null })
                   name: 'item',
                   label: 'Grano',
                   type: 'select',
-                  options: grains.map((g) => ({ value: g.id, label: g.name })),
-                  hint: grains.length === 0 ? 'Aparece al guardar la primera cosecha' : undefined,
+                  options: grains.map(({ value, label }) => ({ value, label })),
+                  hint:
+                    grains.length === 0 ? 'Aparece al cargar un cultivo en Agricultura' : undefined,
                 },
                 {
                   name: 'kilos',
                   label: 'Kilos',
                   type: 'decimal',
-                  hint: item
+                  hint: item?.id
                     ? `Guardado hay ${formatQuantity(stored, 'kg')}. Se puede reservar antes de cosechar`
                     : undefined,
+                },
+                {
+                  name: 'pricing',
+                  label: 'Precio',
+                  type: 'select',
+                  half: true,
+                  options: [
+                    { value: 'fixed', label: 'Ya acordado' },
+                    { value: 'open', label: 'A fijar después' },
+                  ],
+                },
+                {
+                  name: 'contractNo',
+                  label: 'Contrato número',
+                  optional: true,
+                  half: true,
                 },
               ] satisfies Field[])),
           { ...DATE, label: 'Fecha del acuerdo' },
           {
             name: 'deliver',
-            label: 'Entrega prevista',
+            label: cattle ? 'Entrega prevista' : 'Se entrega hasta',
             type: 'date',
             optional: true,
             half: true,
             min: v.date ?? today,
           },
-          {
+          !cattle &&
+            Boolean(v.deliver) && {
+              name: 'from',
+              label: 'Se entrega desde',
+              type: 'date',
+              optional: true,
+              half: true,
+              min: v.date ?? today,
+              max: v.deliver ?? '',
+            },
+          toFix && {
+            name: 'fixBy',
+            label: 'Se puede fijar hasta',
+            type: 'date',
+            optional: true,
+            half: true,
+            min: v.date ?? today,
+            hint: 'Avisa antes de que venza',
+          },
+          !toFix && {
             name: 'price',
             label: cattle ? 'Precio por kilo vivo' : 'Precio por tonelada',
             type: 'decimal',
@@ -261,7 +306,7 @@ export function saleSpecs({ data, farm }: { data: Snapshot; farm: Farm | null })
             half: true,
             hint: worth,
           },
-          CURRENCY,
+          !toFix && CURRENCY,
           NOTE,
         ];
       },
@@ -272,10 +317,20 @@ export function saleSpecs({ data, farm }: { data: Snapshot; farm: Farm | null })
           partnerId: v.partner,
           agreedOn: v.date,
           ...(v.deliver ? { deliverOn: v.deliver } : {}),
-          ...(v.price ? { unitPrice: decimal(v.price), currency: v.currency } : {}),
-          ...(v.kind !== 'grain' && herds.length > 0
+          ...(v.price && !(isGrain(v) && v.pricing === 'open')
+            ? { unitPrice: decimal(v.price), currency: v.currency }
+            : {}),
+          ...(!isGrain(v)
             ? { kind: 'cattle', herdId: v.herd, category: v.category, heads: integer(v.heads) }
-            : { kind: 'grain', itemId: v.item, kilos: decimal(v.kilos) }),
+            : {
+                kind: 'grain',
+                ...(v.item?.startsWith('crop:') ? { crop: v.item.slice(5) } : { itemId: v.item }),
+                kilos: decimal(v.kilos),
+                pricing: v.pricing,
+                ...(v.contractNo ? { contractNo: v.contractNo } : {}),
+                ...(v.from && v.deliver ? { deliverFrom: v.from } : {}),
+                ...(v.pricing === 'open' && v.fixBy ? { fixBy: v.fixBy } : {}),
+              }),
           ...note(v),
         },
       }),
@@ -439,10 +494,13 @@ export function saleSpecs({ data, farm }: { data: Snapshot; farm: Farm | null })
 export function reservationFacts(r: Reservation): string[] {
   const unit = r.kind === 'cattle' ? 'por kilo vivo' : 'por tonelada';
   return [
+    contractText(r),
     r.status === 'open' && Number(r.delivered) > 0
       ? `Salieron ${formatLoad({ ...r, quantity: r.delivered })} de ${formatLoad(r)}`
       : null,
-    r.unitPrice && r.currency ? `Acordado: ${formatMoney(r.unitPrice, r.currency)} ${unit}` : null,
+    r.pricing === 'fixed' && r.unitPrice && r.currency
+      ? `Acordado: ${formatMoney(r.unitPrice, r.currency)} ${unit}`
+      : null,
     r.closedReason ? `Motivo: ${r.closedReason}` : null,
     r.note,
   ].filter((x): x is string => Boolean(x));

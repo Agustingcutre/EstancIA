@@ -59,6 +59,7 @@ import {
 } from './kit.ts';
 import { detectDocuments, DOCUMENT_TOOLS } from './documents.ts';
 import { deliverReserved, detectSales, SALE_TOOLS } from './sales.ts';
+import { CONTRACT_TOOLS, detectContracts } from './contracts.ts';
 import { detectGrain, GRAIN_TOOLS } from './grain.ts';
 import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectQuotes, QUOTE_TOOLS } from './quotes.ts';
@@ -162,6 +163,7 @@ export function interpretTool(
   const plain = normalize(raw);
   const fresh =
     detectChute(plain, raw, ctx) ??
+    detectContracts(new Said(raw, plain, ctx), ctx) ??
     detectDocuments(new Said(raw, plain, ctx)) ??
     detectSales(new Said(raw, plain, ctx), ctx) ??
     detectCosts(new Said(raw, plain, ctx), ctx) ??
@@ -1380,6 +1382,7 @@ const TOOLS_BY_INTENT: Record<
   ...COST_TOOLS,
   ...STORAGE_TOOLS,
   ...GRAIN_TOOLS,
+  ...CONTRACT_TOOLS,
   ...SALE_TOOLS,
   ...DOCUMENT_TOOLS,
 };

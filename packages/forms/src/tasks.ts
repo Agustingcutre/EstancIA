@@ -79,6 +79,14 @@ export function recordFor(
       },
     };
   }
+  const contract = data.reservations.find((r) => r.fixTaskId === t.id);
+  if (contract)
+    return {
+      action: 'saleFix',
+      label: 'Fijar precio',
+      needs: 'sale.write',
+      preset: { reservation: contract.id },
+    };
   if (t.source === 'sale') {
     const haul = data.hauls.find((h) => h.taskId === t.id);
     const r = data.reservations.find(

@@ -26,7 +26,7 @@ import { notFuture, standing } from './livestock.ts';
 import { balance, getItem, getWarehouse } from './stock.ts';
 
 /** El grano de un cultivo se crea solo, con la primera cosecha que se guarda. */
-async function grainOf(ctx: TenantContext, crop: Crop) {
+export async function grainOf(ctx: TenantContext, crop: Crop) {
   const [known] = await ctx.tx.select().from(t.item).where(eq(t.item.crop, crop));
   if (known) return known;
   const taken = await ctx.tx

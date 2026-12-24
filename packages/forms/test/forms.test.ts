@@ -61,6 +61,8 @@ const data = {
   pastures: [],
   reservations: [],
   hauls: [],
+  grainTrips: [],
+  grainTests: [],
   finance: null,
 } as unknown as Snapshot;
 const all = specs({ data, farm });
@@ -553,5 +555,78 @@ group('reservas y viajes', () => {
     const names = (x: Values) => resolve(forms.haulPlan(), x).fields.map((f) => f.name);
     expect(names({})).not.toContain('currency');
     expect(names({ freight: '100' })).toContain('currency');
+  });
+});
+
+group('contratos y calidad', () => {
+  const grown = {
+    ...data,
+    items: [
+      ...data.items,
+      { id: 'soja', kind: 'grain', name: 'Grano de soja', unit: 'kg', crop: 'soja' },
+    ],
+    partners: [{ id: 'a', name: 'Acopio', taxId: null }],
+    reservations: [
+      {
+        id: 'k',
+        farmId: 'f',
+        partnerId: 'a',
+        kind: 'grain',
+        itemId: 'soja',
+        quantity: '100000',
+        delivered: '30000',
+        status: 'open',
+        pricing: 'open',
+        contractNo: '77',
+        fixBy: '2027-05-30',
+        currency: 'USD',
+        fixings: [{ eventId: 'x', occurredOn: '2026-12-01', kilos: '40000', unitPrice: '300' }],
+      },
+    ],
+    grainTrips: [
+      {
+        eventId: 'e',
+        farmId: 'f',
+        warehouseId: 'w',
+        itemId: 'soja',
+        occurredOn: '2026-12-20',
+        kilos: '30000',
+        partnerId: 'a',
+        waybill: null,
+        reservationId: 'k',
+      },
+    ],
+  } as unknown as Snapshot;
+  const forms = specs({ data: grown, farm });
+  it('un contrato a fijar pide el plazo y no el precio', () => {
+    const names = (x: Values) => resolve(forms.saleReserve(), x).fields.map((f) => f.name);
+    expect(names({ kind: 'grain', pricing: 'open' })).toContain('fixBy');
+    expect(names({ kind: 'grain', pricing: 'open' })).not.toContain('price');
+    expect(names({ kind: 'grain', pricing: 'fixed' })).toContain('price');
+    expect(names({ kind: 'cattle' })).not.toContain('pricing');
+  });
+  it('fijar respeta la moneda del contrato y muestra lo que falta', () => {
+    const spec = forms.saleFix();
+    const { fields, current } = resolve(spec, { ...spec.initial, kilos: '10000', price: '310' });
+    expect(fields.find((f) => f.name === 'kilos')?.hint).toContain('60 t');
+    expect(fields.find((f) => f.name === 'currency')?.options).toHaveLength(1);
+    expect(spec.build(current).payload).toMatchObject({
+      reservationId: 'k',
+      currency: 'USD',
+      unitPrice: '310',
+    });
+  });
+  it('un análisis manda solo lo que se completó, con la rebaja en negativo', () => {
+    const spec = forms.grainTest();
+    const { current } = resolve(spec, {
+      ...spec.initial,
+      sample: 'e',
+      moisture: '14,5',
+      change: '-',
+      percent: '1,5',
+    });
+    const { payload } = spec.build(current);
+    expect(payload).toMatchObject({ deliveryId: 'e', moisture: '14.5', priceChange: '-1.5' });
+    expect(payload).not.toHaveProperty('protein');
   });
 });

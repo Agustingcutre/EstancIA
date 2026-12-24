@@ -25,6 +25,8 @@ const ctx: AssistantContext = {
     grains: [],
     reservations: [],
     hauls: [],
+    grainTrips: [],
+    grainTests: [],
     veterinary: [],
     paddocks: [],
     herds: [],

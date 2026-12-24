@@ -1,3 +1,4 @@
+import { grainTestRowSchema, grainTripSchema } from './contracts.ts';
 import { economicsSchema } from './costs.ts';
 import { documentSchema } from './documents.ts';
 import { adjustmentSchema, minimumSchema } from './storage.ts';
@@ -290,6 +291,9 @@ export const snapshotSchema = z.object({
   quotes: z.array(quoteSchema).nullable(),
   reservations: z.array(reservationSchema),
   hauls: z.array(haulSchema),
+  /** Las últimas entregas de grano y los análisis, de lo más nuevo a lo más viejo. */
+  grainTrips: z.array(grainTripSchema),
+  grainTests: z.array(grainTestRowSchema),
   /** Null si el rol o el alcance no incluyen las finanzas. */
   finance: financeSchema.nullable(),
   /** Costos y rentabilidad. Mismo alcance que las finanzas. */

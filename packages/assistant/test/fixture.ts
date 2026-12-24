@@ -71,6 +71,8 @@ export const ctx: AssistantContext = {
     grains: [],
     reservations: [],
     hauls: [],
+    grainTrips: [],
+    grainTests: [],
     veterinary: [
       { id: id(41), kind: 'veterinary', name: 'Vacuna carbunclo', unit: 'dosis' },
       { id: id(42), kind: 'veterinary', name: 'Ivermectina', unit: 'ml' },

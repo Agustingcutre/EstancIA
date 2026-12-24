@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   can,
+  contractState,
   CATEGORY_LABELS,
   DomainError,
   formatDate,
@@ -21,6 +22,7 @@ import { addTask, closeTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
 import { getPartner } from './ledger.ts';
 import { activeFarm, getHerd, headsIn, notFuture, standing } from './livestock.ts';
+import { grainOf } from './grain.ts';
 import { getItem } from './stock.ts';
 
 const plain = (n: number) => String(Math.round(n * 1000) / 1000);
@@ -59,13 +61,14 @@ async function loads(ctx: TenantContext) {
     })),
   ];
 }
-const taskIds = async (ctx: TenantContext) =>
+/** Lo agendado por una venta: entregar o cargar, y fijar el precio. */
+const taskIds = async (ctx: TenantContext, kind: 'delivery' | 'financial_due' = 'delivery') =>
   new Map(
     (
       await ctx.tx
         .select({ id: t.task.id, eventId: t.task.createdEventId })
         .from(t.task)
-        .where(eq(t.task.source, 'sale'))
+        .where(and(eq(t.task.source, 'sale'), eq(t.task.kind, kind)))
     ).map((x) => [x.eventId, x.id]),
   );
 
@@ -78,8 +81,15 @@ export async function listReservations(ctx: TenantContext): Promise<Reservation[
   if (rows.length === 0) return [];
   const done = await loads(ctx);
   const tasks = await taskIds(ctx);
+  const fixTasks = await taskIds(ctx, 'financial_due');
+  const fixed = await ctx.tx
+    .select()
+    .from(t.saleFixing)
+    .where(standing(ctx, t.saleFixing.eventId))
+    .orderBy(desc(t.saleFixing.occurredOn), desc(t.saleFixing.createdAt));
   const prices = can(ctx.role, 'cost.read');
   return rows.map((r) => {
+    const own = fixed.filter((f) => f.reservationId === r.id);
     const delivered = plain(
       done.filter((d) => d.reservationId === r.id).reduce((n, d) => n + Number(d.quantity), 0),
     );
@@ -87,7 +97,7 @@ export async function listReservations(ctx: TenantContext): Promise<Reservation[
       ...r,
       delivered,
       unitPrice: prices ? r.unitPrice : null,
-      currency: prices ? r.currency : null,
+      currency: prices ? (r.currency ?? own[0]?.currency ?? null) : null,
       status:
         leftToDeliver({ quantity: r.quantity, delivered }) === 0
           ? 'done'
@@ -95,6 +105,13 @@ export async function listReservations(ctx: TenantContext): Promise<Reservation[
             ? 'closed'
             : 'open',
       taskId: tasks.get(r.eventId) ?? null,
+      fixTaskId: fixTasks.get(r.eventId) ?? null,
+      fixings: own.map((f) => ({
+        eventId: f.eventId,
+        occurredOn: f.occurredOn,
+        kilos: f.kilos,
+        unitPrice: prices ? f.unitPrice : null,
+      })),
     };
   });
 }
@@ -134,7 +151,7 @@ export async function listHauls(ctx: TenantContext): Promise<Haul[]> {
   });
 }
 
-async function getReservation(ctx: TenantContext, id: string, farmId?: string) {
+export async function getReservation(ctx: TenantContext, id: string, farmId?: string) {
   const r = (await listReservations(ctx)).find((x) => x.id === id);
   if (!r || (farmId && r.farmId !== farmId))
     throw new DomainError('not_found', 'No encontré esa reserva en este campo');
@@ -172,7 +189,7 @@ export async function reserveSale(run: Run, p: Payload<'sale.reserve'>): Promise
     what = `${formatHeads(p.heads, p.category)} de ${herd.name}`;
     thing = { herdId: herd.id, category: p.category, quantity: String(p.heads) };
   } else {
-    const item = await getItem(ctx, p.itemId);
+    const item = p.itemId ? await getItem(ctx, p.itemId) : await grainOf(ctx, p.crop!);
     if (item.kind !== 'grain')
       throw new DomainError('wrong_item_kind', `${item.name} no es un grano cosechado`);
     // Un grano se puede comprometer antes de cosecharlo: no se compara con lo guardado.
@@ -180,7 +197,9 @@ export async function reserveSale(run: Run, p: Payload<'sale.reserve'>): Promise
     thing = { itemId: item.id, itemKind: item.kind, unit: item.unit, quantity: p.kilos };
   }
   // Sin precio: el resumen lo lee gente que no ve costos.
-  const summary = `Reserva de ${what} para ${partner.name}${p.deliverOn ? `, entrega ${formatDate(p.deliverOn)}` : ''}`;
+  const terms = p.kind === 'grain' ? p : undefined;
+  const open = terms?.pricing === 'open';
+  const summary = `${terms?.contractNo ? `Contrato ${terms.contractNo}` : 'Reserva'} de ${what} para ${partner.name}${open ? `, a fijar${terms.fixBy ? ` hasta el ${formatDate(terms.fixBy)}` : ''}` : ''}${p.deliverOn ? `, entrega ${formatDate(p.deliverOn)}` : ''}`;
   const eventId = await run.record(farm.id, summary);
   const [row] = await ctx.tx
     .insert(t.saleReservation)
@@ -195,9 +214,22 @@ export async function reserveSale(run: Run, p: Payload<'sale.reserve'>): Promise
       unitPrice: p.unitPrice ?? null,
       currency: p.currency ?? null,
       note: p.note || null,
+      contractNo: terms?.contractNo ?? null,
+      deliverFrom: terms?.deliverFrom ?? null,
+      pricing: terms?.pricing ?? 'fixed',
+      fixBy: terms?.fixBy ?? null,
       eventId,
     })
     .returning({ id: t.saleReservation.id });
+  if (terms?.fixBy)
+    await addTask(ctx, {
+      farmId: farm.id,
+      kind: 'financial_due',
+      title: `Fijar el precio de ${what} con ${partner.name}`.slice(0, 120),
+      dueOn: terms.fixBy,
+      source: 'sale',
+      createdEventId: eventId,
+    });
   if (p.deliverOn)
     await addTask(ctx, {
       farmId: farm.id,
@@ -232,6 +264,9 @@ export async function closeSale(run: Run, p: Payload<'sale.close'>): Promise<Out
     .set({ closedReason: p.reason })
     .where(eq(t.saleReservation.id, r.id));
   await cancelTask(ctx, r.taskId, eventId, 'Se cerró la reserva');
+  // Lo que ya salió sin precio se sigue pudiendo fijar.
+  if (contractState({ ...r, status: 'closed' }).toFix === 0)
+    await cancelTask(ctx, r.fixTaskId, eventId, 'Se cerró el contrato');
   return { refId: r.id, balance: null, summary };
 }
 

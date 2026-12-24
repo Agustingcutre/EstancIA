@@ -1,5 +1,8 @@
 import {
   CATEGORY_LABELS,
+  contractPending,
+  contractText,
+  CROP_LABELS,
   formatDate,
   formatHeads,
   formatLoad,
@@ -12,12 +15,16 @@ import {
   reservedOf,
   times,
   type Category,
+  type Crop,
   type Currency,
   type Haul,
+  type Payload,
   type Reservation,
   type Tool,
 } from '@estancia/domain';
 import type { AssistantContext } from './context.ts';
+import { contractNoSaid } from './contracts.ts';
+import { extractFuture } from './dates.ts';
 import { cropIn } from './field.ts';
 import type { Interpretation } from './interpret.ts';
 import {
@@ -32,7 +39,7 @@ import {
   QUESTION,
   SCHEDULE,
   when,
-  type Said,
+  Said,
   type Slots,
 } from './kit.ts';
 import { answer, currencySaid, digitizeMoney, partnerSaid } from './money.ts';
@@ -112,23 +119,51 @@ function priceSaid(said: Said, s: Slots) {
 }
 
 function reserve(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
-  if (!said.asking || said.asking === 'date') said.date(s, 'sale.reserve');
+  // "A fijar hasta el 30 de mayo, entrega en abril": son dos fechas distintas.
+  const until =
+    /\ba fijar\b(?: el precio)? ((?:hasta|antes)\b.*?)(?= (?:con |y )?(?:entreg\w+|para|contrato)\b|$)/.exec(
+      said.text,
+    );
+  if (/\ba fijar\b/.test(said.plain)) {
+    s.pricing = 'open';
+    delete s.price;
+    const m = until ? extractFuture(until[1]!, ctx.today) : null;
+    if (m?.kind === 'date') s.fixBy = m.date;
+    else if (/\bsin (plazo|fecha)\b/.test(said.plain)) s.fixBy = 'none';
+  }
+  if (said.asking === 'fixBy') {
+    const m = extractFuture(said.text, ctx.today);
+    s.fixBy = m.kind === 'date' ? m.date : /\b(sin|no)\b/.test(said.plain) ? 'none' : '';
+  }
+  const rest = until ? new Said(said.raw, said.text.replace(until[1]!, ' '), ctx) : said;
+  if (!said.asking || said.asking === 'date') rest.date(s, 'sale.reserve');
+  const no = contractNoSaid(said.raw);
+  if (no) s.contract = no.slice(0, 40);
   const crop = cropIn(said.text);
   const grain = ctx.data.grains.find((g) => g.crop === crop);
-  if (crop && !grain && !CATTLE_WORD.test(said.plain))
-    throw decline(
-      'Ese grano todavía no está en el sistema: aparece al guardar la primera cosecha. No reservé nada.',
-    );
   if (grain) s.item = grain.id;
+  else if (crop && !CATTLE_WORD.test(said.plain)) {
+    if (!ctx.data.crops.some((c) => c.crop === crop))
+      throw decline(
+        `No hay ${CROP_LABELS[crop].toLowerCase()} guardado ni sembrado en ${ctx.farmName}. No reservé nada.`,
+      );
+    // Vendido antes de la primera cosecha: el servidor crea el grano.
+    s.crop = crop;
+  }
   let what: string;
   let thing;
-  if (s.item) {
+  if (s.item || s.crop) {
     const m = LOAD.exec(said.text);
     if (m) s.quantity = times(m[1]!, /^t/.test(m[2]!) ? 1000 : /^q/.test(m[2]!) ? 100 : 1);
     if (!s.quantity) throw ask('quantity', '¿Cuánto se reserva? Decímelo en toneladas o en kilos.');
-    const item = ctx.data.grains.find((g) => g.id === s.item)!;
-    what = `${formatQuantity(s.quantity, 'kg')} de ${item.name}`;
-    thing = { kind: 'grain' as const, itemId: item.id, kilos: s.quantity };
+    const item = ctx.data.grains.find((g) => g.id === s.item);
+    what = `${formatQuantity(s.quantity, 'kg')} de ${item?.name ?? CROP_LABELS[s.crop as Crop].toLowerCase()}`;
+    thing = {
+      kind: 'grain' as const,
+      ...(item ? { itemId: item.id } : { crop: s.crop as Crop }),
+      kilos: s.quantity,
+      ...(s.contract ? { contractNo: s.contract } : {}),
+    };
   } else {
     said.heads(s);
     said.herd(s);
@@ -152,7 +187,20 @@ function reserve(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
     };
   }
   const partner = partnerSaid(said, s, ctx, '¿Para quién es la reserva?');
-  priceSaid(said, s);
+  const isGrain = thing.kind === 'grain';
+  const open = isGrain && s.pricing === 'open';
+  if (!open) {
+    priceSaid(said, s);
+    if (said.asking === 'price' && /\b(no|sin|despues)\b/.test(said.plain)) s.pricing = 'fixed';
+    // Un contrato siempre dice cómo se pone el precio: no se supone.
+    if (isGrain && !s.price && !s.pricing && (s.contract || /\bcontrato\b/.test(said.plain)))
+      throw ask('price', '¿A cuánto la tonelada, o es a fijar?', [
+        'Es a fijar',
+        'No lo sé todavía',
+      ]);
+  } else if (!s.fixBy) throw ask('fixBy', '¿Hasta cuándo se puede fijar?', ['Sin plazo']);
+  const fixBy = open && s.fixBy !== 'none' ? s.fixBy : undefined;
+  const terms = open ? { pricing: 'open' as const, ...(fixBy ? { fixBy } : {}) } : {};
   return operation(
     {
       type: 'sale.reserve',
@@ -163,9 +211,10 @@ function reserve(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
         ...(s.date ? { deliverOn: s.date } : {}),
         ...(s.price ? { unitPrice: s.price, currency: s.currency as Currency } : {}),
         ...thing,
-      },
+        ...(thing.kind === 'grain' ? terms : {}),
+      } as Payload<'sale.reserve'>,
     },
-    `Reserva de ${what} para ${partner.name}${s.date ? `, entrega ${formatDate(s.date)}` : ', sin fecha de entrega'}${s.price ? `, a ${formatMoney(s.price, s.currency as Currency)} ${s.item ? 'la tonelada' : 'el kilo vivo'}` : ''}`,
+    `${s.contract && isGrain ? `Contrato ${s.contract}` : 'Reserva'} de ${what} para ${partner.name}${open ? `, a fijar ${fixBy ? `hasta el ${formatDate(fixBy)}` : 'sin plazo'}` : ''}${s.date ? `, entrega ${formatDate(s.date)}` : ', sin fecha de entrega'}${s.price ? `, a ${formatMoney(s.price, s.currency as Currency)} ${isGrain ? 'la tonelada' : 'el kilo vivo'}` : ''}`,
     ['Queda apartado, pero sigue en el campo: la salida y la factura se registran cuando ocurran.'],
   );
 }
@@ -222,20 +271,25 @@ function querySales(said: Said, _s: Slots, ctx: AssistantContext): Interpretatio
   said.heads(slots);
   const crop = cropIn(said.text);
   const [who] = pick(said.text, ctx.data.partners);
-  const list = openOnes(ctx).filter(
-    (r) =>
-      (!who || r.partnerId === who.id) &&
-      (!slots.category || r.category === slots.category) &&
-      (!crop || ctx.data.grains.find((g) => g.id === r.itemId)?.crop === crop),
-  );
+  const toFix = /\bfij\w+\b/.test(said.plain);
+  const contracts = toFix || /\bcontratos?\b/.test(said.plain);
+  const list = ctx.data.reservations
+    .filter(contractPending)
+    .filter(
+      (r) =>
+        (toFix ? r.pricing === 'open' : !contracts || r.kind === 'grain') &&
+        (!who || r.partnerId === who.id) &&
+        (!slots.category || r.category === slots.category) &&
+        (!crop || ctx.data.grains.find((g) => g.id === r.itemId)?.crop === crop),
+    );
   return answer(
     list.length === 0
-      ? `No hay reservas abiertas${who ? ` de ${who.name}` : ''} en ${ctx.farmName}.`
-      : `${list.length === 1 ? 'Hay una reserva' : `Hay ${list.length} reservas`}: ${list
+      ? `No hay ${toFix ? 'contratos a fijar' : contracts ? 'contratos de grano abiertos' : 'reservas abiertas'}${who ? ` de ${who.name}` : ''} en ${ctx.farmName}.`
+      : `${contracts ? (list.length === 1 ? 'Hay un contrato' : `Hay ${list.length} contratos`) : list.length === 1 ? 'Hay una reserva' : `Hay ${list.length} reservas`}: ${list
           .slice(0, 6)
           .map(
             (r) =>
-              `${label(ctx, r)}${Number(r.delivered) > 0 ? ', ya salió una parte' : ''}${r.deliverOn ? `, entrega ${relativeDay(r.deliverOn, ctx.today)}` : ''}${r.unitPrice && r.currency ? `, a ${formatMoney(r.unitPrice, r.currency)} ${r.kind === 'cattle' ? 'el kilo' : 'la tonelada'}` : ''}`,
+              `${r.contractNo ? `el ${r.contractNo}, ` : ''}${label(ctx, r)}${r.status !== 'open' ? ', ya entregado' : Number(r.delivered) > 0 ? ', ya salió una parte' : ''}${r.status === 'open' && r.deliverOn ? `, entrega ${relativeDay(r.deliverOn, ctx.today)}` : ''}${contractText(r) ? `. ${contractText(r)}` : ''}${r.unitPrice && r.currency ? `, a ${formatMoney(r.unitPrice, r.currency)} ${r.kind === 'cattle' ? 'el kilo' : 'la tonelada'}` : ''}`,
           )
           .join('; ')}.`,
   );

@@ -30,6 +30,7 @@ import {
 } from '@estancia/domain';
 import { decimal, type Field, type FormSpec, type Values } from './index.ts';
 import { haulOptions } from './sales.ts';
+import { settleHint } from './contracts.ts';
 import { tripOptions } from './grain.ts';
 import { quantityFields, quantityOf } from './packs.ts';
 
@@ -540,10 +541,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
                       label: 'Precio por tonelada',
                       type: 'decimal',
                       half: true,
-                      hint: agreed(
-                        finance?.unbilledGrain.find((x) => x.eventId === load.ids[0])
-                          ?.reservationId,
-                      ),
+                      hint: settleHint(data, load.ids),
                     },
                     vat('vat0'),
                   ]

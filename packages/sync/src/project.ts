@@ -2,6 +2,7 @@ import {
   addDays,
   addMoney,
   can,
+  contractState,
   countGap,
   dryKilos,
   findByCode,
@@ -32,6 +33,7 @@ export function project(
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
   let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops } = base;
+  let { grainTrips, grainTests } = base;
   let { paddocks, feedings, penLots, orders, finance, minimums, adjustments, reservations, hauls } =
     base;
   const cash = (id: string, amount: string) =>
@@ -518,6 +520,65 @@ export function project(
           { eventId: commandId, kind: 'grain', herdId: null, category: null, itemId: p.itemId },
           Number(p.quantity),
         );
+        const farmId = base.warehouses.find((x) => x.id === p.warehouseId)?.farmId;
+        const reservationId =
+          p.reservationId ?? hauls.find((h) => h.id === p.haulId)?.reservationId ?? null;
+        if (farmId)
+          grainTrips = [
+            {
+              eventId: commandId,
+              farmId,
+              warehouseId: p.warehouseId,
+              itemId: p.itemId,
+              occurredOn: p.occurredOn,
+              kilos: p.quantity,
+              partnerId:
+                p.partnerId ?? reservations.find((r) => r.id === reservationId)?.partnerId ?? null,
+              waybill: p.waybill ?? null,
+              reservationId,
+            },
+            ...grainTrips,
+          ];
+        break;
+      }
+      case 'grain.test': {
+        const { farmId, deliveryId, ...p } = command.payload;
+        const trip = grainTrips.find((x) => x.eventId === deliveryId);
+        const place = trip ?? p;
+        if (!place.warehouseId || !place.itemId) break;
+        grainTests = [
+          {
+            id: commandId,
+            eventId: commandId,
+            farmId,
+            deliveryId: deliveryId ?? null,
+            warehouseId: place.warehouseId,
+            itemId: place.itemId,
+            testedOn: p.testedOn,
+            certificate: p.certificate ?? null,
+            moisture: p.moisture ?? null,
+            foreignMatter: p.foreignMatter ?? null,
+            damaged: p.damaged ?? null,
+            protein: p.protein ?? null,
+            testWeight: p.testWeight ?? null,
+            kilosOff: p.kilosOff ?? null,
+            priceChange: p.priceChange ?? null,
+            note: p.note ?? null,
+          },
+          ...grainTests,
+        ];
+        break;
+      }
+      case 'sale.fix': {
+        const { reservationId, occurredOn, kilos, unitPrice, currency } = command.payload;
+        reservations = reservations.map((r) => {
+          if (r.id !== reservationId) return r;
+          const fixings = [{ eventId: commandId, occurredOn, kilos, unitPrice }, ...r.fixings];
+          const next = { ...r, fixings, currency: r.currency ?? currency };
+          if (contractState(next).toFix === 0)
+            patch(r.fixTaskId ?? undefined, { status: 'done', completedOn: occurredOn });
+          return next;
+        });
         break;
       }
       case 'sale.close': {
@@ -696,6 +757,8 @@ export function project(
     penLots,
     orders,
     reservations,
+    grainTrips,
+    grainTests,
     hauls,
     finance,
     cattle: cattle.filter((c) => c.heads !== 0),

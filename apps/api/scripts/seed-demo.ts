@@ -615,6 +615,52 @@ if (me.organizations.some((o) => o.isDemo)) {
     unitPrice: '228000',
     currency: 'ARS',
   });
+  // Un contrato a fijar, con una parte entregada, analizada y con precio.
+  const forward = await send('sale.reserve', {
+    kind: 'grain',
+    farmId,
+    partnerId: elevator,
+    itemId: wheatGrain,
+    kilos: '60000',
+    agreedOn: on(-15),
+    deliverFrom: on(-10),
+    deliverOn: on(25),
+    contractNo: 'DEMO-31',
+    pricing: 'open',
+    fixBy: on(40),
+  });
+  await send('sale.fix', {
+    reservationId: forward,
+    occurredOn: on(-6),
+    kilos: '20000',
+    unitPrice: '231000',
+    currency: 'ARS',
+  });
+  await send('grain.deliver', {
+    warehouseId: silo,
+    itemId: wheatGrain,
+    quantity: '9800',
+    occurredOn: on(-4),
+    reservationId: forward,
+    waybill: 'DEMO-0004',
+  });
+  const { grainTrips } = (
+    await call<{ snapshot: { grainTrips: { eventId: string; waybill: string | null }[] } }>(
+      'GET',
+      `${o}/sync`,
+    )
+  ).snapshot;
+  await send('grain.test', {
+    farmId,
+    deliveryId: grainTrips.find((x) => x.waybill === 'DEMO-0004')!.eventId,
+    testedOn: on(-3),
+    certificate: 'DEMO-C3',
+    moisture: '14.8',
+    foreignMatter: '1.2',
+    protein: '11.4',
+    testWeight: '78.5',
+    kilosOff: '147',
+  });
   const { finance } = (
     await call<{ snapshot: { finance: { unbilled: { eventId: string }[] } } }>('GET', `${o}/sync`)
   ).snapshot;

@@ -248,6 +248,10 @@ Además, cada persona puede quedar limitada a algunos campos. En ese caso no ve 
 - Un viaje pasa de por cargar a en camino con su primera carga, y a llegado con su recepción. Lleva hacienda o grano, no los dos.
 - El desbaste sale de las dos pesadas; la merma del grano, de lo entregado contra lo recibido. No cambia lo que salió.
 - Se anula de atrás para adelante: llegada, carga, viaje, reserva.
+- Un contrato de grano es una reserva con número, ventana de entrega y precio acordado o a fijar. Se puede hacer sobre un cultivo que nunca se cosechó.
+- Fijar pone precio a una parte, siempre en la misma moneda, y nunca a más kilos que los del contrato. Si se cierra antes, se puede fijar solo lo que ya salió.
+- Un análisis es de una entrega o de una muestra del depósito. Vale el último. Su merma no toca el stock: descuenta los kilos que se liquidan.
+- La rebaja o bonificación se avisa al liquidar; el precio lo escribe quien carga la factura.
 
 ## Documentos y reportes
 

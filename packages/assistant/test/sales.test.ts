@@ -24,6 +24,12 @@ const reservation = (x: Partial<Reservation>): Reservation => ({
   status: 'open',
   closedReason: null,
   taskId: null,
+  contractNo: null,
+  deliverFrom: null,
+  pricing: 'fixed',
+  fixBy: null,
+  fixTaskId: null,
+  fixings: [],
   ...x,
 });
 const trip = (x: Partial<Haul>): Haul => ({

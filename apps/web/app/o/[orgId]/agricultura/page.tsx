@@ -19,6 +19,7 @@ import {
   STAGE_LABELS,
   WORK_LABELS,
 } from '@estancia/domain';
+import { qualityLine, tripName } from '@estancia/forms';
 import { useAct } from '@/components/actions';
 import { History } from '@/components/history';
 import { Agenda } from '@/components/tasks';
@@ -50,6 +51,7 @@ export default function Farming() {
       ? [{ ...s, item, place }]
       : [];
   });
+  const trips = data.grainTrips.filter((x) => x.farmId === farm.id).slice(0, 6);
   // Desde que arranca la campaña hasta hoy: incluye lo que se vendió después de cosechar.
   const margins =
     data.economics && campaign
@@ -248,38 +250,78 @@ export default function Farming() {
           </section>
         </div>
       )}
-      {(silos.length > 0 || crops.some((c) => Number(c.yieldKg) > 0)) && allowed('stock.read') && (
-        <section className="stack">
-          <div className="row between">
-            <h2>Granos guardados</h2>
-            {silos.length > 0 && allowed('stock.consume') && (
-              <div className="row">
-                <button onClick={() => act('grainDeliver')}>Entregar grano</button>
-                <button onClick={() => act('grainFeed')}>Pasar a alimento</button>
+      {(silos.length > 0 || trips.length > 0 || crops.some((c) => Number(c.yieldKg) > 0)) &&
+        allowed('stock.read') && (
+          <section className="stack">
+            <div className="row between">
+              <h2>Granos guardados</h2>
+              {silos.length > 0 && allowed('stock.consume') && (
+                <div className="row">
+                  <button onClick={() => act('grainDeliver')}>Entregar grano</button>
+                  <button onClick={() => act('grainFeed')}>Pasar a alimento</button>
+                </div>
+              )}
+            </div>
+            {silos.length === 0 ? (
+              <p className="soft">
+                No hay grano guardado. Al registrar una cosecha podés elegir en qué depósito quedó.
+              </p>
+            ) : (
+              <ul className="stock">
+                {silos.map((s) => (
+                  <li key={s.warehouseId + s.itemId}>
+                    <div>
+                      <h3>{s.item.name}</h3>
+                      <p className="soft small">
+                        {s.place.name}. Último movimiento {formatDate(s.lastMovementOn)}
+                      </p>
+                      {qualityLine(data, s) && <p className="small num">{qualityLine(data, s)}</p>}
+                    </div>
+                    <p className="qty num">{formatTons(s.quantity)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(silos.length > 0 || trips.length > 0) && (
+              <div className="row between">
+                <h3>Últimas entregas</h3>
+                {allowed('stock.consume') && (
+                  <button onClick={() => act('grainTest')}>Cargar un análisis</button>
+                )}
               </div>
             )}
-          </div>
-          {silos.length === 0 ? (
-            <p className="soft">
-              No hay grano guardado. Al registrar una cosecha podés elegir en qué depósito quedó.
-            </p>
-          ) : (
-            <ul className="stock">
-              {silos.map((s) => (
-                <li key={s.warehouseId + s.itemId}>
-                  <div>
-                    <h3>{s.item.name}</h3>
-                    <p className="soft small">
-                      {s.place.name}. Último movimiento {formatDate(s.lastMovementOn)}
-                    </p>
-                  </div>
-                  <p className="qty num">{formatTons(s.quantity)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+            {trips.length === 0
+              ? silos.length > 0 && <p className="soft">Todavía no salió grano del campo.</p>
+              : null}
+            {trips.length > 0 && (
+              <ul className="log wide">
+                {trips.map((x) => {
+                  const quality = qualityLine(data, { deliveryId: x.eventId });
+                  return (
+                    <li key={x.eventId}>
+                      <div>
+                        <h3>{tripName(x, data)}</h3>
+                        <p className={quality ? 'small num' : 'small soft'}>
+                          {quality ?? 'Sin análisis cargado'}
+                        </p>
+                      </div>
+                      {!quality && allowed('stock.consume') && (
+                        <div className="row act">
+                          <button
+                            className="plain"
+                            onClick={() => act('grainTest', { sample: x.eventId })}
+                          >
+                            Cargar análisis
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
       {works.length > 0 && (
         <section className="stack">
           <h2>Labores hechas</h2>

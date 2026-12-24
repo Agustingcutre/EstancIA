@@ -435,6 +435,10 @@ test('granos sin señal: lee la orden, sale un camión y se registra una sola ve
   await page.getByLabel('Kilos que salieron').fill('30.000');
   await page.getByRole('button', { name: 'Registrar entrega' }).click();
   await expect(page.getByText('50 t', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cargar análisis' }).click();
+  await page.getByLabel('Humedad, %').fill('13,9');
+  await page.getByRole('button', { name: 'Guardar análisis' }).click();
+  await expect(page.getByText(/humedad 13,9 %/).first()).toBeVisible();
   await page.unroute('**/v1/**');
   await pending(page);
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
