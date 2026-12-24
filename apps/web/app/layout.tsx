@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { color, cssVariables, mark } from '@estancia/design';
+import { color, cssVariables, dark, mark } from '@estancia/design';
 import '@fontsource-variable/archivo/wdth.css';
 import './globals.css';
 
@@ -9,7 +9,12 @@ export const metadata: Metadata = {
   title: { default: 'EstancIA', template: '%s · EstancIA' },
   icons: { icon: `data:image/svg+xml,${encodeURIComponent(icon)}` },
 };
-export const viewport: Viewport = { themeColor: color.brand };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: color.brand },
+    { media: '(prefers-color-scheme: dark)', color: dark.color.ground },
+  ],
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

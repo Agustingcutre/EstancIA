@@ -1,6 +1,5 @@
 /* Los colores y medidas salen de @estancia/design: acá no se escribe ninguno. */
 :root {
-  color-scheme: light;
   --shadow: 0 18px 48px rgb(17 32 31 / 0.2);
 }
 * {
@@ -364,7 +363,7 @@ details[open] > summary::before {
   padding: 0 6px;
   border-radius: 11px;
   background: var(--danger);
-  color: #fff;
+  color: var(--surface);
   font-size: 13px;
   font-weight: 700;
   line-height: 22px;
@@ -814,7 +813,7 @@ td.n .soft {
   border: 0;
   border-radius: 4px;
   background: var(--area);
-  color: #fff;
+  color: var(--surface);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;

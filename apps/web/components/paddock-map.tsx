@@ -12,14 +12,16 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Feature, FeatureCollection } from 'geojson';
-import { color } from '@estancia/design';
+import { color as light, dark } from '@estancia/design';
 import type { Paddock } from '@estancia/domain';
 
 setWorkerUrl('/maplibre-gl-worker.mjs');
 const TILES = process.env.NEXT_PUBLIC_MAP_TILES;
 export type Point = [number, number];
 
-const style: StyleSpecification = {
+/** El mapa no lee variables de CSS: toma el tema al abrirse. */
+const shades = () => (matchMedia('(prefers-color-scheme: dark)').matches ? dark.color : light);
+const style = (color: ReturnType<typeof shades>): StyleSpecification => ({
   version: 8,
   sources: TILES
     ? {
@@ -35,7 +37,7 @@ const style: StyleSpecification = {
     { id: 'suelo', type: 'background', paint: { 'background-color': color.sunken } },
     ...(TILES ? [{ id: 'base', type: 'raster' as const, source: 'base' }] : []),
   ],
-};
+});
 const collection = (features: Feature[]): FeatureCollection => ({
   type: 'FeatureCollection',
   features,
@@ -106,9 +108,10 @@ export function PaddockMap({
 
   const first = useRef(paddocks);
   useEffect(() => {
+    const color = shades();
     const m = new GlMap({
       container: box.current!,
-      style,
+      style: style(color),
       center: [-60, -37],
       zoom: 5,
       attributionControl: false,

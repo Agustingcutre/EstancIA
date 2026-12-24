@@ -38,7 +38,7 @@ import { Form } from './Form';
 import { Icon } from './icons';
 import { Calendar, Health, Livestock, TaskDetail, Today, type Act } from './screens';
 import { SessionProvider, useSession } from './session';
-import { Button, Choice, color, Field, font, Heading, Notice, s, Title } from './ui';
+import { isDark, Button, Choice, color, Field, font, Heading, Notice, s, Title } from './ui';
 import { canDownload, canListen, downloadOffline, offlineLocale } from './voice';
 
 function SignIn() {
@@ -484,7 +484,7 @@ function Main() {
                           fontFamily: font.bold,
                           fontSize: 12,
                           lineHeight: 20,
-                          color: '#fff',
+                          color: color.surface,
                           backgroundColor: color.danger,
                         }}
                       >
@@ -515,7 +515,7 @@ export function App() {
     <SafeAreaProvider>
       <SessionProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: color.ground }}>
-          <StatusBar style="dark" />
+          <StatusBar style={isDark ? 'light' : 'dark'} />
           <Main />
         </SafeAreaView>
       </SessionProvider>

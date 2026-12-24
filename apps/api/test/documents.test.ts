@@ -7,7 +7,9 @@ import {
   type Report,
   type Snapshot,
 } from '@estancia/domain';
-import { app, Client, makeApp, config, owner, today, world, type World } from './helpers.ts';
+import { createFileStore } from '../src/files.ts';
+import { discardLoose } from '../src/services/documents.ts';
+import { app, Client, makeApp, config, db, owner, today, world, type World } from './helpers.ts';
 
 const bytes = (text: string) => new Uint8Array(Buffer.from(text));
 const PDF = bytes('%PDF-1.4 papel de prueba');
@@ -32,6 +34,45 @@ const see = async (who = w.boss): Promise<Snapshot> =>
   (await who.must('GET', `${w.base}/sync`)).snapshot;
 const link = (id: string, who = w.boss) => who.post(`${w.base}/documents/${id}/link`);
 const open = (token: string) => app.request(`/v1/files/${token}`);
+
+describe('archivos sueltos', () => {
+  const store = createFileStore(config);
+  const age = (id: string, days: number) =>
+    owner.query(
+      `update app.file set created_at = now() - make_interval(days => $2) where id = $1`,
+      [id, days],
+    );
+  const state = async (id: string) =>
+    (await owner.query('select discarded_at, erased_at from app.file where id = $1', [id])).rows[0];
+  const save = (fileId: string) =>
+    w.send(w.boss, {
+      type: 'document.add',
+      payload: { farmId: w.farmId, fileId, kind: 'other', name: 'Papel' },
+    });
+
+  it('borra solo lo viejo que no quedó en ningún papel, y ya no se puede guardar', async () => {
+    const [loose, recent, kept] = [await upload(), await upload(), await upload()];
+    expect((await save(kept)).status).toBe(200);
+    await age(loose, 31);
+    await age(kept, 400);
+    await discardLoose(db, store);
+    await expect(store.get(`${w.orgId}/${loose}.pdf`)).rejects.toThrow();
+    for (const id of [recent, kept]) {
+      expect(await store.get(`${w.orgId}/${id}.pdf`)).toEqual(PDF);
+      expect(await state(id)).toEqual({ discarded_at: null, erased_at: null });
+    }
+    expect((await save(loose)).body.error.code).toBe('not_found');
+  });
+
+  it('si el depósito falla, lo reintenta la próxima vez', async () => {
+    const loose = await upload();
+    await age(loose, 31);
+    await discardLoose(db, { ...store, remove: () => Promise.reject(new Error('sin red')) });
+    expect((await state(loose)).erased_at).toBeNull();
+    await discardLoose(db, store);
+    expect((await state(loose)).erased_at).not.toBeNull();
+  });
+});
 
 describe('papeles', () => {
   it('guarda, abre por un enlace y agenda el vencimiento', async () => {

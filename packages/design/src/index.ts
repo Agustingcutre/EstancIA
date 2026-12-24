@@ -45,6 +45,48 @@ export const area = {
 /** Series de un gráfico. Par validado para daltonismo y contraste sobre blanco; va con leyenda. */
 export const chart = { income: '#007a99', cost: '#c2611f' } as const;
 
+type Same<T> = { readonly [K in keyof T]: string };
+/** Los mismos nombres de noche. Lo que se apoya sobre la marca o un estado lleva texto oscuro. */
+export const dark: {
+  readonly color: Same<typeof color>;
+  readonly area: Same<typeof area>;
+  readonly chart: Same<typeof chart>;
+} = {
+  color: {
+    ground: '#0d1615',
+    surface: '#152120',
+    sunken: '#1e2c2b',
+    ink: '#eef2ee',
+    inkSoft: '#a9b7b3',
+    line: '#2b3a38',
+    lineStrong: '#7b8b87',
+    brand: '#7fc9c8',
+    brandHover: '#9bd8d6',
+    brandTint: '#17393a',
+    onBrand: '#062224',
+    onBrandSoft: '#1d4b4e',
+    tag: color.tag,
+    tagHover: color.tagHover,
+    tagTint: '#383008',
+    onTag: color.onTag,
+    danger: '#ff9d8c',
+    dangerTint: '#45201a',
+    warn: '#f2b65f',
+    warnTint: '#3d2a0e',
+    good: '#7fd29c',
+    goodTint: '#173824',
+  },
+  area: {
+    sanidad: '#f08db0',
+    reproduccion: '#b9a3f5',
+    hacienda: '#6cc7cf',
+    campo: '#a9cc6b',
+    administracion: '#e0b562',
+  },
+  /** Validado aparte sobre `surface` oscuro: no es el par claro invertido. */
+  chart: { income: '#3a9fc0', cost: '#d0702f' },
+};
+
 export const font = {
   /** Archivo, de Omnibus-Type (Buenos Aires). Ancho variable: los títulos van más anchos. */
   family: 'Archivo',
@@ -57,15 +99,20 @@ export const tap = 48;
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 export function cssVariables(): string {
+  const shades = (p: typeof dark) => [
+    ...Object.entries(p.color).map(([k, v]) => `--${kebab(k)}:${v}`),
+    ...Object.entries(p.area).map(([k, v]) => `--area-${k}:${v}`),
+    ...Object.entries(p.chart).map(([k, v]) => `--chart-${k}:${v}`),
+  ];
   const lines = [
-    ...Object.entries(color).map(([k, v]) => `--${kebab(k)}:${v}`),
-    ...Object.entries(area).map(([k, v]) => `--area-${k}:${v}`),
-    ...Object.entries(chart).map(([k, v]) => `--chart-${k}:${v}`),
+    ...shades({ color, area, chart }),
     ...Object.entries(radius).map(([k, v]) => `--radius-${k}:${v}px`),
     `--tap:${tap}px`,
     `--title-width:${font.titleWidth}%`,
   ];
-  return `:root{${lines.join(';')}}`;
+  // Solo en pantalla: un informe se imprime siempre en claro.
+  const night = `@media screen and (prefers-color-scheme:dark){:root{color-scheme:dark;${shades(dark).join(';')}}}`;
+  return `:root{color-scheme:light;${lines.join(';')}}${night}`;
 }
 
 /** El signo: una caravana con la E. Trazos en una grilla de 32. */

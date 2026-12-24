@@ -4,7 +4,7 @@
     "slug": "estancia",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "platforms": ["ios", "android", "web"],
     "ios": {
       "bundleIdentifier": "local.estancia.app",

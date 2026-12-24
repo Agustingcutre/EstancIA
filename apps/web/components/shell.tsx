@@ -262,7 +262,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 onClick={() => setShowAlerts(true)}
               >
                 <Bell size={23} aria-hidden />
-                {unread > 0 && <span className="count">{unread}</span>}
+                {unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
               </button>
             )}
             <button

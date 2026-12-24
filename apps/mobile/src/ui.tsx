@@ -1,8 +1,19 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { color as tokens, radius, tap } from '@estancia/design';
+import {
+  Appearance,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from 'react-native';
+import * as design from '@estancia/design';
+import { radius, tap } from '@estancia/design';
 
-export const color = tokens;
+/** El tema del teléfono, leído al abrir: si se cambia, la app lo toma la próxima vez. */
+export const isDark = Appearance.getColorScheme() === 'dark';
+export const { color, area } = isDark ? design.dark : design;
 /** En el teléfono cada peso de Archivo es una familia aparte. */
 export const font = {
   regular: 'Archivo_400Regular',

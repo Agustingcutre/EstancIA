@@ -1,15 +1,15 @@
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { landscape as l, mark, sky, skyAt } from '@estancia/design';
+import { color as light, landscape as l, mark, sky, skyAt } from '@estancia/design';
 import { color } from './ui';
 
 export const Mark = ({ size = 34 }: { size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 32 32">
     <Path d={mark.tag} fill={color.tag} />
-    <Circle cx={mark.hole.x} cy={mark.hole.y} r={mark.hole.r} fill={color.brand} />
+    <Circle cx={mark.hole.x} cy={mark.hole.y} r={mark.hole.r} fill={light.brand} />
     <Path
       d={mark.letter}
       fill="none"
-      stroke={color.brand}
+      stroke={light.brand}
       strokeWidth={3.4}
       strokeLinecap="round"
       strokeLinejoin="round"

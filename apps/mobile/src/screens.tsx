@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { area } from '@estancia/design';
 import {
   addDays,
   agenda,
@@ -37,7 +36,7 @@ import {
 import { Horizon } from './brand';
 import * as reminders from './reminders';
 import { useSession } from './session';
-import { Button, color, font, Heading, Notice, s, Tag, Title } from './ui';
+import { area, Button, color, font, Heading, Notice, s, Tag, Title } from './ui';
 
 export type Act = (name: ActionName, preset?: Values) => void;
 

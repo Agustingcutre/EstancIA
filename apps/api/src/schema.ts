@@ -1119,6 +1119,7 @@ export const file = app.table('file', {
   sha256: text('sha256').notNull(),
   uploadedBy: uuid('uploaded_by').notNull(),
   createdAt: createdAt(),
+  discardedAt: timestamp('discarded_at', { withTimezone: true }),
 });
 export const document = app.table('document', {
   id: id(),

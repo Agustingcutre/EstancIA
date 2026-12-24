@@ -14,7 +14,7 @@ import {
   type FileType,
   type Payload,
 } from '@estancia/domain';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Database, TenantContext } from '../db.ts';
 import type { FileStore } from '../files.ts';
 import * as t from '../schema.ts';
@@ -55,6 +55,24 @@ export async function uploadFile(
   return { fileId: id, type, bytes: bytes.length };
 }
 
+/** Borra lo que se subió y nunca quedó en un papel. Si algo falla, sigue en la próxima vuelta. */
+export async function discardLoose(db: Database, store: FileStore): Promise<number> {
+  if (!store.configured) return 0;
+  const { rows } = await db.pool.query<{ org_id: string; id: string; type: FileType }>(
+    'select * from app.discard_files()',
+  );
+  let erased = 0;
+  for (const f of rows)
+    try {
+      await store.remove(pathOf(f.org_id, f.id, f.type));
+      await db.pool.query('select app.file_erased($1)', [f.id]);
+      erased++;
+    } catch {
+      // Queda marcado como descartado: se reintenta.
+    }
+  return erased;
+}
+
 const COLUMN = {
   herd: 'herdId',
   animal: 'animalId',
@@ -89,7 +107,9 @@ export async function addDocument(run: Run, p: Payload<'document.add'>): Promise
   const [file] = await ctx.tx
     .select({ id: t.file.id })
     .from(t.file)
-    .where(and(eq(t.file.id, p.fileId), eq(t.file.uploadedBy, ctx.userId)));
+    .where(
+      and(eq(t.file.id, p.fileId), eq(t.file.uploadedBy, ctx.userId), isNull(t.file.discardedAt)),
+    );
   if (!file) throw new DomainError('not_found', 'No encontré el archivo. Subilo de nuevo.');
   const { label } = DOCUMENTS[p.kind];
   const until = p.expiresOn ? `, vence el ${formatDate(p.expiresOn)}` : '';

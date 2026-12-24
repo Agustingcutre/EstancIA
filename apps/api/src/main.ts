@@ -2,6 +2,8 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { Database } from './db.ts';
+import { createFileStore } from './files.ts';
+import { discardLoose } from './services/documents.ts';
 
 const config = loadConfig();
 const db = new Database(config.DATABASE_URL);
@@ -14,8 +16,15 @@ const alerts = () =>
     (n) => n > 0 && console.log(JSON.stringify({ event: 'alerts', raised: n })),
     (e: Error) => console.error(JSON.stringify({ event: 'alerts_failed', message: e.message })),
   );
-void alerts();
-const timer = setInterval(() => void alerts(), 10 * 60_000);
+const files = createFileStore(config);
+const tidy = () =>
+  discardLoose(db, files).then(
+    (n) => n > 0 && console.log(JSON.stringify({ event: 'files_discarded', erased: n })),
+    (e: Error) => console.error(JSON.stringify({ event: 'tidy_failed', message: e.message })),
+  );
+const chores = () => void alerts().then(tidy);
+chores();
+const timer = setInterval(chores, 10 * 60_000);
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     clearInterval(timer);
