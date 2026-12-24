@@ -157,7 +157,7 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
   if (!explaining && NEGATED.test(plain))
     return { kind: 'declined', text: 'Entendí que no hay que registrarlo. No guardé nada.' };
 
-  if (IMPORT.test(plain))
+  if (IMPORT.test(plain) && !/\bextracto\b/.test(plain))
     return {
       kind: 'declined',
       text: 'Las planillas se importan desde la web, en Hacienda, Importar planilla. Ahí revisás cada fila antes de cargarla.',

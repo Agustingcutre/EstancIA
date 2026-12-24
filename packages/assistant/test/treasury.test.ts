@@ -277,6 +277,7 @@ describe('notas de crédito, retenciones, conciliación y cierre', () => {
       payload: { accountId: BANK, balance: '900000.00' },
     });
     expect(text('Conciliá el banco', '899.000')).toContain('$\u00a01.000 de diferencia');
+    expect(text('Quiero importar el extracto del banco')).toContain('necesito el archivo');
     expect(text('¿Qué falta conciliar?')).toContain('3 movimientos pendientes');
   });
   it('cierra meses terminados', () => {

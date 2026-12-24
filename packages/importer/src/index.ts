@@ -216,3 +216,13 @@ export function badRowsCsv(table: Table, bad: readonly BadRow[]): string {
   });
   return `\uFEFF${[[...table.headers, 'Problema'].map(cell).join(';'), ...lines].join('\r\n')}`;
 }
+
+export {
+  expenseOf,
+  matchStatement,
+  parseAmount,
+  readStatement,
+  type BankLine,
+  type Matched,
+  type Statement,
+} from './statement.ts';

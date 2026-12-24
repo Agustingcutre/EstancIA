@@ -1,13 +1,13 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: **reservas de venta y viajes**, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: la **importación del extracto del banco** para conciliar. Antes, reservas de venta y viajes, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 638 de 638, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 32 de 32 en Chromium: 20 de la web y 12 de la app en vista previa |
+| `pnpm test`                                        | 656 de 656, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 33 de 33 en Chromium: 21 de la web y 12 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
@@ -43,7 +43,7 @@ No quedan fallas graves conocidas abiertas.
 - El tacto por caravana en la manga no actualiza solo el resumen del rodeo: la pantalla ofrece registrarlo.
 - Los costos de labores no se cargan por voz.
 - **El costo por promedio ponderado está por confirmar con Agustín y su contador antes de usar datos reales** (decisión 23).
-- Finanzas no tiene plan de cuentas propio ni importa el extracto del banco: se concilia a mano. Una factura se paga desde una cuenta de su misma moneda.
+- Finanzas no tiene plan de cuentas propio. El extracto se importa de un Excel o CSV en la web, sin conexión con el banco; no se probó con archivos de bancos reales, y dos cobros acreditados juntos se marcan a mano. Una factura se paga desde una cuenta de su misma moneda.
 - Una nota de crédito no saca mercadería del depósito: la devolución física se registra aparte, en Inventario. Devolver tampoco reabre el pedido.
 - Las retenciones y percepciones se cargan, no se calculan. Un anticipo con cheque se carga en pantalla, no por voz.
 - Cerrar un mes frena los asientos, no los registros productivos: un consumo cargado tarde todavía cambia el costo de ese mes.
@@ -84,6 +84,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Plan de cuentas propio e importación del extracto del banco. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
+Cotizaciones de proveedores e infraestructura. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

@@ -46,7 +46,9 @@ function decode(bytes: Uint8Array): string {
 
 export function readCsv(text: string): string[][] {
   if (text.includes('\u0000')) throw new FileError('Ese archivo no es una planilla ni un CSV');
-  const first = text.split(/\r?\n/).find((l) => l.trim()) ?? '';
+  const lines = text.split(/\r?\n/, 40).filter((l) => l.trim());
+  // Un extracto trae renglones sueltos antes de los títulos.
+  const first = lines.find((l) => /[;\t,|].*[;\t,|]/.test(l)) ?? lines[0] ?? '';
   // El separador es el que más se repite en los títulos, sin contar lo que va entre comillas.
   const bare = first.replace(/"[^"]*"/g, '');
   const sep = [';', '\t', ',', '|']

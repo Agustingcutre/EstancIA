@@ -530,6 +530,16 @@ function payTax(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
 }
 
 function reconcile(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  // El archivo se elige en pantalla: la voz lleva hasta ahí.
+  if (
+    /\b(import\w*|sub(i|ir|o|amos)|archivo|planilla|carg(a|ar|o|uemos))\b/.test(said.plain) &&
+    !said.asking
+  )
+    return {
+      kind: 'answer',
+      text: 'Para importar el extracto necesito el archivo. Abrí Finanzas, Conciliación y cierre, y elegilo ahí: marco solo lo que coincide y te muestro lo que falta. Todavía no guardé nada.',
+      open: { screen: 'finanzas' },
+    };
   const f = financeOf(ctx);
   const banks = f.accounts.filter((a) => a.kind === 'bank');
   const account = accountSaid(said, s, banks, '¿Qué banco?');

@@ -698,3 +698,45 @@ test('ventas: se reserva, sale en su viaje, llega con desbaste y se factura el f
   await expect(form).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Cargar su factura' })).toHaveCount(0);
 });
+
+test('extracto: se importa, marca lo que coincide, carga lo que falta y concilia', async ({
+  page,
+}) => {
+  await onboard(page);
+  const form = page.getByRole('dialog');
+  await page.getByRole('link', { name: 'Finanzas' }).click();
+  await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+  await form.getByLabel('Nombre').fill('Banco de prueba');
+  await form.getByLabel('Tipo').selectOption({ label: 'Banco' });
+  await form.getByLabel('Saldo inicial').fill('100.000');
+  const today = await form.getByLabel('A la fecha').inputValue();
+  await form.getByRole('button', { name: 'Agregar cuenta' }).click();
+  await expect(figure(page, 'Banco de prueba')).toHaveText('$ 100.000');
+  await page.getByRole('button', { name: 'Registrar gasto' }).click();
+  await form.getByLabel('¿En qué?').fill('Alambre');
+  await form.getByLabel('Importe').fill('20.000');
+  await form.getByRole('button', { name: 'Registrar gasto' }).click();
+  await expect(figure(page, 'Banco de prueba')).toHaveText('$ 80.000');
+
+  await page.getByRole('button', { name: 'Conciliación y cierre' }).click();
+  const day = today.split('-').reverse().join('/');
+  await page.getByLabel(/^Extracto en Excel o CSV/).setInputFiles({
+    name: 'extracto.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      `Cuenta de prueba\nFecha;Concepto;Débito;Crédito;Saldo\n${day};COMPRA;20.000,00;;80.000,00\n${day};COMISION;1.500,50;;78.499,50\n`,
+    ),
+  });
+  await expect(page.getByText(/2 coinciden con lo registrado y 1 faltan/)).toBeVisible();
+  await expect(page.getByLabel('Saldo del extracto')).toHaveValue('78499,50');
+  const save = page.getByRole('button', { name: 'Guardar conciliación' });
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Es un gasto' }).click();
+  await expect(form.getByLabel('Importe')).toHaveValue('1500,50');
+  await expect(form.getByLabel('Tipo de gasto')).toHaveValue('fees');
+  await form.getByRole('button', { name: 'Registrar gasto' }).click();
+  await expect(page.getByText('Coincide con el extracto.')).toBeVisible();
+  await expect(page.getByText('En el banco y sin registrar')).toHaveCount(0);
+  await save.click();
+  await expect(page.getByText('No queda nada por conciliar')).toBeVisible();
+});

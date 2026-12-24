@@ -17,6 +17,15 @@ import {
   type PendingLine,
 } from '@estancia/domain';
 import { decimal } from '@estancia/forms';
+import {
+  expenseOf,
+  FileError,
+  matchStatement,
+  readStatement,
+  readTable,
+  type BankLine,
+  type Statement,
+} from '@estancia/importer';
 import { api, messageOf } from '@/lib/api';
 import { useOrg } from '@/lib/org';
 import { useSend } from '@/lib/send';
@@ -259,6 +268,7 @@ export function Credits({ finance }: { finance: Finance }) {
 export function Reconcile({ finance, today }: Props) {
   const { orgId, data, allowed } = useOrg();
   const send = useSend();
+  const act = useAct();
   const [busy, setBusy] = useState(false);
   const id = useId();
   const [accountId, setAccount] = useState(
@@ -266,9 +276,10 @@ export function Reconcile({ finance, today }: Props) {
   );
   const [until, setUntil] = useState(today);
   const [balance, setBalance] = useState('');
-  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const [list, setList] = useState<{ start: string; lines: PendingLine[] } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [file, setFile] = useState<{ name: string; statement: Statement } | null>(null);
   const account = finance.accounts.find((a) => a.id === accountId);
   useEffect(() => {
     if (!accountId) return;
@@ -277,7 +288,6 @@ export function Reconcile({ finance, today }: Props) {
       (r) => {
         if (!current) return;
         setList(r);
-        setMarked(new Set());
       },
       (e) => current && setMessage({ ok: false, text: messageOf(e) }),
     );
@@ -285,6 +295,10 @@ export function Reconcile({ finance, today }: Props) {
       current = false;
     };
   }, [orgId, accountId, data.revision]);
+  const reconciledOn = account?.reconciledOn ?? null;
+  const found = file && list ? matchStatement(file.statement, list.lines, reconciledOn) : null;
+  // Lo marcado es lo que coincide con el archivo, salvo lo que la persona cambió a mano.
+  const isMarked = (key: string) => (found?.pairs.has(key) ?? false) !== toggled.has(key);
   if (!account)
     return (
       <div className="empty">
@@ -293,17 +307,108 @@ export function Reconcile({ finance, today }: Props) {
     );
   const m = (v: string) => formatMoney(v, account.currency);
   const lines = (list?.lines ?? []).filter((l) => l.occurredOn <= until);
-  const chosen = lines.filter((l) => marked.has(l.id));
+  const chosen = lines.filter((l) => isMarked(l.id));
   const reached = sumMoney([list?.start ?? '0', ...chosen.map((l) => l.amount)]);
   const said = decimal(balance);
   const valid = /^-?\d{1,12}(\.\d{1,2})?$/.test(said);
   const off = valid ? sumMoney([said, negate(reached)]) : null;
   const toggle = (key: string) =>
-    setMarked((now) => {
+    setToggled((now) => {
       const next = new Set(now);
       if (!next.delete(key)) next.add(key);
       return next;
     });
+  const choose = async (f: File | undefined) => {
+    setMessage(null);
+    setFile(null);
+    setToggled(new Set());
+    if (!f) return;
+    try {
+      const statement = readStatement(readTable(new Uint8Array(await f.arrayBuffer())));
+      const last = statement.lines.at(-1)!.on;
+      if (last > today) throw new FileError('El extracto tiene fechas futuras');
+      setFile({ name: f.name, statement });
+      setUntil(last);
+      if (statement.closing) setBalance(statement.closing.replace('.', ','));
+    } catch (e) {
+      setMessage({
+        ok: false,
+        text:
+          e instanceof FileError
+            ? `${e.message}.`
+            : 'No se pudo leer el archivo. Guardalo como XLSX o CSV.',
+      });
+    }
+  };
+  // Si el extracto no empieza donde terminó lo conciliado, no va a cerrar: mejor decir por qué.
+  const opening = file?.statement.opening;
+  const gap =
+    !opening || !found || found.old > 0
+      ? null
+      : reconciledOn
+        ? toCents(opening) !== toCents(list?.start ?? '0') &&
+          `El extracto empieza en ${m(opening)} y la última conciliación terminó en ${m(list?.start ?? '0')}. Puede faltar un extracto en el medio.`
+        : toCents(opening) !== 0n &&
+          ![...found.pairs.values()].includes(null) &&
+          `El extracto empieza en ${m(opening)} y ningún saldo inicial registrado coincide. Empezá por el extracto del día en que abriste la cuenta, o corregí ese saldo.`;
+  const inBank = (l: PendingLine) => {
+    const at = found?.pairs.get(l.id);
+    if (at) return `${formatDate(at.on)}, ${at.detail}`;
+    return at === null ? 'Saldo con el que empieza' : '';
+  };
+  const register = (l: BankLine) => {
+    const out = l.amount.startsWith('-');
+    const base = {
+      amount: l.amount.replace('-', '').replace('.', ','),
+      date: l.on,
+      account: account.id,
+    };
+    const unpaid = finance.bills.some(
+      (b) =>
+        !isPaid(b) &&
+        b.currency === account.currency &&
+        b.direction === (out ? 'purchase' : 'sale'),
+    );
+    return (
+      <div className="row">
+        {out && (
+          <button
+            className="plain"
+            onClick={() =>
+              act('expense', {
+                ...base,
+                detail: l.detail.slice(0, 120),
+                category: expenseOf(l.detail),
+              })
+            }
+          >
+            Es un gasto
+          </button>
+        )}
+        {unpaid && (
+          <button
+            className="plain"
+            onClick={() => act('payment', { ...base, direction: out ? 'purchase' : 'sale' })}
+          >
+            {out ? 'Pagué una factura' : 'Cobré una factura'}
+          </button>
+        )}
+        {finance.accounts.length > 1 && (
+          <button
+            className="plain"
+            onClick={() =>
+              act('moneyTransfer', {
+                ...base,
+                ...(out ? { from: account.id } : { to: account.id }),
+              })
+            }
+          >
+            Pase entre cuentas
+          </button>
+        )}
+      </div>
+    );
+  };
   const save = async () => {
     setBusy(true);
     try {
@@ -313,6 +418,8 @@ export function Reconcile({ finance, today }: Props) {
       });
       setMessage({ ok: true, text: summary });
       setBalance('');
+      setFile(null);
+      setToggled(new Set());
     } catch (e) {
       setMessage({ ok: false, text: messageOf(e) });
     }
@@ -325,10 +432,32 @@ export function Reconcile({ finance, today }: Props) {
         Marcá lo que figura en el extracto del banco. Se guarda cuando la cuenta da igual al
         centavo.
       </p>
+      <div>
+        <label htmlFor={`${id}f`}>Extracto en Excel o CSV (opcional)</label>
+        <input
+          key={file ? 'con' : 'sin'}
+          id={`${id}f`}
+          type="file"
+          accept=".xlsx,.csv,.txt"
+          aria-describedby={`${id}h`}
+          onChange={(e) => void choose(e.target.files?.[0])}
+        />
+        <p id={`${id}h`} className="soft small">
+          Se lee en este navegador y no se guarda. Marca solo lo que coincide; vos revisás.
+        </p>
+      </div>
       <div className="row" style={{ alignItems: 'end' }}>
         <div>
           <label htmlFor={`${id}a`}>Cuenta</label>
-          <select id={`${id}a`} value={accountId} onChange={(e) => setAccount(e.target.value)}>
+          <select
+            id={`${id}a`}
+            value={accountId}
+            onChange={(e) => {
+              setAccount(e.target.value);
+              setToggled(new Set());
+              setFile(null);
+            }}
+          >
             {finance.accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -370,6 +499,56 @@ export function Reconcile({ finance, today }: Props) {
           {message.text}
         </p>
       )}
+      {file && found && (
+        <div className="stack" role="status">
+          <p>
+            <strong>{file.name}</strong>: {file.statement.lines.length - found.old} movimientos.{' '}
+            {found.pairs.size} coinciden con lo registrado y {found.missing.length} faltan
+            registrar.
+            {found.old > 0 && ` ${found.old} son de días ya conciliados.`}
+          </p>
+          {!file.statement.closing && (
+            <p className="notice">El archivo no trae saldos: escribí el del extracto.</p>
+          )}
+          {!file.statement.adds && (
+            <p className="notice">
+              Los saldos del archivo no siguen a sus importes. Puede faltar un renglón.
+            </p>
+          )}
+          {gap && <p className="notice">{gap}</p>}
+          {found.late.map(({ bank, booked }) => (
+            <p key={booked.id} className="notice">
+              «{booked.summary}» está registrado con fecha {formatDate(booked.occurredOn)} y el
+              banco lo muestra el {formatDate(bank.on)}. Anulalo y cargalo con la fecha del banco.
+            </p>
+          ))}
+          {file.statement.bad.length > 0 && (
+            <p className="notice">
+              No entendí {file.statement.bad.length === 1 ? 'la fila' : 'las filas'}{' '}
+              {file.statement.bad.slice(0, 8).join(', ')}. Revisalas en el archivo.
+            </p>
+          )}
+        </div>
+      )}
+      {found && found.missing.length > 0 && (
+        <div className="stack">
+          <h3>En el banco y sin registrar</h3>
+          <ul className="log wide">
+            {found.missing.map((l) => (
+              <li key={l.line}>
+                <div>
+                  <p>{l.detail}</p>
+                  <p className="small soft num">
+                    {formatDate(l.on)} · <strong>{m(l.amount)}</strong>
+                  </p>
+                </div>
+                {allowed('finance.write') && <div className="act">{register(l)}</div>}
+              </li>
+            ))}
+          </ul>
+          <h3>Registrado</h3>
+        </div>
+      )}
       {list && lines.length === 0 ? (
         <div className="empty">
           <p>No queda nada por conciliar en {account.name} hasta esa fecha.</p>
@@ -385,12 +564,19 @@ export function Reconcile({ finance, today }: Props) {
                     aria-label="Marcar todo"
                     checked={lines.length > 0 && chosen.length === lines.length}
                     onChange={(e) =>
-                      setMarked(new Set(e.target.checked ? lines.map((l) => l.id) : []))
+                      setToggled(
+                        new Set(
+                          lines
+                            .filter((l) => (found?.pairs.has(l.id) ?? false) !== e.target.checked)
+                            .map((l) => l.id),
+                        ),
+                      )
                     }
                   />
                 </th>
                 <th>Fecha</th>
                 <th>Movimiento</th>
+                {found && <th>En el extracto</th>}
                 <th className="n">Importe</th>
               </tr>
             </thead>
@@ -401,12 +587,13 @@ export function Reconcile({ finance, today }: Props) {
                     <input
                       type="checkbox"
                       aria-label={`${l.summary}, ${m(l.amount)}`}
-                      checked={marked.has(l.id)}
+                      checked={isMarked(l.id)}
                       onChange={() => toggle(l.id)}
                     />
                   </td>
                   <td className="num">{formatDate(l.occurredOn)}</td>
                   <td>{l.summary}</td>
+                  {found && <td className="small soft">{inBank(l) || 'No figura'}</td>}
                   <td className="n">{m(l.amount)}</td>
                 </tr>
               ))}
