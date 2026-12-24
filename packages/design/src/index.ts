@@ -119,6 +119,8 @@ export const landscape = {
   width: 1200,
   height: 380,
   sun: { x: 1010, r: 34, halo: 70, y: { dawn: 214, day: 70, dusk: 226, night: 66 } },
+  /** En pantallas angostas de día y de noche: arriba a la derecha, sin tapar el nombre del campo. */
+  sunNarrow: { x: 1140, y: 26 },
   far: 'M0 292h90c6-14 22-20 34-12 8-16 34-18 42-2 12-10 30-6 34 8h180c10-8 24-8 32 0h250c8-20 26-24 38-14 10-18 40-20 50 0 14-12 36-8 42 12h120c10-10 26-10 36 0h252v96H0z',
   tower: 'M868 312 884 196h4l16 116M873 276h26M877 246h18M871 294l27-18M876 264l20-18M890 190h42',
   wheel: {

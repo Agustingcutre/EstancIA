@@ -14,6 +14,7 @@ import {
 import { useAct } from '@/components/actions';
 import { BudgetAlert } from '@/components/budget-alert';
 import { Horizon } from '@/components/brand';
+import { DryAlert } from '@/components/dry-alert';
 import { FormDialog, text } from '@/components/form';
 import { QuickActions } from '@/components/quick-actions';
 import { useAsk } from '@/components/shell';
@@ -122,6 +123,7 @@ export default function Home() {
           </form>
         </div>
       </section>
+      <DryAlert />
       <BudgetAlert />
       <LowStock />
       <PendingCounts />

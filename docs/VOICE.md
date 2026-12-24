@@ -30,6 +30,7 @@ Orden en la web: proveedor contratado si está configurado, y si no el navegador
 - **Manga:** abrir, registrar animales de a uno ("la 204, 412 kilos, preñada") y cerrar.
 - **Lluvias:** registrar y consultar por período.
 - **Maquinaria:** altas, estado, lecturas, cambio de medidor, mantenimiento programado y hecho, consultas.
+- **Aguadas e instalaciones:** "Agregá un bebedero en el potrero 7", "El alambrado sur está en el potrero 7", "Se rompió el molino del bajo, hay que arreglarlo mañana", "¿Cómo están las aguadas?", "¿Hay hacienda sin agua?".
 - **Ventas:** reservar hacienda o grano con precio y fecha, cerrar una reserva, programar un viaje, registrar cómo llegó, cancelarlo y consultar. Si se vende algo reservado, pregunta si es esa venta.
 - **Agricultura:** campañas, cultivos, órdenes de labor ("leeme la orden 12"), labores hechas y dónde quedó la cosecha, entregas con carta de porte, pase de grano a alimento, liquidación de los viajes, grano guardado y margen de cada cultivo.
 - **Pastoreo y corrales:** ocupación y descanso, días de pastoreo, entregas de alimento, abrir, cerrar y consultar encierres. La fórmula de una ración se carga en pantalla.

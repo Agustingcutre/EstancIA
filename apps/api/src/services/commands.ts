@@ -78,6 +78,7 @@ const HANDLERS: Handlers = {
   'supply.consume': (run, p) => stock.moveStock(run, 'supply.consume', p),
   'machine.create': machinery.createMachine,
   'machine.status': machinery.setStatus,
+  'machine.place': machinery.placeMachine,
   'machine.meter': machinery.recordMeter,
   'machine.swap': machinery.swapMeter,
   'machine.plan': machinery.createPlan,

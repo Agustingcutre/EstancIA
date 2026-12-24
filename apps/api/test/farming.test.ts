@@ -196,6 +196,69 @@ describe('maquinaria', () => {
     expect(await code('machine.service', service())).toBe('validation');
   });
 
+  it('ubica una aguada en un potrero de su campo, y nunca una máquina', async () => {
+    const low = await paddock('Bajo');
+    const water = { farmId: w.farmId, name: 'Molino', kind: 'water', meter: 'none' };
+    const mill = await run('machine.create', { ...water, paddockId: low });
+    const at = async () => (await see()).machines.find((m) => m.id === mill)!.paddockId;
+    expect(await at()).toBe(low);
+    const place = (machineId: string, paddockId: string | null) =>
+      ['machine.place', { machineId, paddockId }] as const;
+    expect(await code(...place(mill, w.north))).toBe('not_found');
+    const [far] = [
+      (await w.boss.must('POST', `${w.base}/paddocks`, { farmId: w.farm2Id, name: 'Otro' })).id,
+    ];
+    expect(await code(...place(mill, far))).not.toBe('ok');
+    expect(await code(...place(tractor, low))).toBe('validation');
+    expect(
+      await code('machine.create', { ...water, name: 'T', kind: 'tractor', paddockId: low }),
+    ).toBe('validation');
+    expect(await code(...place(mill, null), await w.join('readonly'))).toBe('forbidden');
+    expect(await at()).toBe(low);
+    await run(...place(mill, null));
+    expect(await at()).toBeNull();
+  });
+
+  it('agenda el arreglo y lo cierra al volver a andar, al repararlo o al darlo de baja', async () => {
+    const mill = await run('machine.create', {
+      farmId: w.farmId,
+      name: 'Molino',
+      kind: 'water',
+      meter: 'none',
+      paddockId: await paddock('Bajo'),
+    });
+    const status = (to: string, extra: object = {}) =>
+      code('machine.status', { machineId: mill, status: to, reason: 'No sube agua', ...extra });
+    const states = async () => (await due()).map((t) => t.status).sort();
+    const broken = { fixBy: addDays(today, 2) };
+    expect(await status('broken', { fixBy: ago(1) })).toBe('validation');
+    expect(await status('retired', broken)).toBe('validation');
+    expect(await status('broken', broken)).toBe('ok');
+    const [fix] = await open();
+    expect(fix).toMatchObject({ title: 'Arreglar Molino', dueOn: broken.fixBy });
+    expect(await code('task.complete', { taskId: fix!.id, occurredOn: today })).toBe(
+      'needs_record',
+    );
+
+    expect(await status('active')).toBe('ok');
+    expect(await states()).toEqual(['done']);
+    // Un cambio de estado se corrige con otro: volver a romperse agenda un arreglo nuevo.
+    expect(await status('broken', broken)).toBe('ok');
+    expect(await states()).toEqual(['done', 'open']);
+    await run('machine.service', {
+      machineId: mill,
+      kind: 'repair',
+      detail: 'Cambio de cilindro',
+      occurredOn: today,
+      works: true,
+    });
+    expect(await states()).toEqual(['done', 'done']);
+    expect(await reverse('machine.service')).toBe('ok');
+    expect(await states()).toEqual(['done', 'open']);
+    expect(await status('retired')).toBe('ok');
+    expect(await states()).toEqual(['cancelled', 'done']);
+  });
+
   it('dos registros simultáneos del mismo mantenimiento dejan una sola fecha pendiente', async () => {
     const planId = await run('machine.plan', {
       machineId: tractor,

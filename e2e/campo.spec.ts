@@ -126,6 +126,15 @@ test('lluvias, maquinaria y labores por formulario y hablando', async ({ page })
   await form.getByRole('button', { name: 'Registrar', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Mantenimiento de Tractor grande');
 
+  await page.getByRole('link', { name: 'Maquinaria' }).click();
+  await page.getByRole('button', { name: 'Aguadas e instalaciones' }).click();
+  await page.getByRole('button', { name: 'Agregar instalación' }).click();
+  await form.getByLabel('Nombre').fill('Molino viejo');
+  await form.getByLabel('En qué potrero está').selectOption({ index: 1 });
+  await form.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Cambiar de lugar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tractor grande' })).toHaveCount(0);
+
   await page.getByRole('link', { name: 'Agricultura' }).click();
   await page.getByRole('button', { name: 'Crear campaña' }).click();
   await form.getByRole('button', { name: 'Crear campaña' }).click();

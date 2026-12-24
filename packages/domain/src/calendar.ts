@@ -232,6 +232,7 @@ export interface Supply {
 export const needsRecord = (t: Pick<Task, 'kind' | 'planId' | 'source'>) =>
   CLOSED_BY_RECORD.includes(t.kind) ||
   t.planId !== null ||
+  t.source === 'machinery' ||
   t.source === 'grazing' ||
   t.source === 'finance' ||
   t.source === 'sale';

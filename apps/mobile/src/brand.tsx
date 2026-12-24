@@ -21,6 +21,8 @@ export const Mark = ({ size = 34 }: { size?: number }) => (
 export function Horizon() {
   const now = skyAt(new Date().getHours());
   const s = sky[now];
+  const high = now === 'day' || now === 'night';
+  const sun = high ? l.sunNarrow : { x: l.sun.x, y: l.sun.y[now] };
   return (
     <Svg
       style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
@@ -37,8 +39,8 @@ export function Horizon() {
         </LinearGradient>
       </Defs>
       <Rect width={l.width} height={l.height} fill="url(#cielo)" />
-      <Circle cx={l.sun.x} cy={l.sun.y[now]} r={l.sun.halo} fill={s.sun} opacity={0.14} />
-      <Circle cx={l.sun.x} cy={l.sun.y[now]} r={l.sun.r} fill={s.sun} />
+      <Circle cx={sun.x} cy={sun.y} r={l.sun.halo} fill={s.sun} opacity={0.14} />
+      <Circle cx={sun.x} cy={sun.y} r={l.sun.r} fill={s.sun} />
       <Path fill={s.far} d={l.far} />
       <G stroke={s.near} strokeWidth={3} fill="none">
         <Path d={l.tower} />

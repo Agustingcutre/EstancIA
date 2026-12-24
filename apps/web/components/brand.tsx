@@ -41,6 +41,7 @@ export function Horizon({ timeZone }: { timeZone?: string }) {
   useEffect(() => setNow(skyAt(hourIn(timeZone))), [timeZone]);
   const s = sky[now];
   const id = `cielo-${now}`;
+  const high = now === 'day' || now === 'night';
   return (
     <svg
       className="horizon"
@@ -56,8 +57,15 @@ export function Horizon({ timeZone }: { timeZone?: string }) {
         </linearGradient>
       </defs>
       <rect width="1200" height="380" fill={`url(#${id})`} />
-      <circle cx={l.sun.x} cy={l.sun.y[now]} r={l.sun.halo} fill={s.sun} opacity="0.14" />
-      <circle cx={l.sun.x} cy={l.sun.y[now]} r={l.sun.r} fill={s.sun} />
+      {(high ? ['wide', 'narrow'] : ['']).map((only) => {
+        const at = only === 'narrow' ? l.sunNarrow : { x: l.sun.x, y: l.sun.y[now] };
+        return (
+          <g key={only} className={only} fill={s.sun}>
+            <circle cx={at.x} cy={at.y} r={l.sun.halo} opacity="0.14" />
+            <circle cx={at.x} cy={at.y} r={l.sun.r} />
+          </g>
+        );
+      })}
       <path fill={s.far} d={l.far} />
       <g stroke={s.near} strokeWidth="3" fill="none">
         <path d={l.tower} />

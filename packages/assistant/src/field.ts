@@ -4,11 +4,13 @@ import {
   CROP_LABELS,
   cropStage,
   cropYield,
+  dryPaddocks,
   formatDate,
   formatHa,
   formatMeter,
   formatMm,
   formatQuantity,
+  isInfra,
   isWholeUnit,
   MACHINE_LABELS,
   MACHINE_STATUS_LABELS,
@@ -55,7 +57,9 @@ const MACHINE_WORDS: readonly (readonly [RegExp, MachineKind])[] = [
   [/\b(pulverizadoras?|mosquito)\b/, 'sprayer'],
   [/\bsembradoras?\b/, 'seeder'],
   [/\b(camionetas?|camion(es)?|cuatriciclo|vehiculos?|auto)\b/, 'vehicle'],
-  [/\b(molinos?|bomba|aguada|tanque australiano)\b/, 'water'],
+  [/\b(molinos?|bombas?|aguadas?|bebederos?|tanques? australianos?)\b/, 'water'],
+  [/\b(alambrados?|alambres?|electrico|boyeros?|tranqueras?)\b/, 'fence'],
+  [/\b(mangas?|bretes?|cargadores?|corrales)\b/, 'facility'],
   [/\b(mixer|enrolladora|desmalezadora|rastra|implemento|acoplado)\b/, 'implement'],
 ];
 const CROP_WORDS: readonly (readonly [RegExp, Crop])[] = [
@@ -92,8 +96,12 @@ const LOADED = /\b(carg(amos|ue|aron|a|ale|uen))\b/;
 const EVERY = /\bcada (\d+|un|una)? ?(horas?|hs|kilometros|km|dias?|semanas?|mes(?:es)?|anos?)\b/;
 const SERVICE =
   /\b(hicimos|hice|hicieron|cambiamos|cambie|cambiaron|engras(amos|e|aron)|arregl(amos|e|aron)|arreglo|repar(amos|e|aron)|se hizo|service hecho)\b/;
-const BROKEN = /\b(se rompio|esta rot[oa]|rompimos|no (arranca|anda|funciona)|fuera de servicio)\b/;
+const BROKEN =
+  /\b(se (rompio|corto|cayo|rajo|pincho)|sin agua|no (sube|tira|saca|larga) agua|esta (cortad|caid)[oa]|esta rot[oa]|rompimos|no (arranca|anda|funciona)|fuera de servicio)\b/;
 const FIXED = /\b(ya (anda|funciona|arranca)|volvio a (andar|funcionar)|quedo andando)\b/;
+const INFRA_WORD =
+  /\b(molinos?|aguadas?|bebederos?|alambrados?|tranqueras?|instalaciones|infraestructura)\b/;
+const THIRST = /\b(sin agua|falta agua|se quedo sin agua)\b/;
 const SWAPPED =
   /\b(cambi\w+|pus(imos|e|ieron)|coloc\w+|reemplaz\w+)\b.*\b(horometro|cuentakilometros|medidor)\b|\b(horometro|cuentakilometros|medidor) nuevo\b/;
 const RETIRED = /\b(de baja)\b/;
@@ -141,10 +149,16 @@ export function detectField(said: Said, ctx: AssistantContext): Tool | null {
     );
   const machines = machinesSaid(text, ctx);
   const supply = SUPPLY_WORD.test(plain) || pick(text, ctx.data.supplies).length > 0;
+  if (question && THIRST.test(plain)) return 'machine.query';
   if (question) {
     if (cattle) return null;
     if (RAIN.test(plain)) return 'rain.query';
     if (/\b(maquinas?|maquinaria)\b/.test(plain) && !/\bcuando\b/.test(plain))
+      return 'machine.query';
+    if (
+      INFRA_WORD.test(plain) &&
+      /\b(como|estan?|and(a|an)|funciona\w*|rot[oa]s?|hay)\b/.test(plain)
+    )
       return 'machine.query';
     if (
       machines.length > 0 &&
@@ -183,6 +197,8 @@ export function detectField(said: Said, ctx: AssistantContext): Tool | null {
     return 'crop.create';
   if (/\b(sac(a|ar|ame)|quit\w*|elimin\w*) (el )?(plan|mantenimiento|service)\b/.test(plain))
     return 'machine.unplan';
+  // "Se rompió el molino, hay que arreglarlo mañana": cuenta la rotura y para cuándo el arreglo.
+  if (machines.length > 0 && BROKEN.test(plain) && !SCHEDULE.test(plain)) return 'machine.status';
   if (SCHEDULE.test(plain) || PLANNED.test(plain)) return null;
   if (supply && (RECEIVED.test(plain) || USED.test(plain) || LOADED.test(plain))) {
     if (RECEIVED.test(plain)) return 'supply.receive';
@@ -192,12 +208,19 @@ export function detectField(said: Said, ctx: AssistantContext): Tool | null {
       : 'supply.consume';
   }
   if (
-    /\b(agrega\w*|registra\w*|crea\w*|suma\w*|compramos) (un |una |el |la )?(nuev[oa] )?(maquina|tractor|cosechadora|pulverizadora|sembradora|camioneta|camion|molino|bomba|mixer|enrolladora|implemento)\b/.test(
+    /\b(agrega\w*|registra\w*|crea\w*|suma\w*|compramos) (un |una |el |la )?(nuev[oa] )?(maquina|tractor|cosechadora|pulverizadora|sembradora|camioneta|camion|molino|bomba|mixer|enrolladora|implemento|aguada|bebedero|tanque australiano|alambrado|tranquera|manga|brete|cargador)\b/.test(
       plain,
     )
   )
     return 'machine.create';
   if (machines.length === 0) return null;
+  if (
+    machines.every(isInfra) &&
+    /\b(esta|queda|es|ubica\w*|pone(lo|la)?|mov(i|e|imos))\b.* (en|al|del?) /.test(plain) &&
+    !BROKEN.test(plain) &&
+    said.paddocks().length > 0
+  )
+    return 'machine.place';
   if (SWAPPED.test(plain)) return 'machine.swap';
   if (RETIRED.test(plain) || BROKEN.test(plain) || FIXED.test(plain)) return 'machine.status';
   if (SERVICE.test(plain)) return 'machine.service';
@@ -421,7 +444,13 @@ function querySupply(said: Said, _s: Slots, ctx: AssistantContext): Interpretati
 
 /* --------------------------------------------- Maquinaria --------------------------------------------- */
 function machineSaid(said: Said, s: Slots, ctx: AssistantContext): Machine {
-  const found = machinesSaid(said.text, ctx);
+  let found = machinesSaid(said.text, ctx);
+  // "El molino del potrero 7": el lugar distingue a uno de otro.
+  if (found.length > 1) {
+    const at = said.paddocks().map((p) => p.id);
+    const there = found.filter((m) => m.paddockId && at.includes(m.paddockId));
+    if (there.length > 0) found = there;
+  }
   if (found.length === 1) s.machine = found[0]!.id;
   const machine = ctx.data.machines.find((m) => m.id === s.machine);
   if (machine) return machine;
@@ -430,7 +459,7 @@ function machineSaid(said: Said, s: Slots, ctx: AssistantContext): Machine {
     throw decline(`${ctx.farmName} no tiene máquinas cargadas. Agregalas desde Maquinaria.`);
   throw ask(
     'machine',
-    '¿Cuál máquina?',
+    list.every(isInfra) ? '¿Cuál de estas?' : '¿Cuál máquina?',
     list.map((m) => m.name),
   );
 }
@@ -476,6 +505,12 @@ function createMachine(said: Said, s: Slots, ctx: AssistantContext): Interpretat
   s.kind ||= kindOf(said.asking === 'name' ? normalize(s.name) : said.plain) ?? '';
   if (!s.kind) throw ask('kind', '¿Qué es?', Object.values(MACHINE_LABELS));
   const kind = s.kind as MachineKind;
+  const infra = isInfra({ kind });
+  if (infra && !s.paddock) {
+    const [at] = said.paddocks();
+    if (at) s.paddock = at.id;
+  }
+  if (infra) s.meter ||= 'none';
   const meter = /\bsin medidor\b/.test(said.plain)
     ? 'none'
     : /\b(horas?|horometro)\b/.test(said.plain)
@@ -493,14 +528,40 @@ function createMachine(said: Said, s: Slots, ctx: AssistantContext): Interpretat
   return operation(
     {
       type: 'machine.create',
-      payload: { farmId: ctx.data.farmId, name: s.name, kind, meter: s.meter as Meter },
+      payload: {
+        farmId: ctx.data.farmId,
+        name: s.name,
+        kind,
+        meter: s.meter as Meter,
+        ...(s.paddock ? { paddockId: s.paddock } : {}),
+      },
     },
-    `Agregar ${s.name} (${MACHINE_LABELS[kind].toLowerCase()}) a ${ctx.farmName}, ${s.meter === 'none' ? 'sin medidor' : s.meter === 'hours' ? 'con control por horas' : 'con control por kilómetros'}`,
+    `Agregar ${s.name} (${MACHINE_LABELS[kind].toLowerCase()}) a ${ctx.farmName}${s.paddock ? `, en ${paddockName(ctx, s.paddock)}` : ''}${infra ? '' : ', '}${infra && s.meter === 'none' ? '' : s.meter === 'none' ? 'sin medidor' : s.meter === 'hours' ? 'con control por horas' : 'con control por kilómetros'}`,
+  );
+}
+
+function placeMachine(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  const m = machineSaid(said, s, ctx);
+  const at = said.paddocks().at(-1);
+  if (at) s.paddock = at.id;
+  if (!s.paddock)
+    throw ask(
+      'paddock',
+      `¿En qué potrero está ${m.name}?`,
+      ctx.data.paddocks.map((p) => p.name),
+    );
+  return operation(
+    { type: 'machine.place', payload: { machineId: m.id, paddockId: s.paddock } },
+    `${m.name} está en ${paddockName(ctx, s.paddock)}`,
   );
 }
 
 function machineStatus(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   if (said.asking === 'reason') s.reason = keep(said.raw);
+  else {
+    const by = extractFuture(said.text, ctx.today);
+    if (by.kind === 'date' && by.date > ctx.today) s.date = by.date;
+  }
   const m = machineSaid(said, s, ctx);
   if (!s.status) {
     s.status = RETIRED.test(said.plain) ? 'retired' : FIXED.test(said.plain) ? 'active' : 'broken';
@@ -510,6 +571,14 @@ function machineStatus(said: Said, s: Slots, ctx: AssistantContext): Interpretat
   const status = s.status as 'broken';
   if (m.status === status)
     throw decline(`${m.name} ya figura como "${MACHINE_STATUS_LABELS[status].toLowerCase()}".`);
+  const fixBy = s.status === 'broken' ? s.date : undefined;
+  const dry =
+    s.status === 'broken' && m.paddockId
+      ? dryPaddocks(
+          ctx.data.machines.map((x) => (x.id === m.id ? { ...x, status: 'broken' as const } : x)),
+          ctx.data.cattle.filter((c) => c.paddockId === m.paddockId),
+        )
+      : [];
   if (!s.reason || s.reason.length < 3)
     throw ask(
       'reason',
@@ -517,9 +586,17 @@ function machineStatus(said: Said, s: Slots, ctx: AssistantContext): Interpretat
       s.status === 'retired' ? ['Se vendió', 'Ya no se usa'] : [],
     );
   return operation(
-    { type: 'machine.status', payload: { machineId: m.id, status, reason: s.reason } },
-    `${m.name} pasa a "${MACHINE_STATUS_LABELS[status].toLowerCase()}". Motivo: ${s.reason}`,
-    s.status === 'retired' ? ['También se cancelan sus mantenimientos agendados.'] : [],
+    {
+      type: 'machine.status',
+      payload: { machineId: m.id, status, reason: s.reason, ...(fixBy ? { fixBy } : {}) },
+    },
+    `${m.name} pasa a "${MACHINE_STATUS_LABELS[status].toLowerCase()}". Motivo: ${s.reason}${fixBy ? `. Arreglo agendado para el ${formatDate(fixBy)}` : ''}`,
+    s.status === 'retired'
+      ? ['También se cancelan sus mantenimientos agendados.']
+      : dry.map(
+          (d) =>
+            `En ${paddockName(ctx, d.paddockId)} hay ${d.heads} cabezas y no queda otra aguada cargada que ande.`,
+        ),
   );
 }
 
@@ -701,18 +778,39 @@ function serviceMachine(said: Said, s: Slots, ctx: AssistantContext): Interpreta
   );
 }
 
-function describe(m: Machine, today: string) {
+function describe(m: Machine, ctx: AssistantContext) {
+  const { today } = ctx;
+  const at = m.paddockId && paddockName(ctx, m.paddockId);
   const plans = m.plans.map((p) => {
     const left = planRemaining(m, p);
     return `${p.name}: ${p.dueOn ? `${relativeDay(p.dueOn, today)}, ${formatDate(p.dueOn)}${p.estimated ? ' (estimado)' : ''}` : 'sin fecha estimada, faltan lecturas'}${left ? `, ${left.text}` : ''}`;
   });
-  return `${m.name}: ${MACHINE_STATUS_LABELS[m.status].toLowerCase()}${m.status === 'broken' && m.statusReason ? ` (${m.statusReason})` : ''}${m.reading ? `, ${formatMeter(m.reading.value, m.meter)} al ${formatDate(m.reading.occurredOn)}` : m.meter === 'none' ? '' : ', sin lecturas'}${plans.length > 0 ? `. ${plans.join('. ')}` : ''}`;
+  return `${m.name}${at ? `, en ${at}` : ''}: ${MACHINE_STATUS_LABELS[m.status].toLowerCase()}${m.status === 'broken' && m.statusReason ? ` (${m.statusReason})` : ''}${m.reading ? `, ${formatMeter(m.reading.value, m.meter)} al ${formatDate(m.reading.occurredOn)}` : m.meter === 'none' ? '' : ', sin lecturas'}${plans.length > 0 ? `. ${plans.join('. ')}` : ''}`;
 }
 function queryMachines(said: Said, _s: Slots, ctx: AssistantContext): Interpretation {
   const all = ctx.data.machines.filter((m) => m.status !== 'retired');
-  if (all.length === 0) return answer(`No hay máquinas cargadas en ${ctx.farmName}.`);
+  if (all.length === 0 && !INFRA_WORD.test(said.plain) && !THIRST.test(said.plain))
+    return answer(`No hay máquinas cargadas en ${ctx.farmName}.`);
   const named = machinesSaid(said.text, ctx);
-  let list = named.length > 0 ? named : all;
+  if (THIRST.test(said.plain)) {
+    const dry = dryPaddocks(all, ctx.data.cattle);
+    const known = all.some((m) => m.kind === 'water' && m.paddockId);
+    return answer(
+      dry.length > 0
+        ? `${dry.map((d) => `En ${paddockName(ctx, d.paddockId)} hay ${d.heads} cabezas y no anda ${d.names.join(' ni ')}`).join('. ')}.`
+        : known
+          ? 'Ninguna aguada con hacienda figura rota. Solo miro las que tienen potrero asignado.'
+          : 'No hay aguadas con potrero asignado, así que no puedo saberlo. Agregalas en Maquinaria, en Aguadas e instalaciones.',
+    );
+  }
+  let list =
+    named.length > 0
+      ? named
+      : /\b(instalaciones|infraestructura)\b/.test(said.plain)
+        ? all.filter(isInfra)
+        : all;
+  if (named.length === 0 && INFRA_WORD.test(said.plain) && !list.some(isInfra))
+    return answer(`No hay aguadas, alambrados ni instalaciones cargadas en ${ctx.farmName}.`);
   if (/\b(rot[oa]s?|fuera de servicio|no andan?)\b/.test(said.plain) && named.length === 0) {
     list = all.filter((m) => m.status === 'broken');
     if (list.length === 0) return answer(`Ninguna máquina figura fuera de servicio.`);
@@ -731,7 +829,7 @@ function queryMachines(said: Said, _s: Slots, ctx: AssistantContext): Interpreta
   return answer(
     `${list
       .slice(0, 6)
-      .map((m) => describe(m, ctx.today))
+      .map((m) => describe(m, ctx))
       .join('.\n')}.`,
   );
 }
@@ -1065,6 +1163,7 @@ export const FIELD_TOOLS = {
   'supply.query': querySupply,
   'machine.create': createMachine,
   'machine.status': machineStatus,
+  'machine.place': placeMachine,
   'machine.meter': meter,
   'machine.swap': swap,
   'machine.plan': planMachine,

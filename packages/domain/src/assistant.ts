@@ -44,6 +44,7 @@ export const TOOLS = [
   'item.pack',
   'machine.create',
   'machine.status',
+  'machine.place',
   'machine.meter',
   'machine.swap',
   'machine.plan',

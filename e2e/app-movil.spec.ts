@@ -467,3 +467,15 @@ test('ventas sin señal: reserva con señal, sale el camión sin señal y se reg
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
   await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
 });
+
+test('una aguada se agrega desde Maquinaria, sin mezclarla con las máquinas', async ({ page }) => {
+  await prepare(page);
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Maquinaria' }).click();
+  await page.getByRole('button', { name: 'Agregar instalación' }).click();
+  await expect(page.getByText('En qué potrero está')).toBeVisible();
+  await page.getByLabel('Nombre').fill('Molino viejo');
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(page.getByText('Molino viejo', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cambiar de lugar' })).toBeVisible();
+});

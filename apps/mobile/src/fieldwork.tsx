@@ -20,6 +20,7 @@ import {
   formatTons,
   times,
   grazingState,
+  isInfra,
   isOpen,
   isSupply,
   MACHINE_LABELS,
@@ -357,12 +358,15 @@ export function MachineryScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) =
           <Button primary title="Cargar combustible" onPress={() => act('supplyOut')} />
         )}
         {allowed('machine.write') && (
-          <Button title="Agregar máquina" onPress={() => act('machine')} />
+          <>
+            <Button title="Agregar máquina" onPress={() => act('machine')} />
+            <Button title="Agregar instalación" onPress={() => act('machine', { infra: '1' })} />
+          </>
         )}
       </View>
       {machines.length === 0 && (
         <Text style={s.body}>
-          Agregá tractores, camionetas o molinos y programá cada cuánto se mantienen.
+          Agregá tractores, camionetas, aguadas o alambrados y programá cada cuánto se mantienen.
         </Text>
       )}
       {tasks.length > 0 && (
@@ -371,79 +375,96 @@ export function MachineryScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) =
           <TaskList tasks={tasks} onOpen={onOpen} />
         </View>
       )}
-      {machines.map((m) => (
-        <Section key={m.id}>
-          <View style={s.between}>
-            <View style={{ flex: 1 }}>
-              <Heading>{m.name}</Heading>
-              <Text style={s.soft}>{MACHINE_LABELS[m.kind]}</Text>
-            </View>
-            {m.meter !== 'none' && (
-              <Text style={s.heading}>
-                {m.reading ? formatMeter(m.reading.value, m.meter) : 'Sin lecturas'}
-              </Text>
-            )}
-          </View>
-          {m.status === 'broken' && (
-            <Notice tone="error">{`Fuera de servicio. ${m.statusReason ?? ''}`}</Notice>
-          )}
-          {m.plans.map((p) => {
-            const left = planRemaining(m, p);
-            return (
-              <View key={p.id} style={[s.line, { paddingVertical: 10, gap: 2 }]}>
-                <Text style={s.label}>{p.name}</Text>
+      {[...machines]
+        .sort(
+          (a, b) =>
+            Number(b.status === 'broken') - Number(a.status === 'broken') ||
+            Number(isInfra(a)) - Number(isInfra(b)),
+        )
+        .map((m) => (
+          <Section key={m.id}>
+            <View style={s.between}>
+              <View style={{ flex: 1 }}>
+                <Heading>{m.name}</Heading>
                 <Text style={s.soft}>
-                  {[
-                    p.dueOn
-                      ? `Toca ${relativeDay(p.dueOn, today)}${p.estimated ? ', estimado' : ''}`
-                      : 'Faltan lecturas para estimar la fecha',
-                    left?.text,
-                  ]
+                  {[MACHINE_LABELS[m.kind], data.paddocks.find((p) => p.id === m.paddockId)?.name]
                     .filter(Boolean)
-                    .join('; ')}
+                    .join(', ')}
                 </Text>
               </View>
-            );
-          })}
-          <View style={[s.row, { gap: 4, marginLeft: -8 }]}>
-            {log && m.meter !== 'none' && (
-              <Button
-                plain
-                title="Cargar lectura"
-                onPress={() => act('machineMeter', { machine: m.id })}
-              />
+              {m.meter !== 'none' && (
+                <Text style={s.heading}>
+                  {m.reading ? formatMeter(m.reading.value, m.meter) : 'Sin lecturas'}
+                </Text>
+              )}
+            </View>
+            {m.status === 'broken' && (
+              <Notice tone="error">{`Fuera de servicio. ${m.statusReason ?? ''}`}</Notice>
             )}
-            {log && m.meter !== 'none' && m.reading && (
-              <Button
-                plain
-                title="Se cambió el medidor"
-                onPress={() => act('machineSwap', { machine: m.id })}
-              />
-            )}
-            {log && (
-              <>
+            {m.plans.map((p) => {
+              const left = planRemaining(m, p);
+              return (
+                <View key={p.id} style={[s.line, { paddingVertical: 10, gap: 2 }]}>
+                  <Text style={s.label}>{p.name}</Text>
+                  <Text style={s.soft}>
+                    {[
+                      p.dueOn
+                        ? `Toca ${relativeDay(p.dueOn, today)}${p.estimated ? ', estimado' : ''}`
+                        : 'Faltan lecturas para estimar la fecha',
+                      left?.text,
+                    ]
+                      .filter(Boolean)
+                      .join('; ')}
+                  </Text>
+                </View>
+              );
+            })}
+            <View style={[s.row, { gap: 4, marginLeft: -8 }]}>
+              {log && m.meter !== 'none' && (
                 <Button
                   plain
-                  title="Mantenimiento"
-                  onPress={() => act('machineService', { machine: m.id })}
+                  title="Cargar lectura"
+                  onPress={() => act('machineMeter', { machine: m.id })}
                 />
+              )}
+              {log && m.meter !== 'none' && m.reading && (
                 <Button
                   plain
-                  title="Cambiar estado"
-                  onPress={() => act('machineStatus', { machine: m.id })}
+                  title="Se cambió el medidor"
+                  onPress={() => act('machineSwap', { machine: m.id })}
                 />
-              </>
-            )}
-            {allowed('machine.write') && (
-              <Button
-                plain
-                title="Programar"
-                onPress={() => act('machinePlan', { machine: m.id })}
-              />
-            )}
-          </View>
-        </Section>
-      ))}
+              )}
+              {log && (
+                <>
+                  <Button
+                    plain
+                    title="Mantenimiento"
+                    onPress={() => act('machineService', { machine: m.id })}
+                  />
+                  <Button
+                    plain
+                    title="Cambiar estado"
+                    onPress={() => act('machineStatus', { machine: m.id })}
+                  />
+                </>
+              )}
+              {isInfra(m) && allowed('machine.write') && (
+                <Button
+                  plain
+                  title="Cambiar de lugar"
+                  onPress={() => act('machinePlace', { machine: m.id })}
+                />
+              )}
+              {allowed('machine.write') && (
+                <Button
+                  plain
+                  title="Programar"
+                  onPress={() => act('machinePlan', { machine: m.id })}
+                />
+              )}
+            </View>
+          </Section>
+        ))}
     </>
   );
 }

@@ -471,6 +471,9 @@ main > *,
   height: 100%;
   display: block;
 }
+.horizon .narrow {
+  display: none;
+}
 .cols {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -961,6 +964,12 @@ dialog form,
   }
   .hero h1 {
     font-size: 34px;
+  }
+  .horizon .wide {
+    display: none;
+  }
+  .horizon .narrow {
+    display: inline;
   }
   .shell {
     grid-template-columns: minmax(0, 1fr);

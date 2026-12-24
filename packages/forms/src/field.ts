@@ -9,6 +9,7 @@ import {
   formatHa,
   formatMeter,
   formatQuantity,
+  isInfra,
   isSupply,
   MACHINE_KINDS,
   MACHINE_LABELS,
@@ -22,6 +23,7 @@ import {
   WORK_KINDS,
   WORK_LABELS,
   type Farm,
+  type MachineKind,
   type Snapshot,
 } from '@estancia/domain';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
@@ -215,45 +217,86 @@ export function fieldSpecs({
     supplyIn: () => supply(true),
     supplyOut: () => supply(false),
 
-    machine: () => ({
-      title: 'Agregar una máquina o instalación',
-      submit: 'Agregar',
-      more: 'Patente o número de serie',
-      initial: { date: today },
-      fields: (v) => [
-        { name: 'name', label: 'Nombre', hint: 'Como la llaman en el campo' },
-        {
-          name: 'kind',
-          label: 'Qué es',
-          type: 'select',
-          options: labels(MACHINE_KINDS, MACHINE_LABELS),
-          half: true,
+    machine: (preset: Values) => {
+      const infra = preset.infra === '1';
+      const kinds = MACHINE_KINDS.filter((k) => isInfra({ kind: k }) === infra);
+      return {
+        title: infra ? 'Agregar una aguada o instalación' : 'Agregar una máquina',
+        submit: 'Agregar',
+        more: 'Patente o número de serie',
+        initial: { date: today },
+        fields: (v) => {
+          const kind = (v.kind ?? kinds[0]) as MachineKind;
+          return [
+            { name: 'name', label: 'Nombre', hint: 'Como la llaman en el campo' },
+            {
+              name: 'kind',
+              label: 'Qué es',
+              type: 'select',
+              options: labels(kinds, MACHINE_LABELS),
+              half: true,
+            },
+            {
+              name: 'meter',
+              label: 'Se controla por',
+              type: 'select',
+              options: labels(isInfra({ kind }) ? ['none', 'hours'] : METERS, METER_LABELS),
+              half: true,
+            },
+            isInfra({ kind }) &&
+              paddocks.length > 0 && {
+                name: 'paddock',
+                label: 'En qué potrero está',
+                type: 'select',
+                optional: true,
+                hint: 'Si es una aguada, avisa cuando la hacienda se queda sin agua',
+                options: pick(paddocks),
+              },
+            (v.meter ?? (isInfra({ kind }) ? 'none' : 'hours')) !== 'none' && {
+              name: 'value',
+              label: 'Cuánto marca hoy',
+              type: 'decimal',
+              optional: true,
+            },
+            !isInfra({ kind }) && {
+              name: 'plate',
+              label: 'Patente o número de serie',
+              optional: true,
+              more: true,
+            },
+          ];
         },
+        build: (v) => ({
+          type: 'machine.create',
+          payload: {
+            farmId,
+            name: v.name,
+            kind: v.kind,
+            meter: v.meter,
+            ...(v.plate ? { plate: v.plate } : {}),
+            ...(v.paddock ? { paddockId: v.paddock } : {}),
+            ...(v.value && v.meter !== 'none' ? { value: decimal(v.value), readOn: today } : {}),
+          },
+        }),
+      };
+    },
+    machinePlace: () => ({
+      title: 'Cambiar de lugar',
+      submit: 'Guardar lugar',
+      initial: {},
+      fields: () => [
         {
-          name: 'meter',
-          label: 'Se controla por',
+          name: 'paddock',
+          label: 'En qué potrero está',
           type: 'select',
-          options: labels(METERS, METER_LABELS),
-          half: true,
-        },
-        v.meter !== 'none' && {
-          name: 'value',
-          label: 'Cuánto marca hoy',
-          type: 'decimal',
           optional: true,
+          hint: 'Sin elegir: no es de un potrero en particular',
+          options: pick(paddocks),
         },
-        { name: 'plate', label: 'Patente o número de serie', optional: true, more: true },
       ],
       build: (v) => ({
-        type: 'machine.create',
-        payload: {
-          farmId,
-          name: v.name,
-          kind: v.kind,
-          meter: v.meter,
-          ...(v.plate ? { plate: v.plate } : {}),
-          ...(v.value && v.meter !== 'none' ? { value: decimal(v.value), readOn: today } : {}),
-        },
+        type: 'machine.place',
+        payload: { machineId: v.machine, paddockId: v.paddock || null },
       }),
     }),
     machineStatus: () => ({
@@ -273,11 +316,24 @@ export function fieldSpecs({
             ),
           },
           { name: 'reason', label: '¿Qué pasó?' },
+          (v.status ?? (now === 'active' ? 'broken' : 'active')) === 'broken' && {
+            name: 'fixBy',
+            label: 'Arreglar para el',
+            type: 'date',
+            optional: true,
+            min: today,
+            hint: 'Queda en el calendario y se cierra cuando vuelve a andar',
+          },
         ];
       },
       build: (v) => ({
         type: 'machine.status',
-        payload: { machineId: v.machine, status: v.status, reason: v.reason },
+        payload: {
+          machineId: v.machine,
+          status: v.status,
+          reason: v.reason,
+          ...(v.fixBy && v.status === 'broken' ? { fixBy: v.fixBy } : {}),
+        },
       }),
     }),
     machineMeter: () => ({
@@ -742,7 +798,7 @@ export function fieldSpecs({
         },
       }),
     }),
-  } satisfies Record<string, () => FormSpec>;
+  } satisfies Record<string, (preset: Values) => FormSpec>;
 }
 
 /** Un número del sistema como lo escribiría una persona: "12,345" no se confunde con doce mil. */

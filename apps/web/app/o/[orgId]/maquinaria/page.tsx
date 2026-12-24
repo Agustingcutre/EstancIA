@@ -4,6 +4,7 @@ import {
   formatDate,
   formatMeter,
   formatQuantity,
+  isInfra,
   isOpen,
   MACHINE_LABELS,
   MACHINE_STATUS_LABELS,
@@ -12,6 +13,7 @@ import {
   todayIn,
   type Machine,
 } from '@estancia/domain';
+import { useState } from 'react';
 import { useAct } from '@/components/actions';
 import { History } from '@/components/history';
 import { Agenda } from '@/components/tasks';
@@ -20,10 +22,23 @@ import { useOrg } from '@/lib/org';
 export default function Machinery() {
   const { data, farm, allowed, warehouses } = useOrg();
   const act = useAct();
+  const [infra, setInfra] = useState(false);
   if (!farm) return <p className="notice">Primero agregá un campo desde Hoy.</p>;
   if (!allowed('machine.read')) return <p className="notice">Tu rol no incluye la maquinaria.</p>;
-  const machines = data.machines.filter((m) => m.farmId === farm.id && m.status !== 'retired');
-  const tasks = agenda(data, farm.id).filter((t) => isOpen(t) && t.kind === 'machinery');
+  // Lo que no anda va primero.
+  const machines = data.machines
+    .filter((m) => m.farmId === farm.id && m.status !== 'retired' && isInfra(m) === infra)
+    .sort((a, b) => Number(b.status === 'broken') - Number(a.status === 'broken'));
+  // Una tarea a mano no dice de qué es: se muestra con las máquinas.
+  const fixed = new Set(
+    data.machines
+      .filter(isInfra)
+      .flatMap((m) => [m.repairTaskId, ...m.plans.map((p) => p.id)].filter(Boolean)),
+  );
+  const tasks = agenda(data, farm.id).filter(
+    (t) =>
+      isOpen(t) && t.kind === 'machinery' && (fixed.has(t.id) || fixed.has(t.planId)) === infra,
+  );
   const fuel = data.items.some((i) => i.kind === 'fuel' || i.kind === 'spare_part');
   return (
     <>
@@ -33,21 +48,34 @@ export default function Machinery() {
           <p>Uso, combustible y mantenimiento. Las fechas por uso salen de las lecturas reales.</p>
         </div>
         <div className="row">
-          {machines.length > 0 && fuel && warehouses.length > 0 && allowed('stock.consume') && (
-            <button onClick={() => act('supplyOut')}>Cargar combustible</button>
-          )}
+          {!infra &&
+            machines.length > 0 &&
+            fuel &&
+            warehouses.length > 0 &&
+            allowed('stock.consume') && (
+              <button onClick={() => act('supplyOut')}>Cargar combustible</button>
+            )}
           {allowed('machine.write') && (
-            <button className="primary" onClick={() => act('machine')}>
-              Agregar máquina
+            <button className="primary" onClick={() => act('machine', infra ? { infra: '1' } : {})}>
+              {infra ? 'Agregar instalación' : 'Agregar máquina'}
             </button>
           )}
         </div>
       </div>
+      <div className="filters" role="group" aria-label="Qué mostrar">
+        <button aria-pressed={!infra} onClick={() => setInfra(false)}>
+          Máquinas y vehículos
+        </button>
+        <button aria-pressed={infra} onClick={() => setInfra(true)}>
+          Aguadas e instalaciones
+        </button>
+      </div>
       {machines.length === 0 ? (
         <div className="empty">
           <p>
-            Agregá tractores, camionetas, molinos o mangas. Después programá cada cuánto se
-            mantienen y el calendario avisa solo.
+            {infra
+              ? 'Agregá molinos, bebederos, alambrados, tranqueras o mangas, con su potrero. Si se rompe una aguada, Hoy avisa qué hacienda queda sin agua.'
+              : 'Agregá tractores, camionetas o implementos. Después programá cada cuánto se mantienen y el calendario avisa solo.'}
           </p>
         </div>
       ) : (
@@ -78,8 +106,9 @@ export default function Machinery() {
 }
 
 function MachineSection({ machine: m }: { machine: Machine }) {
-  const { farm, allowed } = useOrg();
+  const { data, farm, allowed } = useOrg();
   const act = useAct();
+  const place = data.paddocks.find((p) => p.id === m.paddockId)?.name;
   const today = todayIn(farm!.timezone);
   const log = allowed('machine.log');
   return (
@@ -89,6 +118,7 @@ function MachineSection({ machine: m }: { machine: Machine }) {
           <h2>{m.name}</h2>
           <p className="soft small">
             {MACHINE_LABELS[m.kind]}
+            {place && `, en ${place}`}
             {m.plate && `, ${m.plate}`}
           </p>
         </div>
@@ -188,6 +218,11 @@ function MachineSection({ machine: m }: { machine: Machine }) {
         {allowed('machine.write') && (
           <button className="plain" onClick={() => act('machinePlan', { machine: m.id })}>
             Programar
+          </button>
+        )}
+        {isInfra(m) && allowed('machine.write') && (
+          <button className="plain" onClick={() => act('machinePlace', { machine: m.id })}>
+            {place ? 'Cambiar de lugar' : 'Elegir potrero'}
           </button>
         )}
         {log && (

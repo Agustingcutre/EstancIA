@@ -4,6 +4,7 @@ import {
   DomainError,
   formatDate,
   formatMeter,
+  isInfra,
   MACHINE_LABELS,
   MACHINE_STATUS_LABELS,
   nextService,
@@ -13,9 +14,9 @@ import {
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
-import { addTask } from './calendar.ts';
+import { addTask, closeTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
-import { activeFarm, notFuture, standing } from './livestock.ts';
+import { activeFarm, getPaddock, notFuture, standing } from './livestock.ts';
 
 const OPEN = ['open', 'in_progress', 'blocked'] as const;
 
@@ -178,7 +179,8 @@ export async function createMachine(run: Run, p: Payload<'machine.create'>): Pro
   const { ctx } = run;
   const farm = await activeFarm(ctx, p.farmId);
   if (p.readOn) notFuture(p.readOn, farm);
-  const summary = `${MACHINE_LABELS[p.kind]} agregada: ${p.name}${p.value ? `, con ${formatMeter(p.value, p.meter)}` : ''}`;
+  const place = p.paddockId ? await getPaddock(ctx, p.paddockId, farm.id) : null;
+  const summary = `${MACHINE_LABELS[p.kind]}, alta: ${p.name}${place ? ` en ${place.name}` : ''}${p.value ? `, con ${formatMeter(p.value, p.meter)}` : ''}`;
   const eventId = await run.record(farm.id, summary);
   const [row] = await ctx.tx
     .insert(t.machine)
@@ -189,10 +191,47 @@ export async function createMachine(run: Run, p: Payload<'machine.create'>): Pro
       kind: p.kind,
       meter: p.meter,
       plate: p.plate || null,
+      paddockId: place?.id ?? null,
     })
     .returning();
   if (p.value) await addReading(ctx, { ...row!, farm }, p.value, p.readOn!, eventId, '0');
   return { refId: row!.id, balance: null, summary };
+}
+
+/** El arreglo agendado termina cuando vuelve a andar, o se cancela si se da de baja. */
+async function endRepair(
+  ctx: TenantContext,
+  m: FoundMachine,
+  status: Machine['status'],
+  on: string,
+  eventId: string,
+) {
+  if (!m.repairTaskId || status === 'broken') return;
+  const mine = and(eq(t.task.id, m.repairTaskId), inArray(t.task.status, [...OPEN]));
+  const [open] = await ctx.tx.select({ id: t.task.id }).from(t.task).where(mine);
+  if (!open) return;
+  if (status === 'active') await closeTask(ctx, open.id, on, eventId);
+  else
+    await ctx.tx
+      .update(t.task)
+      .set({ status: 'cancelled', statusReason: 'Dado de baja', closedEventId: eventId })
+      .where(mine);
+}
+
+export async function placeMachine(run: Run, p: Payload<'machine.place'>): Promise<Outcome> {
+  const { ctx } = run;
+  const m = await getMachine(ctx, p.machineId);
+  inUse(m);
+  if (!isInfra(m))
+    throw new DomainError('validation', `${m.name} es una máquina: no se ubica en un potrero`);
+  const place = p.paddockId ? await getPaddock(ctx, p.paddockId, m.farmId) : null;
+  const summary = place ? `${m.name} está en ${place.name}` : `${m.name}, sin potrero asignado`;
+  await run.record(m.farmId, summary);
+  await ctx.tx
+    .update(t.machine)
+    .set({ paddockId: place?.id ?? null })
+    .where(eq(t.machine.id, m.id));
+  return { refId: m.id, balance: null, summary };
 }
 
 export async function setStatus(run: Run, p: Payload<'machine.status'>): Promise<Outcome> {
@@ -204,12 +243,26 @@ export async function setStatus(run: Run, p: Payload<'machine.status'>): Promise
       `${m.name} ya figura como "${MACHINE_STATUS_LABELS[p.status]}"`,
     );
   if (p.status === 'retired' || m.status === 'retired') ctx.require('machine.write');
-  const summary = `${m.name}: ${MACHINE_STATUS_LABELS[p.status].toLowerCase()}. ${p.reason}`;
+  if (p.fixBy && p.fixBy < todayIn(m.farm.timezone))
+    throw new DomainError('validation', 'El arreglo se agenda de hoy en adelante');
+  const summary = `${m.name}: ${MACHINE_STATUS_LABELS[p.status].toLowerCase()}. ${p.reason}${p.fixBy ? `. A arreglar para el ${formatDate(p.fixBy)}` : ''}`;
   const eventId = await run.record(m.farmId, summary);
   await ctx.tx
     .update(t.machine)
     .set({ status: p.status, statusReason: p.status === 'active' ? null : p.reason })
     .where(eq(t.machine.id, m.id));
+  if (p.fixBy) {
+    const task = await addTask(ctx, {
+      farmId: m.farmId,
+      kind: 'machinery',
+      title: `Arreglar ${m.name}`,
+      dueOn: p.fixBy,
+      paddockId: m.paddockId,
+      source: 'machinery',
+      createdEventId: eventId,
+    });
+    await ctx.tx.update(t.machine).set({ repairTaskId: task.id }).where(eq(t.machine.id, m.id));
+  } else await endRepair(ctx, m, p.status, todayIn(m.farm.timezone), eventId);
   await syncPlans(ctx, m.id, eventId);
   return { refId: m.id, balance: null, summary };
 }
@@ -385,6 +438,7 @@ export async function recordService(run: Run, p: Payload<'machine.service'>): Pr
       .update(t.machine)
       .set({ status: 'active', statusReason: null })
       .where(eq(t.machine.id, m.id));
+  if (fixed) await endRepair(ctx, m, 'active', p.occurredOn, eventId);
   if (plan)
     await ctx.tx
       .update(t.task)

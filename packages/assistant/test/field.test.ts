@@ -14,6 +14,8 @@ const machine = {
   fuel90: '480',
   usage90: '120',
   plans: [],
+  paddockId: null,
+  repairTaskId: null,
 };
 const crop = {
   farmId: FARM,

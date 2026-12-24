@@ -103,14 +103,15 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 
 ## Control de insumos, medidores y tareas que se repiten
 
-| Requisito                              | Entidad                      | Comando o herramienta de voz                   | Pantalla                             | Prueba                                                 | Estado  |
-| -------------------------------------- | ---------------------------- | ---------------------------------------------- | ------------------------------------ | ------------------------------------------------------ | ------- |
-| Ajuste aprobado por otra persona       | StockPolicy, StockAdjustment | `stock.count`, `stock.approve`, `stock.policy` | Hoy, Inventario, app                 | `storage.test.ts`, `campo.spec.ts`                     | probado |
-| Devolución física a un proveedor       | StockMovement                | `stock.return`                                 | Inventario, app                      | `storage.test.ts`, `campo.spec.ts`                     | probado |
-| Envases y conversión a la unidad       | Item                         | `item.pack`                                    | Inventario y formularios de cantidad | `storage.test.ts`, `forms.test.ts`, `campo.spec.ts`    | probado |
-| Uso de insumos por destino, con costo  | derivado                     | abre el reporte                                | Reportes                             | `storage.test.ts`                                      | probado |
-| Cambio de medidor sin perder el uso    | MachineReading               | `machine.swap`                                 | Maquinaria, app                      | `farming.test.ts`, `campo.spec.ts`                     | probado |
-| Tareas que se repiten por días o meses | Task                         | `task.create`, `task.update`                   | Calendario                           | `repeat.test.ts`, `livestock.test.ts`, `campo.spec.ts` | probado |
+| Requisito                                                              | Entidad                      | Comando o herramienta de voz                         | Pantalla                             | Prueba                                                                                        | Estado  |
+| ---------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- | ------- |
+| Ajuste aprobado por otra persona                                       | StockPolicy, StockAdjustment | `stock.count`, `stock.approve`, `stock.policy`       | Hoy, Inventario, app                 | `storage.test.ts`, `campo.spec.ts`                                                            | probado |
+| Devolución física a un proveedor                                       | StockMovement                | `stock.return`                                       | Inventario, app                      | `storage.test.ts`, `campo.spec.ts`                                                            | probado |
+| Envases y conversión a la unidad                                       | Item                         | `item.pack`                                          | Inventario y formularios de cantidad | `storage.test.ts`, `forms.test.ts`, `campo.spec.ts`                                           | probado |
+| Uso de insumos por destino, con costo                                  | derivado                     | abre el reporte                                      | Reportes                             | `storage.test.ts`                                                                             | probado |
+| Aguadas, alambrados e instalaciones con lugar y arreglo agendado (5.8) | Machine, Task                | `machine.place`, `machine.status`, `machine.service` | Maquinaria, Hoy, app                 | `farming.test.ts`, `machinery.test.ts`, `infra.test.ts`, `campo.spec.ts`, `app-movil.spec.ts` | probado |
+| Cambio de medidor sin perder el uso                                    | MachineReading               | `machine.swap`                                       | Maquinaria, app                      | `farming.test.ts`, `campo.spec.ts`                                                            | probado |
+| Tareas que se repiten por días o meses                                 | Task                         | `task.create`, `task.update`                         | Calendario                           | `repeat.test.ts`, `livestock.test.ts`, `campo.spec.ts`                                        | probado |
 
 ## Costos y rentabilidad (Anexo A)
 
@@ -145,7 +146,6 @@ Pruebas: motor y permisos en `apps/api/test/costs.test.ts`, voz en `packages/ass
 | ------- | ---------------------------------------------------------------------------------------------- | :--: | :--------: | ------------------------------- |
 | 6       | Intérprete con modelo de lenguaje                                                              |  2   |     4      | bloqueado: proveedor            |
 | 5.6     | Contratos de grano y calidad de la mercadería                                                  |  4   |     3      | pendiente                       |
-| 5.8     | Infraestructura                                                                                |  4   |     3      | pendiente                       |
 | 5.2     | Disponibilidad de pasto                                                                        |  2   |     3      | pendiente                       |
 | 5.5     | Misiones, carga de video y conteo                                                              |  3   |     4      | pendiente                       |
 | 5.5     | Estimación de peso                                                                             |  3   |     5+     | bloqueado: pesadas con imágenes |

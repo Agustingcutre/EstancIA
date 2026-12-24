@@ -266,7 +266,17 @@ if (me.organizations.some((o) => o.isDemo)) {
     });
   const tractor = await machine('Tractor grande', 'tractor', 'hours', '3180');
   const truck = await machine('Camioneta', 'vehicle', 'km', '118400');
-  await machine('Molino del bajo', 'water', 'none');
+  const fixed = (name: string, kind: string, paddockId: string) =>
+    send('machine.create', { farmId, name, kind, meter: 'none', paddockId });
+  const mill = await fixed('Molino del bajo', 'water', low);
+  await fixed('Bebedero del 7', 'water', p7);
+  await fixed('Alambrado sur', 'fence', p1);
+  await send('machine.status', {
+    machineId: mill,
+    status: 'broken',
+    reason: 'No sube agua',
+    fixBy: on(1),
+  });
   await send('machine.plan', {
     machineId: tractor,
     name: 'Aceite y filtros',

@@ -86,6 +86,7 @@ const SHOWN = [
   ...REVERSIBLE,
   'machine.create',
   'machine.status',
+  'machine.place',
   'machine.plan',
   'machine.unplan',
   'crop.create',

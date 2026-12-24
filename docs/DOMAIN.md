@@ -97,6 +97,12 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 22. Forraje, producto veterinario e insumo tienen servicios separados: ninguno acepta un artículo de otro tipo.
 23. EstancIA no recomienda productos ni dosis agrícolas: las indica quien planifica.
 
+Aguadas, alambrados e instalaciones:
+
+- Tienen un potrero de su mismo campo; una máquina no, porque se mueve.
+- Al marcar algo fuera de servicio se puede poner para cuándo arreglarlo. Esa tarea se cierra sola cuando vuelve a andar y se cancela si se da de baja; a mano no se puede dar por hecha.
+- Si en un potrero con hacienda no anda ninguna de sus aguadas, Hoy lo avisa primero.
+
 El grano:
 
 - Una cosecha dice cuánto se guardó y en qué depósito del campo. Nunca más de lo cosechado. Lo demás salió directo del lote.

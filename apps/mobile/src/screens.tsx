@@ -7,6 +7,7 @@ import {
   AREA_LABELS,
   can,
   CATEGORIES,
+  dryPaddocks,
   CATEGORY_LABELS,
   needsRecord,
   formatDate,
@@ -236,6 +237,15 @@ export function Today({
           </Pressable>
         </View>
       </View>
+      {allowed('machine.read') &&
+        dryPaddocks(
+          data.machines.filter((m) => m.farmId === farm.id),
+          cattle,
+        ).map((d) => (
+          <Notice key={d.paddockId} tone="error">
+            {`${d.heads} cabezas sin aguada en ${data.paddocks.find((p) => p.id === d.paddockId)?.name ?? ''}: no anda ${d.names.join(' ni ')}.`}
+          </Notice>
+        ))}
       {allowed('task.read') && (
         <View style={{ gap: 4 }}>
           <View style={[s.row, { alignItems: 'center' }]}>

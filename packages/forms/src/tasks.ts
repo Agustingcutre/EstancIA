@@ -49,6 +49,17 @@ export function recordFor(
       },
     };
   }
+  if (t.source === 'machinery') {
+    const machine = data.machines.find((m) => m.repairTaskId === t.id);
+    return machine
+      ? {
+          action: 'machineService',
+          label: 'Registrar arreglo',
+          needs: 'machine.log',
+          preset: { machine: machine.id, kind: 'repair', works: '1' },
+        }
+      : null;
+  }
   if (t.planId && t.kind === 'farm_work')
     return {
       action: 'work',

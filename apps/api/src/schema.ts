@@ -480,6 +480,8 @@ export const machine = app.table('machine', {
   plate: text('plate'),
   status: text('status').$type<MachineStatus>().notNull().default('active'),
   statusReason: text('status_reason'),
+  paddockId: uuid('paddock_id'),
+  repairTaskId: uuid('repair_task_id'),
 });
 export const machineReading = app.table('machine_reading', {
   id: id(),

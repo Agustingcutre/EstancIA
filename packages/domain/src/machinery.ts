@@ -9,6 +9,7 @@ export const MACHINE_KINDS = [
   'implement',
   'water',
   'facility',
+  'fence',
 ] as const;
 export type MachineKind = (typeof MACHINE_KINDS)[number];
 export const MACHINE_LABELS: Record<MachineKind, string> = {
@@ -20,7 +21,11 @@ export const MACHINE_LABELS: Record<MachineKind, string> = {
   implement: 'Implemento o herramienta',
   water: 'Molino o aguada',
   facility: 'Corral o instalación',
+  fence: 'Alambrado o tranquera',
 };
+/** Lo que está fijo en el campo: se ubica en un potrero y se mira aparte de las máquinas. */
+export const INFRA_KINDS: readonly MachineKind[] = ['water', 'fence', 'facility'];
+export const isInfra = (m: { kind: MachineKind }) => INFRA_KINDS.includes(m.kind);
 export const METERS = ['hours', 'km', 'none'] as const;
 export type Meter = (typeof METERS)[number];
 export const METER_LABELS: Record<Meter, string> = {
@@ -58,14 +63,29 @@ export const machineCreateSchema = z
     plate: z.string().trim().max(40).optional(),
     value: reading.optional(),
     readOn: date.optional(),
+    /** Dónde está. Solo lo que no se mueve. */
+    paddockId: uuid.optional(),
   })
   .refine((v) => Boolean(v.value) === Boolean(v.readOn), 'La lectura necesita su fecha')
-  .refine((v) => v.meter !== 'none' || !v.value, 'Sin medidor no hay lectura que cargar');
-export const machineStatusSchema = z.strictObject({
-  machineId: uuid,
-  status: z.enum(MACHINE_STATUS),
-  reason: z.string().trim().min(3, 'Contá qué pasó').max(300),
-});
+  .refine((v) => v.meter !== 'none' || !v.value, 'Sin medidor no hay lectura que cargar')
+  .refine((v) => !v.paddockId || isInfra(v), {
+    path: ['paddockId'],
+    message: 'Una máquina se mueve: no se ubica en un potrero',
+  });
+export const machineStatusSchema = z
+  .strictObject({
+    machineId: uuid,
+    status: z.enum(MACHINE_STATUS),
+    reason: z.string().trim().min(3, 'Contá qué pasó').max(300),
+    /** Para cuándo hay que arreglarlo: queda en el calendario. */
+    fixBy: date.optional(),
+  })
+  .refine((v) => !v.fixBy || v.status === 'broken', {
+    path: ['fixBy'],
+    message: 'Solo se agenda el arreglo de algo que no anda',
+  });
+/** Null: ya no está en un potrero en particular. */
+export const machinePlaceSchema = z.strictObject({ machineId: uuid, paddockId: uuid.nullable() });
 export const machineMeterSchema = z.strictObject({
   machineId: uuid,
   value: reading,
@@ -144,6 +164,9 @@ export const machineSchema = z.object({
   plate: z.string().nullable(),
   status: z.enum(MACHINE_STATUS),
   statusReason: z.string().nullable(),
+  paddockId: uuid.nullable(),
+  /** La tarea de su último arreglo. */
+  repairTaskId: uuid.nullable(),
   reading: z.object({ value: z.string(), occurredOn: z.string() }).nullable(),
   /** Combustible descontado y uso medido en los últimos 90 días. */
   fuel90: z.string(),
@@ -152,6 +175,24 @@ export const machineSchema = z.object({
 });
 export type MachinePlan = z.infer<typeof machinePlanStateSchema>;
 export type Machine = z.infer<typeof machineSchema>;
+
+/**
+ * Potreros con hacienda donde ninguna aguada anda. Si en el potrero hay otra que funciona no se
+ * avisa, y si no hay aguadas cargadas tampoco: no se sabe de dónde toman.
+ */
+export function dryPaddocks(
+  machines: readonly Pick<Machine, 'kind' | 'status' | 'paddockId' | 'name'>[],
+  cattle: readonly { paddockId: string; heads: number }[],
+) {
+  const water = machines.filter((m) => m.kind === 'water' && m.status !== 'retired');
+  return [...new Set(water.map((m) => m.paddockId))].flatMap((id) => {
+    const own = water.filter((m) => m.paddockId === id);
+    const heads = cattle.filter((c) => c.paddockId === id).reduce((n, c) => n + c.heads, 0);
+    return id && heads > 0 && own.every((m) => m.status === 'broken')
+      ? [{ paddockId: id, heads, names: own.map((m) => m.name) }]
+      : [];
+  });
+}
 
 export interface Reading {
   value: string;

@@ -405,10 +405,21 @@ export function project(
         );
         break;
       }
+      case 'machine.place': {
+        const { machineId, paddockId } = command.payload;
+        machines = machines.map((m) => (m.id === machineId ? { ...m, paddockId } : m));
+        break;
+      }
       case 'machine.meter':
       case 'machine.status':
       case 'machine.service': {
         const c = command;
+        const fixed =
+          c.type === 'machine.status'
+            ? c.payload.status === 'active'
+            : c.type === 'machine.service' && c.payload.works;
+        const repair = machines.find((m) => m.id === c.payload.machineId)?.repairTaskId;
+        if (fixed && repair) patch(repair, { status: 'done' });
         machines = machines.map((m) => {
           if (m.id !== c.payload.machineId) return m;
           if (c.type === 'machine.status')
