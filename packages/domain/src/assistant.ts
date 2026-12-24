@@ -41,6 +41,7 @@ export const TOOLS = [
   'stock.pending',
   'stock.policy',
   'stock.usage',
+  'item.add',
   'item.pack',
   'machine.create',
   'machine.status',
@@ -146,11 +147,16 @@ export const draftSchema = z.strictObject({
 });
 export type Draft = z.infer<typeof draftSchema>;
 
+/** `asking` de un borrador ya propuesto: lo que se diga puede ser "sí", "no" o un cambio. */
+export const CHANGE = 'change';
+
 export const assistantRequestSchema = z.strictObject({
   text: z.string().trim().min(1, 'Escribí o dictá un mensaje').max(500),
   farmId: z.uuid(),
   source: z.enum(['text', 'voice']),
   draft: draftSchema.optional(),
+  /** Otras formas en que el dictado pudo haber oído lo mismo, de más a menos probable. */
+  alternatives: z.array(z.string().trim().min(1).max(500)).max(5).optional(),
 });
 
 export const proposalSchema = z.object({
@@ -161,11 +167,19 @@ export const proposalSchema = z.object({
 
 /** Pantalla donde sigue lo que se pidió. La persona la abre con un botón. */
 export const openSchema = z.object({
-  screen: z.enum(['documentos', 'finanzas', 'reportes', 'vision', 'mercado', 'plan']),
+  screen: z.enum(['documentos', 'finanzas', 'reportes', 'vision', 'mercado', 'plan', 'inventario']),
   from: z.string().optional(),
   to: z.string().optional(),
 });
 export type OpenScreen = z.infer<typeof openSchema>;
+
+/** Lo que acompaña a cualquier respuesta. */
+const extra = {
+  /** Lo que falta atender de la misma frase. Se manda después de resolver esto. */
+  rest: z.string().optional(),
+  /** Lo que se entendió, si se corrigió algo de lo oído. */
+  heard: z.string().optional(),
+};
 
 export const assistantResponseSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -173,15 +187,24 @@ export const assistantResponseSchema = z.discriminatedUnion('kind', [
     text: z.string(),
     options: z.array(z.string()),
     draft: draftSchema,
+    ...extra,
   }),
-  z.object({ kind: z.literal('proposal'), text: z.string(), proposal: proposalSchema }),
+  z.object({
+    kind: z.literal('proposal'),
+    text: z.string(),
+    proposal: proposalSchema,
+    /** Para corregirla hablando: "no, eran 25". */
+    draft: draftSchema.optional(),
+    ...extra,
+  }),
   z.object({
     kind: z.literal('answer'),
     text: z.string(),
     sources: z.array(stockSchema),
     open: openSchema.optional(),
+    ...extra,
   }),
-  z.object({ kind: z.literal('declined'), text: z.string() }),
+  z.object({ kind: z.literal('declined'), text: z.string(), ...extra }),
 ]);
 export type AssistantResponse = z.infer<typeof assistantResponseSchema>;
 

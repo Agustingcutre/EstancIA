@@ -3,7 +3,7 @@ import { addItem, newEmail, onboard, signIn } from './helpers.ts';
 
 test('entrada, salida y corrección de rollos por formulario', async ({ page }) => {
   await onboard(page);
-  await addItem(page, 'Medicamento y vacuna', 'Vacuna carbunclo', 'dosis');
+  await addItem(page, 'Vacuna carbunclo');
 
   await page.getByRole('button', { name: 'Entrada de rollos' }).click();
   const form = page.getByRole('dialog');
@@ -239,6 +239,31 @@ test('hacienda y calendario se cargan y se confirman hablando', async ({ page })
   await page.getByRole('button', { name: 'Marcar como hecha' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Marcar como hecha' }).click();
   await expect(page.getByText('El calendario está vacío')).toBeVisible();
+});
+
+test('varias cosas en una frase, con correcciones y sin perder el resto', async ({ page }) => {
+  await fakeDictation(page);
+  await onboard(page);
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  const write = async (text: string) => {
+    await box.getByLabel('Mensaje').fill(text);
+    await box.getByRole('button', { name: 'Enviar' }).click();
+  };
+  const plan = box.locator('.plan');
+  await write(
+    'trajeron 20 rollos de alfalfa, no, perdón, 30, y los dejaron en el galpón norte y ayer llovieron 12 milímetros',
+  );
+  await expect(plan).toContainText('30 rollos');
+  // Corregir lo propuesto no obliga a repetir todo, ni deja dos propuestas abiertas.
+  await write('no, eran 25');
+  await expect(plan).toContainText('25 rollos');
+  await expect(box.getByRole('button', { name: 'Confirmar' })).toHaveCount(1);
+  await box.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(plan).toContainText('12 mm');
+  await box.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(box.getByText('Listo, quedó registrado')).toHaveCount(2);
+  await expect(page.getByText('25 rollos').first()).toBeVisible();
 });
 
 test('un plano KML se revisa, se corrige el nombre y se guarda entero', async ({ page }) => {

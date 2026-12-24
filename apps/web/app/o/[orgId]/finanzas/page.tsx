@@ -27,7 +27,7 @@ import {
   type Direction,
 } from '@estancia/domain';
 import { Accounting } from '@/components/accounting';
-import { useAct } from '@/components/actions';
+import { useAct, useStart } from '@/components/actions';
 import { History } from '@/components/history';
 import { Closing, Credits, Cheques, Reconcile } from '@/components/treasury';
 import { Vat } from '@/components/vat';
@@ -56,6 +56,7 @@ const MONTH = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric',
 export default function Money() {
   const { orgId, data, farm, allowed } = useOrg();
   const act = useAct();
+  const start = useStart();
   const [month, setMonth] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('summary');
   const [problem, setProblem] = useState<string | null>(null);
@@ -156,11 +157,9 @@ export default function Money() {
         {write && tab === 'summary' && (
           <div className="row">
             <button onClick={() => act('accountOpen')}>Agregar cuenta</button>
-            {finance.accounts.length > 0 && (
-              <button className="primary" onClick={() => act('expense')}>
-                Registrar gasto
-              </button>
-            )}
+            <button className="primary" onClick={() => start('expense')}>
+              Registrar gasto
+            </button>
           </div>
         )}
       </div>

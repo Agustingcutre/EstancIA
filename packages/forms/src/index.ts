@@ -96,3 +96,4 @@ export {
 export { contractsToFix, qualityLine, tripName } from './contracts.ts';
 export { specs, taskValues, type ActionName } from './specs.ts';
 export { recordFor, taskFacts, taskGroups } from './tasks.ts';
+export { guide, MENU, menuFor, menuOption, type Go, type GuideStep } from './menu.ts';

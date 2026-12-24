@@ -1,4 +1,6 @@
 import {
+  ARTICLES,
+  articleKey,
   countGap,
   formatDate,
   formatQuantity,
@@ -6,6 +8,7 @@ import {
   pendingOf,
   shortages,
   UNIT_LABELS,
+  type Article,
   type Item,
   type Tool,
   type Unit,
@@ -26,7 +29,7 @@ import {
   type Said,
   type Slots,
 } from './kit.ts';
-import { normalize } from './text.ts';
+import { contentTokens, normalize } from './text.ts';
 
 const catalog = (ctx: AssistantContext): Item[] => [
   ...ctx.items,
@@ -58,6 +61,25 @@ const COUNTED = /\b(contamos|conte|contaron|recont\w+|recuento|inventario)\b/;
 const LOW =
   /\b((falta|faltan|hay que|tengo que|tenemos que|conviene) (comprar|reponer|pedir)|(stock )?minimos?|poco stock|(esta|estan) (por acabarse|escas\w+)|se (esta|estan) (acabando|terminando)|queda poco)\b/;
 
+/** "Agregá ivermectina al catálogo", "sumá la vacuna aftosa a mis artículos". */
+const ADD_ITEM =
+  /\b(agreg\w*|sum\w*|crea\w*|pone|pon|anota\w*|incorpora\w*|dar? de alta|nuevo)\b.*\b(catalogo|articulos?|lista|productos? nuevos?|producto nuevo)\b/;
+
+const ADD_WORDS =
+  /\b(agreg\w*|sum\w*|crea\w*|pone|pon|anota\w*|incorpora\w*|dar? de alta|nuev[oa]s?|catalogo|articulos?|lista|productos?|mis?|al|el|la|los|las|a|de|un|una|en)\b/g;
+
+/** Artículos de la lista general nombrados enteros. Si varios encajan, los más precisos. */
+export function articlesNamedIn(text: string, kinds?: readonly string[]): Article[] {
+  const said = new Set(contentTokens(text));
+  const found = ARTICLES.filter((a) => {
+    if (kinds && !kinds.includes(a.kind)) return false;
+    const own = contentTokens(a.name);
+    return own.length > 0 && own.every((w) => said.has(w));
+  });
+  const longest = Math.max(0, ...found.map((a) => contentTokens(a.name).length));
+  return found.filter((a) => contentTokens(a.name).length === longest);
+}
+
 /** Depósitos nombrados, con la preposición que los acompaña: "del norte al sur". */
 export function places(said: Said, ctx: AssistantContext) {
   const out: { place: Warehouse; role: 'from' | 'to' | 'at' }[] = [];
@@ -76,6 +98,7 @@ export function places(said: Said, ctx: AssistantContext) {
 /** Traslados, recuentos y mínimos. Null: que lo mire el resto. */
 export function detectStorage(said: Said, ctx: AssistantContext): Tool | null {
   const { plain, raw, text } = said;
+  if (ADD_ITEM.test(plain)) return 'item.add';
   if (CATTLE_WORD.test(plain)) return null;
   const goods = AMOUNT.test(text) || pick(said.text, catalog(ctx)).length > 0;
   const minimum =
@@ -459,6 +482,39 @@ function packing(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
     `${item.name}: cada ${s.name} trae ${formatQuantity(s.size!, item.unit)}`,
   );
 }
+/** Solo de la lista: un nombre inventado al dictar quedaría mal escrito para siempre. */
+function addItem(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  const text = said.text.replace(ADD_WORDS, ' ').replace(/\s+/g, ' ').trim();
+  const own = new Set(catalog(ctx).map((i) => articleKey(i.name)));
+  let found = articlesNamedIn(text);
+  if (found.length === 0) {
+    const words = contentTokens(text);
+    found = ARTICLES.filter(
+      (a) => words.length > 0 && words.every((w) => contentTokens(a.name).includes(w)),
+    );
+  }
+  const free = found.filter((a) => !own.has(articleKey(a.name)));
+  if (found.length > 0 && free.length === 0)
+    throw decline(`${found[0]!.name} ya está en tus artículos.`);
+  if (free.length === 0)
+    return {
+      kind: 'answer',
+      text: 'No encontré ese artículo en la lista. En Inventario, "Agregar artículo" te deja buscarlo o escribirlo a mano. No guardé nada.',
+      open: { screen: 'inventario' },
+    };
+  if (free.length > 1)
+    throw ask(
+      'item',
+      '¿Cuál de estos?',
+      free.slice(0, 6).map((a) => a.name),
+    );
+  const { kind, name, unit } = free[0]!;
+  s.item = name;
+  return operation(
+    { type: 'item.add', payload: { items: [{ id: ctx.newId(), kind, name, unit }] } },
+    `Agregar ${name} a tus artículos, contado en ${UNIT_LABELS[unit].many}`,
+  );
+}
 const usage = (): Interpretation => ({
   kind: 'answer',
   text: 'Eso está en el informe del campo, en "En qué se usaron los insumos": por rodeo, cultivo, máquina o faltante.',
@@ -530,4 +586,5 @@ export const STORAGE_TOOLS = {
   'stock.policy': policy,
   'stock.usage': usage,
   'item.pack': packing,
+  'item.add': addItem,
 };

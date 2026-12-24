@@ -18,6 +18,7 @@ import {
   MapTrifold,
   Microphone,
   Plant,
+  Plus,
   Printer,
   Receipt,
   SunHorizon,
@@ -30,7 +31,7 @@ import {
 import { agenda, isOverdue, toAnswer, todayIn, type Notification } from '@estancia/domain';
 import { api, signOut } from '@/lib/api';
 import { useOrg } from '@/lib/org';
-import { Actions } from './actions';
+import { ActionMessage, Actions, useAdd } from './actions';
 import { Assistant } from './assistant';
 import { Brand } from './brand';
 import { Notifications } from './notifications';
@@ -178,6 +179,24 @@ export function useSections() {
 type Section = ReturnType<typeof useSections>['work'][number];
 
 export function Shell({ children }: { children: ReactNode }) {
+  return (
+    <Actions>
+      <Frame>{children}</Frame>
+    </Actions>
+  );
+}
+/** Siempre a la vista: qué pasó o qué hay de nuevo se carga desde cualquier pantalla. */
+function Add() {
+  const add = useAdd();
+  const { farm } = useOrg();
+  return (
+    <button className="add" aria-label="Agregar" onClick={add} disabled={!farm}>
+      <Plus size={20} weight="bold" aria-hidden /> <span>Agregar</span>
+    </button>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
   const { orgId, farm, data, setFarm, isDemo, me, allowed } = useOrg();
   const { work, admin, base } = useSections();
   const [asking, setAsking] = useState<{ first?: string } | null>(null);
@@ -265,17 +284,14 @@ export function Shell({ children }: { children: ReactNode }) {
                 {unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
               </button>
             )}
-            <button
-              className="voice"
-              style={seesTasks ? undefined : { marginLeft: 'auto' }}
-              onClick={() => setAsking({})}
-              disabled={!farm}
-            >
+            <Add />
+            <button className="voice" onClick={() => setAsking({})} disabled={!farm}>
               <Microphone size={20} weight="fill" aria-hidden /> Hablar con el asistente
             </button>
           </header>
           <main>
-            <Actions>{children}</Actions>
+            <ActionMessage />
+            {children}
           </main>
         </div>
         <nav className="tabs" aria-label="Accesos">

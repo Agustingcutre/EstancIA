@@ -38,7 +38,7 @@ import { listFeeding, listPastures, occupancyByPaddock } from './grazing.ts';
 import { standing } from './livestock.ts';
 import { listMachines } from './machinery.ts';
 import { listRain } from './rain.ts';
-import { getPolicy, listAdjustments } from './storage.ts';
+import { getPolicy, insertItems, listAdjustments } from './storage.ts';
 import { status as reproStatus } from './reproduction.ts';
 
 export const me = (db: Database, userId: string): Promise<Me> =>
@@ -267,17 +267,14 @@ export async function createItem(ctx: TenantContext, input: CreateItem, channel:
   ctx.require('item.write');
   await ctx.lock();
   await checkPlan(ctx);
-  const [row] = await ctx.tx
-    .insert(t.item)
-    .values({ orgId: ctx.orgId, ...input })
-    .returning({ id: t.item.id });
+  const [row] = await insertItems(ctx, [input]);
   await ctx.record({
     type: 'item.created',
-    summary: `Artículo ${input.name} agregado al catálogo`,
+    summary: `Artículo ${row!.name} agregado al catálogo`,
     payload: input,
     channel,
   });
-  return row!;
+  return { id: row!.id };
 }
 
 /**

@@ -255,21 +255,30 @@ export const unique = <T>(list: readonly T[]) => [...new Set(list)];
 export function locate(
   s: Slots,
   ctx: AssistantContext,
-  opts: { place?: 'from' | 'paddock'; only?: readonly Category[]; verb?: string },
+  opts: {
+    place?: 'from' | 'paddock';
+    only?: readonly Category[];
+    verb?: string;
+    /** Adónde van: nadie sale del lugar al que llega. */
+    except?: string | undefined;
+  },
 ) {
   const { cattle } = ctx.data;
   if (cattle.length === 0)
     throw decline(
       `${ctx.farmName} todavía no tiene hacienda cargada. Cargá la existencia inicial desde Hacienda, o decime por ejemplo "entraron 80 vacas al potrero 7".`,
     );
-  const lines = () =>
-    cattle.filter(
+  const lines = () => {
+    const all = cattle.filter(
       (c) =>
         (!s.herd || c.herdId === s.herd) &&
         (!s.category || c.category === s.category) &&
         (!opts.only || opts.only.includes(c.category)) &&
         (!opts.place || !s[opts.place] || c.paddockId === s[opts.place]),
     );
+    const others = all.filter((c) => c.paddockId !== opts.except);
+    return others.length > 0 ? others : all;
+  };
   if (lines().length === 0) {
     const what = s.category ? CATEGORY_LABELS[s.category as Category].many : 'hacienda';
     const at = [

@@ -35,6 +35,7 @@ import {
 } from '@estancia/forms';
 import { Horizon } from './brand';
 import * as reminders from './reminders';
+import { useStart } from './add';
 import { useSession } from './session';
 import { area, Button, color, font, Heading, Notice, s, Tag, Title } from './ui';
 
@@ -536,6 +537,7 @@ export function Livestock({ act, onChute }: { act: Act; onChute: () => void }) {
 }
 
 export function Health({ act, onOpen }: { act: Act; onOpen: (t: Task) => void }) {
+  const start = useStart();
   const { data, farm, today, allowed } = useFarm();
   if (!allowed('cattle.read')) return <Notice>Tu rol no incluye la sanidad.</Notice>;
   const places = data.warehouses.filter((w) => w.farmId === farm.id);
@@ -547,22 +549,24 @@ export function Health({ act, onOpen }: { act: Act; onOpen: (t: Task) => void })
   });
   const tasks = agenda(data, farm.id).filter((t) => isOpen(t) && TASK_AREA[t.kind] === 'sanidad');
   const protocols = data.protocols.filter((p) => p.status !== 'retired');
-  const cattle = data.cattle.some((c) => c.farmId === farm.id && c.heads > 0);
   return (
     <>
       <Title>Sanidad</Title>
+      <Text style={s.body}>
+        Contá qué se aplicó y a cuántos animales. El stock y el costo se descuentan solos.
+      </Text>
+      {allowed('health.write') && (
+        <View style={{ gap: 10 }}>
+          <Button primary title="Vacunar" onPress={() => start('vaccinate')} />
+          <Button title="Desparasitar" onPress={() => start('deworm')} />
+          <Button title="Tratar o curar" onPress={() => start('treat')} />
+        </View>
+      )}
       <View style={s.row}>
-        {cattle && allowed('health.write') && (
-          <Button primary title="Registrar aplicación" onPress={() => act('apply')} />
+        {allowed('task.write') && <Button title="Agendar" onPress={() => start('planHealth')} />}
+        {allowed('stock.receive') && (
+          <Button title="Cargar producto" onPress={() => start('vetReceive')} />
         )}
-        {cattle && protocols.some((p) => p.status === 'validated') && allowed('task.write') && (
-          <Button title="Agendar" onPress={() => act('planHealth')} />
-        )}
-        {places.length > 0 &&
-          data.items.some((i) => i.kind === 'veterinary') &&
-          allowed('stock.receive') && (
-            <Button title="Cargar producto" onPress={() => act('vetReceive')} />
-          )}
       </View>
       {tasks.length > 0 && (
         <View>
@@ -598,7 +602,7 @@ export function Health({ act, onOpen }: { act: Act; onOpen: (t: Task) => void })
         <Heading>Protocolos</Heading>
         {protocols.length === 0 && (
           <Text style={[s.body, { paddingVertical: 10 }]}>
-            Los protocolos se cargan desde la web y los valida un veterinario.
+            Todavía no hay. Los carga el equipo y los valida un veterinario.
           </Text>
         )}
         {protocols.map((p) => {

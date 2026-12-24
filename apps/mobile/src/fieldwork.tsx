@@ -24,7 +24,6 @@ import {
   pastureText,
   isInfra,
   isOpen,
-  isSupply,
   MACHINE_LABELS,
   penResult,
   planRemaining,
@@ -38,6 +37,7 @@ import {
 } from '@estancia/domain';
 import { decimal, pasturePreset, qualityLine, tripName } from '@estancia/forms';
 import { ZodError } from 'zod';
+import { useStart } from './add';
 import { useSession } from './session';
 import { LowStock, PendingCounts, TaskList, useFarm, type Act } from './screens';
 import { Button, color, font, Heading, Notice, s, Tag, Title } from './ui';
@@ -613,10 +613,10 @@ export function FarmingScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) => 
 
 /** Todo lo guardado, por depósito. */
 export function StorageScreen({ act }: { act: Act }) {
+  const start = useStart();
   const { data, farm, today, allowed } = useFarm();
   if (!allowed('stock.read')) return <Notice>Tu rol no incluye el inventario.</Notice>;
   const places = data.warehouses.filter((w) => w.farmId === farm.id);
-  const supplies = places.length > 0 && data.items.some((i) => isSupply(i.kind));
   const held = data.stock.filter((x) => places.some((p) => p.id === x.warehouseId));
   const full = held.some((x) => Number(x.quantity) > 0);
   return (
@@ -624,9 +624,6 @@ export function StorageScreen({ act }: { act: Act }) {
       <Title>Depósitos</Title>
       <LowStock />
       <PendingCounts act={act} />
-      {places.length === 0 && (
-        <Notice>Falta un depósito en este campo. Se agrega desde la web, en Inventario.</Notice>
-      )}
       <View style={s.row}>
         {full && allowed('stock.consume') && data.warehouses.length > 1 && (
           <Button title="Pasar a otro depósito" onPress={() => act('stockTransfer')} />
@@ -637,11 +634,20 @@ export function StorageScreen({ act }: { act: Act }) {
         {full && allowed('stock.correct') && data.partners.length > 0 && (
           <Button title="Devolver a un proveedor" onPress={() => act('stockReturn')} />
         )}
-        {supplies && allowed('stock.receive') && (
-          <Button title="Entrada de insumos" onPress={() => act('supplyIn')} />
+        {allowed('stock.receive') && (
+          <Button title="Entrada de alimento" onPress={() => start('receive')} />
         )}
-        {supplies && allowed('stock.consume') && (
-          <Button title="Salida de insumos" onPress={() => act('supplyOut')} />
+        {allowed('stock.receive') && (
+          <Button title="Entrada de insumos" onPress={() => start('supplyIn')} />
+        )}
+        {allowed('stock.consume') && (
+          <Button title="Salida de insumos" onPress={() => start('supplyOut')} />
+        )}
+        {allowed('item.write') && (
+          <Button title="Agregar artículos" onPress={() => start('items')} />
+        )}
+        {allowed('warehouse.write') && (
+          <Button title="Agregar depósito" onPress={() => start('warehouse')} />
         )}
       </View>
       {places.map((place) => {

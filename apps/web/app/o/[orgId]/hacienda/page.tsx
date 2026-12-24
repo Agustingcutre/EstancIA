@@ -10,13 +10,14 @@ import {
   formatHeads,
   type Herd,
 } from '@estancia/domain';
-import { useAct, type ActionName } from '@/components/actions';
+import { useAct, useStart, type ActionName } from '@/components/actions';
 import { History } from '@/components/history';
 import { useOrg } from '@/lib/org';
 
 export default function Livestock() {
   const { data, farm, allowed, orgId } = useOrg();
   const act = useAct();
+  const start = useStart();
   const [tab, setTab] = useState<'herds' | 'weights' | 'animals' | 'history'>('herds');
   if (!farm) return <p className="notice">Primero agregá un campo desde Hoy.</p>;
   if (!allowed('cattle.read')) return <p className="notice">Tu rol no incluye la hacienda.</p>;
@@ -51,7 +52,11 @@ export default function Livestock() {
         </div>
         <div className="row">
           {has && allowed('cattle.move') && button('transfer', 'Trasladar', true)}
-          {ready && allowed('cattle.write') && button('enter', 'Entrada', !has)}
+          {herds.length > 0 && allowed('cattle.write') && (
+            <button className={has ? undefined : 'primary'} onClick={() => start('enter')}>
+              Entrada
+            </button>
+          )}
           {has && allowed('cattle.write') && button('exit', 'Salida')}
           {allowed('herd.write') && button('herd', 'Crear rodeo', herds.length === 0)}
           {has && (
@@ -66,9 +71,6 @@ export default function Livestock() {
           )}
         </div>
       </div>
-      {herds.length > 0 && paddocks.length === 0 && (
-        <p className="notice">Falta un potrero para ubicar la hacienda. Agregalo desde Mapa.</p>
-      )}
       <div className="filters" role="group" aria-label="Vistas">
         {(
           [

@@ -1,10 +1,14 @@
 import { describe as group, expect, it } from 'vitest';
-import type { Farm, Snapshot } from '@estancia/domain';
+import { COMMAND_PERMISSION, type CommandBody, type Farm, type Snapshot } from '@estancia/domain';
 import {
   decimal,
   describe,
   fromPlan,
   fromReservation,
+  guide,
+  MENU,
+  menuFor,
+  menuOption,
   taskValues,
   integer,
   resolve,
@@ -628,5 +632,55 @@ group('contratos y calidad', () => {
     const { payload } = spec.build(current);
     expect(payload).toMatchObject({ deliveryId: 'e', moisture: '14.5', priceChange: '-1.5' });
     expect(payload).not.toHaveProperty('protein');
+  });
+});
+
+group('menú "Agregar"', () => {
+  const ids = (d: Snapshot, search = '') =>
+    menuFor(d, search).flatMap((g) => g.options.map((o) => o.id));
+  it('cada opción pide el mismo permiso que la operación que abre', () => {
+    const all = specs({
+      data: {
+        ...data,
+        planning: { gestationDays: 283, remindDays: [7, 1] },
+      } as unknown as Snapshot,
+      farm,
+    });
+    for (const o of MENU.flatMap((g) => g.options)) {
+      if (!('act' in o.go)) continue;
+      const spec = (all[o.go.act] as (p: Values) => FormSpec)(o.go.preset ?? {});
+      const { type } = spec.build(resolve(spec, { ...spec.initial, ...o.go.preset }).current);
+      expect([o.id, o.permission]).toEqual([o.id, COMMAND_PERMISSION[type as CommandBody['type']]]);
+    }
+  });
+  it('se busca con las palabras de cada uno', () => {
+    expect(ids(data, 'carbunclo')).toContain('vaccinate');
+    expect(ids(data, 'GÁSOIL')).toContain('supplyIn');
+    expect(ids(data, 'xyz')).toEqual([]);
+  });
+  it('solo ofrece lo que el rol puede cargar', () => {
+    const rider = ids({ ...data, role: 'rider' });
+    expect(rider).toContain('transfer');
+    expect(rider).not.toContain('expense');
+  });
+  it('dice qué falta para vacunar, en orden, y quién puede resolverlo', () => {
+    const steps = guide('vaccinate', data, farm);
+    expect(steps.map((x) => x.done)).toEqual([true, true, true, true, true, false]);
+    expect(steps.at(-1)!.by).toBe('vetReceive');
+    const none = { ...data, role: 'rider' as const, items: [] };
+    expect(guide('vaccinate', none, farm).at(-2)).toMatchObject({ done: false, by: null });
+    const ready = {
+      ...data,
+      stock: [{ warehouseId: 'n', itemId: 'v', batchId: 'b', quantity: '50' }],
+      batches: [{ id: 'b', itemId: 'v', code: 'L1', expiresOn: '2099-01-01' }],
+    } as unknown as Snapshot;
+    expect(guide('vaccinate', ready, farm)).toEqual([]);
+    const old = { ...ready, batches: [{ ...ready.batches[0]!, expiresOn: '2020-01-01' }] };
+    expect(guide('vaccinate', old, farm)).not.toEqual([]);
+  });
+  it('todo paso lleva a una opción que existe', () => {
+    for (const o of MENU.flatMap((g) => g.options))
+      for (const step of guide(o.id, { ...data, role: 'owner' }, farm))
+        if (step.by) expect(menuOption(step.by)).toBeDefined();
   });
 });

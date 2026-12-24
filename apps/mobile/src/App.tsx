@@ -16,7 +16,8 @@ import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold';
 import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
 import { useFonts } from 'expo-font';
 import { agenda, can, isOverdue, ROLE_LABELS, todayIn } from '@estancia/domain';
-import type { ActionName, Values } from '@estancia/forms';
+import { guide, menuOption, type Go } from '@estancia/forms';
+import { AddScreen, ArticlesScreen, GuideScreen, PlaceScreen, StartProvider } from './add';
 import { Assistant } from './Assistant';
 import { Mark } from './brand';
 import {
@@ -265,7 +266,10 @@ type Screen = (typeof TABS)[number][0] | Inner;
 function Main() {
   const session = useSession();
   const [screen, setScreen] = useState<Screen>('Hoy');
-  const [form, setForm] = useState<{ name: ActionName; preset: Values } | null>(null);
+  /** El menú "Agregar", lo que se quiere cargar y el paso previo que se está completando. */
+  const [menu, setMenu] = useState(false);
+  const [goal, setGoal] = useState<string | null>(null);
+  const [step, setStep] = useState<Go | null>(null);
   // Vive acá para volver a la misma vista después de guardar un formulario.
   const [costView, setCostView] = useState<CostView>('Resumen');
   /** El período que pidió el asistente. */
@@ -279,7 +283,9 @@ function Main() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (form) setForm(null);
+      if (menu) setMenu(false);
+      else if (step) setStep(null);
+      else if (goal) setGoal(null);
       else if (taskId) setTaskId(null);
       else if (!TABS.some(([t]) => t === screen)) setScreen('Más');
       else if (screen !== 'Hoy') setScreen('Hoy');
@@ -287,7 +293,7 @@ function Main() {
       return true;
     });
     return () => sub.remove();
-  }, [form, taskId, screen]);
+  }, [menu, step, goal, taskId, screen]);
 
   if (session.phase === 'loading') return <Text style={[s.body, { padding: 24 }]}>Abriendo…</Text>;
   if (session.phase === 'broken')
@@ -328,7 +334,27 @@ function Main() {
     setMessage(null);
     scroll.current?.scrollTo({ y: 0, animated: false });
   };
-  const act: Act = (name, preset = {}) => setForm({ name, preset });
+  const missing = goal && data && farm ? guide(goal, data, farm) : [];
+  const now: Go | null = step ?? (goal && missing.length === 0 ? menuOption(goal).go : null);
+  const act: Act = (name, preset = {}) => {
+    setGoal(null);
+    setStep({ act: name, preset });
+  };
+  const start = (id: string) => {
+    const { go: to } = menuOption(id);
+    setMenu(false);
+    setStep(null);
+    if ('open' in to && to.open === 'document') return go('Documentos');
+    setGoal(id);
+  };
+  /** Cerrar un paso vuelve a la guía; cerrar lo que se quería cargar, termina. */
+  const close = (m?: string) => {
+    if (step) setStep(null);
+    else setGoal(null);
+    if (m) setTaskId(null);
+    setMessage(m ?? null);
+  };
+  const working = data && farm && (menu || now || goal);
   const open = (t: { id: string }) => {
     setMessage(null);
     setTaskId(t.id);
@@ -373,16 +399,28 @@ function Main() {
   };
   return (
     <View style={{ flex: 1 }}>
-      {form && data && farm ? (
+      {working && menu ? (
+        <AddScreen onPick={start} onClose={() => setMenu(false)} />
+      ) : working && now && 'act' in now ? (
         <Form
-          key={form.name}
-          name={form.name}
-          preset={form.preset}
-          onClose={(m) => {
-            setForm(null);
-            if (m) setTaskId(null);
-            setMessage(m ?? null);
-          }}
+          key={`${now.act} ${step ? '' : goal}`}
+          name={now.act}
+          preset={now.preset ?? {}}
+          onClose={close}
+        />
+      ) : working && now && 'open' in now && now.open === 'items' ? (
+        <ArticlesScreen kind={now.kind} onClose={close} />
+      ) : working &&
+        now &&
+        'open' in now &&
+        (now.open === 'warehouse' || now.open === 'paddock') ? (
+        <PlaceScreen key={now.open} kind={now.open} onClose={close} />
+      ) : working && goal ? (
+        <GuideScreen
+          id={goal}
+          steps={missing}
+          onStep={(id) => setStep(menuOption(id).go)}
+          onClose={() => setGoal(null)}
         />
       ) : screen === 'Asistente' && data ? (
         <Assistant
@@ -393,6 +431,7 @@ function Main() {
               (
                 {
                   documentos: 'Documentos',
+                  inventario: 'Depósitos',
                   finanzas: 'Finanzas',
                   reportes: 'Reportes',
                   vision: 'EstancIA Vision',
@@ -404,21 +443,42 @@ function Main() {
           }}
         />
       ) : (
-        <ScrollView
-          ref={scroll}
-          contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: 48 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {body()}
-        </ScrollView>
+        <>
+          {data && farm && (
+            <View
+              style={[
+                s.between,
+                {
+                  paddingHorizontal: 20,
+                  paddingVertical: 8,
+                  backgroundColor: color.surface,
+                  borderBottomWidth: 1,
+                  borderColor: color.line,
+                },
+              ]}
+            >
+              <Text numberOfLines={1} style={[s.label, { flex: 1 }]}>
+                {farm.name}
+              </Text>
+              <Button title="Agregar" onPress={() => setMenu(true)} />
+            </View>
+          )}
+          <ScrollView
+            ref={scroll}
+            contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: 48 }}
+            keyboardShouldPersistTaps="handled"
+          >
+            <StartProvider value={start}>{body()}</StartProvider>
+          </ScrollView>
+        </>
       )}
-      {!form && (message !== null || status !== 'synced') && screen !== 'Asistente' && (
+      {!working && (message !== null || status !== 'synced') && screen !== 'Asistente' && (
         <View style={{ paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
           {message && <Notice tone="good">{message}</Notice>}
           <SyncStatus />
         </View>
       )}
-      {!form && (
+      {!working && (
         <View
           role="tablist"
           style={{

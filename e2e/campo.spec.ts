@@ -92,8 +92,8 @@ test('manga: pasan de a uno, se corrige una pasada y se identifica otra', async 
 test('lluvias, maquinaria y labores por formulario y hablando', async ({ page }) => {
   await ranch(page);
   await page.getByRole('link', { name: 'Inventario' }).click();
-  await addItem(page, 'Insumo agrícola', 'Semilla de soja', 'kg');
-  await page.getByRole('button', { name: 'Cargar entrada' }).click();
+  await addItem(page, 'Semilla de soja');
+  await page.getByRole('button', { name: 'Entraron insumos' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel(/Cantidad/).fill('3000');
   await form.getByRole('button', { name: 'Registrar entrada' }).click();
@@ -251,7 +251,7 @@ test('corral: ración, encierre con conversión y rotación en el calendario', a
   await ranch(page);
   await herd(page);
   await page.getByRole('link', { name: 'Inventario' }).click();
-  await addItem(page, 'Alimento y forraje', 'Maíz molido', 'kg');
+  await addItem(page, 'Maíz molido');
   const form = page.getByRole('dialog');
   await page.getByRole('button', { name: 'Entrada de rollos' }).click();
   await form.getByLabel(/Cantidad/).fill('5000');
@@ -421,14 +421,14 @@ test('envases, devolución, medidor nuevo y tarea mensual', async ({ page }) => 
   await ranch(page);
   const form = page.getByRole('dialog');
   await page.getByRole('link', { name: 'Inventario' }).click();
-  await addItem(page, 'Insumo agrícola', 'Glifosato', 'litros');
+  await addItem(page, 'Glifosato');
   await page.getByRole('button', { name: 'Cómo viene envasado' }).click();
   await form.getByLabel('Artículo').selectOption({ label: 'Glifosato' });
   await form.getByLabel('Envase').fill('Bidón');
   await form.getByLabel(/^Cuánto trae/).fill('20');
   await form.getByRole('button', { name: 'Guardar envase' }).click();
   await expect(page.getByText('Glifosato (bidón de 20 litros)')).toBeVisible();
-  await page.getByRole('button', { name: 'Cargar entrada' }).last().click();
+  await page.getByRole('button', { name: 'Entraron insumos' }).click();
   await form.getByLabel('Se cuenta en').selectOption('pack');
   await form.getByLabel('Cantidad (bidones)').fill('5');
   await expect(form.getByText('Son 100 litros')).toBeVisible();
@@ -778,7 +778,7 @@ test('extracto: se importa, marca lo que coincide, carga lo que falta y concilia
 test('cotizaciones: se comparan y la elegida pasa a pedido con su precio', async ({ page }) => {
   await ranch(page);
   await page.getByRole('link', { name: 'Inventario' }).click();
-  await addItem(page, 'Insumo agrícola', 'Urea', 'kg');
+  await addItem(page, 'Urea');
   await page.getByRole('link', { name: 'Compras y ventas' }).click();
   const form = page.getByRole('dialog');
   for (const name of ['Agro ficticio', 'Cooperativa ficticia']) {
@@ -1035,4 +1035,50 @@ test('plan: ver la prueba, preguntar, cambiar de plan y descargar todos los dato
   await box.getByRole('textbox').fill('¿En qué plan estamos?');
   await box.getByRole('textbox').press('Enter');
   await expect(box.getByText(/Plan Ganadería\. Prueba gratuita/)).toBeVisible();
+});
+
+test('vacunar por primera vez: guía paso a paso hasta registrar', async ({ page }) => {
+  await ranch(page);
+  await herd(page);
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  const d = page.getByRole('dialog');
+  // Se busca con la palabra de cada uno, no con el nombre de la pantalla.
+  await d.getByLabel('Buscar').fill('carbunclo');
+  await d.getByRole('button', { name: 'Vacunar' }).click();
+  await expect(d.getByRole('heading', { name: 'Vacunar' })).toBeVisible();
+  await expect(d.getByLabel('Listo')).toHaveCount(4);
+  await d.getByRole('button', { name: 'Cargar' }).click();
+  await d.getByLabel('Buscar').fill('carbunclo');
+  await d.getByRole('checkbox', { name: 'Vacuna carbunclo', exact: true }).check();
+  await d.getByRole('button', { name: 'Agregar 1 artículo' }).click();
+  await expect(d.getByLabel('Listo')).toHaveCount(5);
+  await d.getByRole('button', { name: 'Cargar' }).click();
+  await d.getByLabel('Lote').fill('A12');
+  await d.getByLabel('Vence').fill('2099-01-01');
+  await d.getByLabel(/^Cantidad/).fill('50');
+  await d.getByRole('button', { name: 'Registrar entrada' }).click();
+  // Con todo cargado, el formulario se abre solo y ya sabe que es una vacuna.
+  await expect(d.getByRole('heading', { name: 'Registrar una aplicación' })).toBeVisible();
+  await expect(d.getByLabel('Tipo')).toHaveValue('vaccination');
+  await d.getByLabel('Cabezas').fill('10');
+  await d.getByLabel(/^Cantidad total/).fill('10');
+  await d.getByRole('button', { name: 'Registrar aplicación' }).click();
+  await expect(d).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Vacuna carbunclo');
+});
+
+test('un gasto se carga desde Costos, aunque todavía no haya caja', async ({ page }) => {
+  await ranch(page);
+  await page.getByRole('link', { name: 'Costos' }).click();
+  await page.getByRole('button', { name: 'Agregar un gasto' }).click();
+  const d = page.getByRole('dialog');
+  await d.getByRole('button', { name: 'Cargar' }).click();
+  await d.getByLabel('Nombre').fill('Caja del campo');
+  await d.getByLabel('Saldo inicial').fill('100000');
+  await d.getByRole('button', { name: 'Agregar cuenta' }).click();
+  await d.getByLabel('¿En qué?').fill('Alambre');
+  await d.getByLabel('Importe').fill('25000');
+  await d.getByRole('button', { name: 'Registrar gasto' }).click();
+  await expect(d).toHaveCount(0);
+  await expect(page.locator('.figures').first()).toContainText('25.000');
 });

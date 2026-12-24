@@ -126,6 +126,7 @@ const HANDLERS: Handlers = {
   'stock.return': storage.returnStock,
   'stock.approve': storage.decideAdjustment,
   'stock.policy': storage.setPolicy,
+  'item.add': storage.addItems,
   'item.pack': storage.setPack,
   'sale.reserve': sales.reserveSale,
   'sale.close': sales.closeSale,

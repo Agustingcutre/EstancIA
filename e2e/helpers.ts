@@ -26,16 +26,16 @@ export async function onboard(page: Page, email = newEmail()) {
     await page.getByRole('dialog').getByRole('button', { name: 'Agregar depósito' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
-  await addItem(page, 'Alimento y forraje', 'Rollo de alfalfa', 'rollos');
+  await addItem(page, 'Rollo de alfalfa');
   return email;
 }
 
-export async function addItem(page: Page, kind: string, name: string, unit: string) {
-  await page.getByRole('button', { name: 'Agregar artículo' }).click();
+/** Tilda un artículo de la lista general. */
+export async function addItem(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Agregar artículos' }).click();
   const d = page.getByRole('dialog');
-  await d.getByLabel('Tipo').selectOption({ label: kind });
-  await d.getByLabel('Nombre').fill(name);
-  await d.getByLabel('Se cuenta en').selectOption({ label: unit });
-  await d.getByRole('button', { name: 'Agregar artículo' }).click();
+  await d.getByLabel('Buscar').fill(name);
+  await d.getByRole('checkbox', { name, exact: true }).check();
+  await d.getByRole('button', { name: 'Agregar 1 artículo' }).click();
   await expect(d).toHaveCount(0);
 }

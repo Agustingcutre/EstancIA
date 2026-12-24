@@ -28,15 +28,35 @@ export interface StockQuery {
 }
 
 export type Interpretation =
-  | { kind: 'question'; text: string; options: string[]; draft: Draft }
-  | { kind: 'operation'; command: CommandBody; summary: string; notices: string[] }
-  | { kind: 'query'; query: StockQuery }
-  | { kind: 'answer'; text: string; open?: OpenScreen }
-  | { kind: 'declined'; text: string };
+  | ({ kind: 'question'; text: string; options: string[]; draft: Draft } & Extra)
+  | ({
+      kind: 'operation';
+      command: CommandBody;
+      summary: string;
+      notices: string[];
+      /** Con qué se armó: permite corregirla hablando, sin repetir todo. */
+      draft?: Draft;
+    } & Extra)
+  | ({ kind: 'query'; query: StockQuery } & Extra)
+  | ({ kind: 'answer'; text: string; open?: OpenScreen } & Extra)
+  /** `missed`: no se entendió qué pedía, a diferencia de lo que se entendió y no corresponde. */
+  | ({ kind: 'declined'; text: string; missed?: boolean } & Extra);
+interface Extra {
+  /** Lo que falta atender de la misma frase. */
+  rest?: string;
+  /** Lo que se entendió, si se corrigió algo de lo oído. */
+  heard?: string;
+}
 
 /** Contrato que también debe cumplir un intérprete basado en un modelo de lenguaje. */
 export interface Interpreter {
-  interpret(text: string, context: AssistantContext, draft?: Draft): Promise<Interpretation>;
+  /** `alternatives`: otras formas en que se pudo haber oído, de más a menos probable. */
+  interpret(
+    text: string,
+    context: AssistantContext,
+    draft?: Draft,
+    alternatives?: readonly string[],
+  ): Promise<Interpretation>;
 }
 
 const RECEIVE =
@@ -145,10 +165,12 @@ const isForage = (intent: Draft['intent']) =>
 
 const declineTopic = (topic: string): Interpretation => ({
   kind: 'declined',
+  missed: true,
   text: `Todavía no manejo ${topic}. No guardé nada. Sí puedo con hacienda, sanidad, reproducción, manga, calendario, lluvias, maquinaria, agricultura, insumos, pastoreo, corrales, compras y finanzas.`,
 });
 
-export function interpret(text: string, ctx: AssistantContext, draft?: Draft): Interpretation {
+/** Una frase, tal cual. La puerta de entrada es `interpret`, en `hear.ts`. */
+export function interpretOne(text: string, ctx: AssistantContext, draft?: Draft): Interpretation {
   const plain = normalize(text);
   if (CANCEL.test(plain)) return { kind: 'declined', text: 'Listo, no registré nada.' };
   // Un motivo se guarda tal cual: "no se había cargado" no es una negativa.
@@ -232,6 +254,7 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
     if (!fresh)
       return {
         kind: 'declined',
+        missed: true,
         text: 'No entendí qué querés hacer. Probá con "pasé 30 novillos al potrero 7", "qué tenemos esta semana" o "agregá 20 rollos de alfalfa al galpón norte".',
       };
   }
@@ -380,7 +403,7 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
           payload: { ...base, ...(next.unitWeightKg ? { unitWeightKg: next.unitWeightKg } : {}) },
         }
       : { type: 'forage.consume', payload: base };
-  return { kind: 'operation', command, summary: summarize(command, ctx), notices };
+  return { kind: 'operation', command, summary: summarize(command, ctx), notices, draft: next };
 }
 
 export function summarize(
@@ -425,7 +448,3 @@ export function answerStock(
   });
   return { text: `Según los movimientos registrados: ${lines.join('; ')}.`, sources };
 }
-
-export const rulesInterpreter: Interpreter = {
-  interpret: async (text, context, draft) => interpret(text, context, draft),
-};

@@ -8,19 +8,29 @@ import {
   TASK_AREA,
   type Protocol,
 } from '@estancia/domain';
-import { useAct } from '@/components/actions';
+import { Bug, FirstAidKit, Syringe } from '@phosphor-icons/react';
+import { useAct, useStart } from '@/components/actions';
 import { History } from '@/components/history';
 import { VetStock } from '@/components/stock-list';
 import { Agenda } from '@/components/tasks';
 import { useOrg } from '@/lib/org';
 
+const HEALTH_DOORS = [
+  { id: 'vaccinate', label: 'Vacunar', hint: 'Carbunclo, aftosa, brucelosis', icon: Syringe },
+  { id: 'deworm', label: 'Desparasitar', hint: 'Parásitos, garrapata, bicheras', icon: Bug },
+  {
+    id: 'treat',
+    label: 'Tratar o curar',
+    hint: 'Antibióticos y otros remedios',
+    icon: FirstAidKit,
+  },
+] as const;
+
 export default function Health() {
-  const { data, farm, allowed, warehouses } = useOrg();
-  const act = useAct();
+  const { data, farm, allowed } = useOrg();
+  const start = useStart();
   if (!farm) return <p className="notice">Primero agregá un campo desde Hoy.</p>;
   if (!allowed('cattle.read')) return <p className="notice">Tu rol no incluye la sanidad.</p>;
-  const vets = data.items.filter((i) => i.kind === 'veterinary');
-  const has = data.cattle.some((c) => c.farmId === farm.id);
   const protocols = data.protocols.filter((p) => p.status !== 'retired');
   const valid = protocols.some((p) => p.status === 'validated');
   const tasks = agenda(data, farm.id).filter((t) => isOpen(t) && TASK_AREA[t.kind] === 'sanidad');
@@ -29,22 +39,25 @@ export default function Health() {
       <div className="head">
         <div>
           <h1>Sanidad</h1>
-          <p>
-            Las fechas, los refuerzos y los retiros salen solo de protocolos que validó un
-            veterinario.
-          </p>
+          <p>Contá qué se aplicó y a cuántos animales. El stock y el costo se descuentan solos.</p>
         </div>
         <div className="row">
-          {has && valid && allowed('task.write') && (
-            <button onClick={() => act('planHealth')}>Agendar</button>
-          )}
-          {has && allowed('health.write') && (
-            <button className="primary" onClick={() => act('apply')}>
-              Registrar aplicación
-            </button>
-          )}
+          {allowed('task.write') && <button onClick={() => start('planHealth')}>Agendar</button>}
         </div>
       </div>
+      {allowed('health.write') && (
+        <div className="choices" role="group" aria-label="Registrar sanidad">
+          {HEALTH_DOORS.map(({ id, label, hint, icon: Icon }, i) => (
+            <button key={id} className={i === 0 ? 'primary' : undefined} onClick={() => start(id)}>
+              <Icon size={26} aria-hidden />
+              <span>
+                <strong>{label}</strong>
+                <span className="small">{hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="cols">
         <section className="stack">
           <h2>Lo que viene</h2>
@@ -64,9 +77,9 @@ export default function Health() {
         <section className="stack">
           <div className="row between">
             <h2>En stock</h2>
-            {vets.length > 0 && warehouses.length > 0 && allowed('stock.receive') && (
-              <button className="plain" onClick={() => act('vetReceive')}>
-                Cargar entrada
+            {allowed('stock.receive') && (
+              <button className="plain" onClick={() => start('vetReceive')}>
+                Entraron remedios
               </button>
             )}
           </div>
@@ -76,15 +89,14 @@ export default function Health() {
       <section className="stack">
         <div className="row between">
           <h2>Protocolos</h2>
-          {allowed('protocol.write') && vets.length > 0 && (
-            <button onClick={() => act('protocol')}>Nuevo protocolo</button>
+          {allowed('protocol.write') && (
+            <button onClick={() => start('protocol')}>Nuevo protocolo</button>
           )}
         </div>
-        {vets.length === 0 && (
-          <p className="notice">
-            Primero agregá el producto al catálogo desde Inventario, como medicamento o vacuna.
-          </p>
-        )}
+        <p>
+          Las fechas, los refuerzos y los retiros salen solo de protocolos que validó un
+          veterinario.
+        </p>
         {protocols.length > 0 && (
           <ul className="log wide">
             {protocols.map((p) => (

@@ -9,7 +9,19 @@ flowchart LR
   interpreta -->|no corresponde| rechazo[explica y no guarda]
 ```
 
-La frase dictada se interpreta enseguida; nada se guarda sin confirmar el resumen. Se confirma con el botón o diciendo "sí" o "dale". Con **Manos libres**, la aplicación lee cada respuesta y vuelve a escuchar.
+La frase dictada se interpreta enseguida; nada se guarda sin confirmar el resumen. Se confirma con el botón o diciendo "sí" o "dale". A quien habla se le contesta hablando, y si hace falta una respuesta se vuelve a escuchar; se puede silenciar. Con **Manos libres** sigue escuchando siempre.
+
+## Cómo escucha
+
+- **Pausas:** espera 1,8 segundos de silencio, y el doble si la frase quedó por la mitad ("pasé 30 novillitos al…"). Si el equipo corta antes, vuelve a escuchar y une lo dicho.
+- **Otras formas de oír:** si lo primero que entregó el dictado no se entiende, prueba hasta tres alternativas.
+- **Lo que suena igual:** "vakunamos 80 baquillonas contra carvunclo" se lee con los nombres del campo, las palabras rurales y la lista de artículos. Solo si la frase tal cual no alcanzó.
+- **Correcciones:** "pasé 30, no, perdón, 40", "al bajo, digo, al potrero 7". Si no queda claro qué cambia, pide que se lo repitan y no propone nada.
+- **Corregir lo propuesto:** "no, eran 25", "fue ayer", "al potrero 1". La propuesta anterior se cancela.
+- **Varias cosas:** "…y ayer llovieron 12 milímetros". Se confirma una y sigue sola con la otra.
+- **Lo entendido se muestra** debajo de lo dicho cuando no es igual.
+
+El código está en `packages/assistant/src/hear.ts` y, para escuchar y hablar, en `packages/domain/src/speech.ts`.
 
 ## Quién reconoce la voz
 
@@ -42,13 +54,15 @@ Orden en la web: proveedor contratado si está configurado, y si no el navegador
 - **Costos y rentabilidad:** costo por kilo, cabeza, ternero, hectárea y tonelada; rodeo, actividad y caravana con mejor resultado; cuánto dejó una caravana; precio para un margen; qué aumentó; capital inmovilizado; desvíos, proyección y escenarios ("¿y si la hacienda baja 10 por ciento y el alimento sube 20?"). También carga precios de referencia, presupuesto, centros, repartos, bienes y supuestos de oportunidad, y corrige una imputación. Cada respuesta dice con qué cuenta se hizo y qué falta.
 - **Mercado:** "Publicá 40 terneros a 3200 pesos el kilo", "¿Qué ofertas tengo?", "Aceptá la oferta de…". Antes de publicar muestra qué van a ver los demás. Ofertar, contraofertar, reclamar y calificar se hacen en pantalla.
 - **Plan:** "¿En qué plan estamos?", "¿Cuándo termina la prueba gratuita?", "Pasanos al plan Ganadería". Cancelar y descargar los datos se hacen en pantalla.
+- **Artículos:** "Agregá la vacuna aftosa a mis artículos". Si se carga algo que está en la lista general y todavía no es propio, ofrece sumarlo y después sigue.
+- **Conversación:** "¿Cómo viene el campo?", "¿Qué podés hacer?".
 - **Forraje e insumos:** entradas, salidas, saldo, traslados entre depósitos, recuentos y su aprobación, stock mínimo, envases ("tres bidones"), devoluciones a un proveedor y qué falta reponer.
 
 Importar una planilla, validar un protocolo, anular un registro y configurar los cálculos no se hacen por voz: piden revisar datos en pantalla.
 
 ## Cuándo no registra
 
-Negaciones, dudas ("no sé si"), planes dichos como hechos, dos operaciones juntas, otro campo, compras que no llegaron y módulos que no existen. Un nombre desconocido se pregunta; no se reemplaza por el parecido.
+Negaciones, dudas ("no sé si"), planes dichos como hechos, correcciones que no dicen qué cambia, otro campo, compras que no llegaron y módulos que no existen. Un nombre desconocido se pregunta; no se reemplaza por el parecido.
 
 ## Frases obligatorias de la especificación
 

@@ -116,6 +116,7 @@ const SHOWN = [
   'partner.create',
   'stock.minimum',
   'stock.policy',
+  'item.add',
   'item.pack',
 ];
 
@@ -164,6 +165,7 @@ const ORG_WIDE = [
   'cost.correct',
   'partner.create',
   'stock.policy',
+  'item.add',
   'item.pack',
   'record.reverse',
 ];
