@@ -13,6 +13,7 @@ import {
   Drone,
   DotsThree,
   Files,
+  Handshake,
   Grains,
   MapTrifold,
   Microphone,
@@ -25,7 +26,7 @@ import {
   UsersThree,
   Warehouse,
 } from '@phosphor-icons/react';
-import { agenda, isOverdue, todayIn, type Notification } from '@estancia/domain';
+import { agenda, isOverdue, toAnswer, todayIn, type Notification } from '@estancia/domain';
 import { api, signOut } from '@/lib/api';
 import { useOrg } from '@/lib/org';
 import { Actions } from './actions';
@@ -121,6 +122,13 @@ export function useSections() {
         count: 0,
       },
       {
+        href: `${base}/mercado`,
+        label: 'Mercado',
+        icon: Handshake,
+        show: data.market !== null,
+        count: data.market ? toAnswer(data.market).length : 0,
+      },
+      {
         href: `${base}/finanzas`,
         label: 'Finanzas',
         icon: Coins,
@@ -185,7 +193,12 @@ export function Shell({ children }: { children: ReactNode }) {
         <l.icon size={size} weight={here ? 'fill' : 'regular'} aria-hidden />
         {l.label}
         {l.count > 0 && size === 21 && (
-          <span className="count" title={`${l.count} atrasadas`}>
+          <span
+            className="count"
+            title={
+              l.label === 'Mercado' ? `${l.count} ofertas por contestar` : `${l.count} atrasadas`
+            }
+          >
             {l.count}
           </span>
         )}

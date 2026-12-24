@@ -34,6 +34,7 @@ const OPEN = {
   finanzas: 'Finanzas',
   reportes: 'el informe',
   vision: 'EstancIA Vision',
+  mercado: 'Mercado',
 } as const;
 export function Assistant({ onClose, first }: { onClose: () => void; first?: string }) {
   const { orgId, farm, refresh } = useOrg();

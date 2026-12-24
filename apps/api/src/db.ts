@@ -136,9 +136,15 @@ export function translateDbError(error: unknown): DomainError | null {
     case '23505':
       return new DomainError(
         'duplicate',
-        e.constraint?.startsWith('animal_')
-          ? 'Esa caravana ya está registrada'
-          : 'Ya existe uno con ese nombre',
+        e.constraint === 'market_deal_one'
+          ? 'Esa publicación ya se acordó con otra organización'
+          : e.constraint === 'market_offer_one'
+            ? 'La otra parte acaba de ofertar. Mirá su oferta antes de responder.'
+            : e.constraint?.startsWith('market_report')
+              ? 'Ya la denunciaste: está en revisión'
+              : e.constraint?.startsWith('animal_')
+                ? 'Esa caravana ya está registrada'
+                : 'Ya existe uno con ese nombre',
       );
     case '23514':
       if (e.constraint === 'stock_not_negative')

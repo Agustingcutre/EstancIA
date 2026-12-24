@@ -80,6 +80,7 @@ export function describe(spec: FormSpec, values: Values): string {
   return `${spec.title}. ${parts.join('; ')}`;
 }
 
+export { fromDeal, offerPreset } from './market.ts';
 export { missionPlace, missionResult } from './missions.ts';
 export { linkName, nameOf } from './documents.ts';
 export { fromQuotePreset } from './money.ts';

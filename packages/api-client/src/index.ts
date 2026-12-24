@@ -9,7 +9,9 @@ import {
   pendingSchema,
   reportSchema,
   uploadedFileSchema,
+  listingSchema,
   markSchema,
+  moderationSchema,
   videoProgressSchema,
   type VideoStart,
   taxBillSchema,
@@ -156,6 +158,11 @@ export function createClient({
       ),
     countMarks: (orgId: string, countId: string) =>
       call('GET', `${org(orgId)}/mission-counts/${countId}/marks`, z.array(markSchema)),
+    market: (orgId: string, q: Record<string, string>) =>
+      call('GET', `${org(orgId)}/market?${new URLSearchParams(q)}`, z.array(listingSchema)),
+    moderation: () => call('GET', '/v1/moderation', z.array(moderationSchema)),
+    moderate: (reportId: string, remove: boolean) =>
+      call('POST', `/v1/moderation/${reportId}`, ok, { remove }),
     report: (orgId: string, farmId: string, q: { from: string; to: string; currency: Currency }) =>
       call('GET', `${org(orgId)}/farms/${farmId}/report?${new URLSearchParams(q)}`, reportSchema),
     pending: (orgId: string, accountId: string) =>

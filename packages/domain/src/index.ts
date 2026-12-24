@@ -28,5 +28,6 @@ export * from './storage.ts';
 export * from './costs.ts';
 export * from './documents.ts';
 export * from './missions.ts';
+export * from './market.ts';
 export * from './report.ts';
 export * from './accounting.ts';

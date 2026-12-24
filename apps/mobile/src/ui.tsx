@@ -49,7 +49,7 @@ export const s = StyleSheet.create({
     color: color.ink,
     backgroundColor: color.surface,
   },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   between: {
     flexDirection: 'row',
     alignItems: 'center',

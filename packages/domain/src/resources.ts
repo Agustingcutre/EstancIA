@@ -2,6 +2,7 @@ import { grainTestRowSchema, grainTripSchema } from './contracts.ts';
 import { economicsSchema } from './costs.ts';
 import { documentSchema } from './documents.ts';
 import { missionSchema } from './missions.ts';
+import { marketStateSchema } from './market.ts';
 import { adjustmentSchema, minimumSchema } from './storage.ts';
 import { z } from 'zod';
 import { planningSettingsSchema, taskSchema } from './calendar.ts';
@@ -301,6 +302,8 @@ export const snapshotSchema = z.object({
   economics: economicsSchema.nullable(),
   documents: z.array(documentSchema),
   missions: z.array(missionSchema),
+  /** Null si el rol o el acceso por campo no lo alcanzan. */
+  market: marketStateSchema.nullable(),
   reproduction: z.array(reproStatusSchema),
   tasks: z.array(taskSchema),
   people: z.array(personSchema),

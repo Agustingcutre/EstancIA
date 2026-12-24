@@ -11,6 +11,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import {
   CHANNELS,
   CHEQUE_STATES,
@@ -29,7 +30,11 @@ import {
   type Crop,
   type DocumentKind,
   type FileType,
+  type Currency,
+  type ListingKind,
   type Mark,
+  type Payload,
+  type PriceUnit,
   type MissionPurpose,
   type VideoType,
   type MachineKind,
@@ -1180,5 +1185,123 @@ export const missionCount = app.table('mission_count', {
   note: text('note'),
   countedBy: uuid('counted_by').notNull(),
   eventId: eventId(),
+  createdAt: createdAt(),
+});
+
+export const marketProfile = app.table('market_profile', {
+  orgId: uuid('org_id').primaryKey(),
+  name: text('name').notNull(),
+  role: text('role').$type<Payload<'market.profile'>['role']>().notNull(),
+  province: text('province').notNull(),
+  locality: text('locality').notNull(),
+  about: text('about'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+export const marketContact = app.table('market_contact', {
+  orgId: uuid('org_id').primaryKey(),
+  phone: text('phone').notNull(),
+  code: text('code')
+    .notNull()
+    .default(sql`upper(substr(md5(gen_random_uuid()::text), 1, 8))`),
+});
+export const marketTruck = app.table('market_truck', {
+  id: uuid('id').primaryKey(),
+  orgId: orgId(),
+  name: text('name').notNull(),
+  body: text('body').$type<Payload<'market.truck'>['body']>().notNull(),
+  plate: text('plate'),
+  heads: integer('heads'),
+  tons: numeric('tons'),
+  active: boolean('active').notNull(),
+});
+export const marketListing = app.table('market_listing', {
+  id: uuid('id').primaryKey(),
+  orgId: orgId(),
+  kind: text('kind').$type<ListingKind>().notNull(),
+  goods: text('goods').$type<'cattle' | 'grain'>().notNull(),
+  category: text('category').$type<Category>(),
+  heads: integer('heads'),
+  kgHead: numeric('kg_head'),
+  kgSource: text('kg_source').$type<'scale' | 'estimate'>(),
+  crop: text('crop').$type<Crop>(),
+  tons: numeric('tons'),
+  truckId: uuid('truck_id'),
+  body: text('body').$type<Payload<'market.truck'>['body']>(),
+  province: text('province').notNull(),
+  locality: text('locality').notNull(),
+  toProvince: text('to_province'),
+  toLocality: text('to_locality'),
+  from: date('from_on'),
+  until: date('until_on').notNull(),
+  price: numeric('price'),
+  priceUnit: text('price_unit').$type<PriceUnit>(),
+  currency: text('currency').$type<Currency>(),
+  terms: text('terms'),
+  private: boolean('is_private').notNull(),
+  eventId: uuid('event_id').notNull(),
+  createdAt: createdAt(),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+  removedAt: timestamp('removed_at', { withTimezone: true }),
+});
+export const marketInvite = app.table('market_invite', {
+  listingId: uuid('listing_id').notNull(),
+  ownerOrg: uuid('owner_org').notNull(),
+  orgId: orgId(),
+});
+export const marketOffer = app.table('market_offer', {
+  id: uuid('id').primaryKey(),
+  listingId: uuid('listing_id').notNull(),
+  ownerOrg: uuid('owner_org').notNull(),
+  bidderOrg: uuid('bidder_org').notNull(),
+  byOrg: uuid('by_org').notNull(),
+  price: numeric('price').notNull(),
+  priceUnit: text('price_unit').$type<PriceUnit>().notNull(),
+  currency: text('currency').$type<Currency>().notNull(),
+  message: text('message'),
+  status: text('status')
+    .$type<'pending' | 'accepted' | 'rejected' | 'withdrawn' | 'replaced'>()
+    .notNull()
+    .default('pending'),
+  createdAt: createdAt(),
+});
+export const marketDeal = app.table('market_deal', {
+  id: id(),
+  listingId: uuid('listing_id').notNull(),
+  offerId: uuid('offer_id').notNull(),
+  ownerOrg: uuid('owner_org').notNull(),
+  bidderOrg: uuid('bidder_org').notNull(),
+  status: text('status')
+    .$type<'agreed' | 'done' | 'cancelled' | 'disputed'>()
+    .notNull()
+    .default('agreed'),
+  ownerDone: boolean('owner_done').notNull().default(false),
+  bidderDone: boolean('bidder_done').notNull().default(false),
+  reason: text('reason'),
+  reasonOrg: uuid('reason_org'),
+  createdAt: createdAt(),
+});
+export const marketReview = app.table('market_review', {
+  id: id(),
+  dealId: uuid('deal_id').notNull(),
+  byOrg: uuid('by_org').notNull(),
+  aboutOrg: uuid('about_org').notNull(),
+  stars: integer('stars').notNull(),
+  text: text('text'),
+  createdAt: createdAt(),
+  removedAt: timestamp('removed_at', { withTimezone: true }),
+});
+export const marketReport = app.table('market_report', {
+  id: id(),
+  orgId: orgId(),
+  listingId: uuid('listing_id'),
+  reviewId: uuid('review_id'),
+  reason: text('reason').notNull(),
+});
+export const marketNews = app.table('market_news', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  ownerOrg: uuid('owner_org').notNull(),
+  bidderOrg: uuid('bidder_org').notNull(),
+  byOrg: uuid('by_org').notNull(),
+  summary: text('summary').notNull(),
   createdAt: createdAt(),
 });

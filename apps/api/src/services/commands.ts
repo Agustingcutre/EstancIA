@@ -15,6 +15,7 @@ import * as calendar from './calendar.ts';
 import * as chute from './chute.ts';
 import * as costs from './costs.ts';
 import { addDocument } from './documents.ts';
+import * as market from './market.ts';
 import { countMission, createMission } from './missions.ts';
 import { deliverGrain, feedGrain } from './grain.ts';
 import * as farming from './farming.ts';
@@ -52,6 +53,15 @@ const HANDLERS: Handlers = {
   'document.add': addDocument,
   'mission.create': createMission,
   'mission.count': countMission,
+  'market.profile': market.saveProfile,
+  'market.truck': market.saveTruck,
+  'market.publish': market.publish,
+  'market.close': market.closeListing,
+  'market.offer': market.offer,
+  'market.answer': market.answerOffer,
+  'market.deal': market.moveDeal,
+  'market.review': market.review,
+  'market.report': market.report,
   'herd.create': livestock.createHerd,
   'cattle.enter': livestock.enter,
   'cattle.exit': livestock.exit,

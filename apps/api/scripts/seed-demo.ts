@@ -945,6 +945,64 @@ trailer<</Root 1 0 R>>`;
         ...(machineId ? { link: { kind: 'machine', id: machineId } } : {}),
       });
     }
+  // Mercado: otra organización inventada, para ver las dos puntas de una negociación.
+  const until = on(20);
+  const zone = { province: 'Buenos Aires', phone: '000 000-0000' };
+  await send('market.profile', {
+    ...{ name: 'Campo Demo Norte', role: 'producer', locality: 'Partido Demo', ...zone },
+  });
+  const offered = crypto.randomUUID();
+  const place = { province: 'Buenos Aires', locality: 'Partido Demo' };
+  await send('market.publish', {
+    ...{ listingId: offered, kind: 'sell', goods: 'cattle', category: 'ternero', heads: 40 },
+    ...{ kgHead: '180', kgSource: 'estimate', ...place, until },
+    ...{
+      price: '3300',
+      priceUnit: 'kg',
+      currency: 'ARS',
+      terms: 'Precio inventado, de demostración',
+    },
+  });
+  const mine = token;
+  token = (
+    await call<{ token: string }>('POST', '/auth/dev-login', { email: 'otra@estancia.local' })
+  ).token;
+  const otherOrg = (
+    await call<Id>('POST', '/organizations', {
+      name: 'Transportes Demo',
+      companyName: 'Transportes Demo',
+    })
+  ).id;
+  const deal = (type: string, payload: object) =>
+    call('POST', `/organizations/${otherOrg}/commands`, {
+      commandId: crypto.randomUUID(),
+      channel: 'web',
+      command: { type, payload },
+    });
+  await deal('market.profile', {
+    ...{ name: 'Transportes Demo', role: 'both', locality: 'Ciudad Demo', ...zone },
+  });
+  const truckId = crypto.randomUUID();
+  await deal('market.truck', { truckId, name: 'Jaula 1', body: 'cage', heads: 60, active: true });
+  await deal('market.publish', {
+    ...{ listingId: crypto.randomUUID(), kind: 'truck', goods: 'cattle', truckId, ...place, until },
+    ...{ price: '1500', priceUnit: 'km', currency: 'ARS', terms: 'Tarifa inventada' },
+  });
+  await deal('market.publish', {
+    ...{ listingId: crypto.randomUUID(), kind: 'buy', goods: 'grain', crop: 'maiz', tons: '90' },
+    ...{ ...place, until },
+  });
+  const other = new pg.Client({ connectionString: ownerUrl });
+  await other.connect();
+  await other.query('update app.organization set is_demo = true where id = any($1)', [
+    [orgId, otherOrg],
+  ]);
+  await other.end();
+  await deal('market.offer', {
+    ...{ offerId: crypto.randomUUID(), listingId: offered, price: '3100', priceUnit: 'kg' },
+    ...{ currency: 'ARS', message: 'Los retiro yo' },
+  });
+  token = mine;
   await db.raiseAlerts();
   const admin = new pg.Client({ connectionString: ownerUrl });
   await admin.connect();

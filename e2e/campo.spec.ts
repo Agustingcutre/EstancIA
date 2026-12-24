@@ -939,3 +939,75 @@ test('misión de dron: se anota por voz, se sube el video, se cuenta encima y se
   await say('¿Cuántas cabezas contó el dron hoy y qué diferencia hay con nuestro stock?');
   await expect(box.getByText(/contó 8 cabezas mirando el video.*había 10/)).toBeVisible();
 });
+
+test('mercado: dos empresas publican, negocian, acuerdan y se califican', async ({
+  page,
+  browser,
+}) => {
+  await onboard(page);
+  const second = await (await browser.newContext()).newPage();
+  await onboard(second);
+  const name = `Venta ${Date.now()}`;
+  const join = async (p: Page, as: string) => {
+    await p.getByRole('link', { name: 'Mercado' }).click();
+    await p.getByRole('button', { name: 'Completar mis datos' }).click();
+    const form = p.getByRole('dialog');
+    await form.getByLabel('Nombre').fill(as);
+    await form.getByLabel('Localidad o partido').fill('Tandil');
+    await form.getByLabel('Teléfono').fill('249 555-0101');
+    await form.getByRole('button', { name: 'Guardar' }).click();
+    await expect(p.getByRole('button', { name: 'Publicar', exact: true })).toBeVisible();
+  };
+  await join(page, name);
+  await join(second, `Compra ${name}`);
+  const send = async (p: Page, button: string) => {
+    await p.getByRole('dialog').getByRole('button', { name: button, exact: true }).click();
+    await expect(p.getByRole('dialog')).toHaveCount(0);
+  };
+  await page.getByRole('button', { name: 'Publicar', exact: true }).click();
+  let form = page.getByRole('dialog');
+  await form.getByLabel('Categoría').selectOption({ label: 'terneros' });
+  await form.getByLabel('Cabezas').fill('40');
+  await form.getByLabel('Precio', { exact: false }).first().fill('3300');
+  await send(page, 'Publicar');
+  await page.getByRole('button', { name: 'Lo que publiqué' }).click();
+  await expect(page.getByRole('heading', { name: 'Vendo: 40 terneros' })).toBeVisible();
+
+  await second.reload();
+  const row = second.getByRole('listitem').filter({ hasText: `${name},` });
+  await expect(row).toContainText('$ 3.300 por kilo');
+  await expect(second.getByRole('main')).not.toContainText('249 555-0101');
+  await row.getByRole('button', { name: /^Ofertar por/ }).click();
+  form = second.getByRole('dialog');
+  await form.getByLabel('Precio', { exact: false }).first().fill('3100');
+  await send(second, 'Enviar oferta');
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Ofertas (1)' }).click();
+  await page.getByRole('button', { name: 'Contraofertar' }).click();
+  await page.getByRole('dialog').getByLabel('Precio', { exact: false }).first().fill('3200');
+  await send(page, 'Enviar oferta');
+  await expect(page.getByText('Espera a la otra parte')).toBeVisible();
+
+  await second.reload();
+  await second.getByRole('button', { name: 'Ofertas (1)' }).click();
+  await second.getByRole('button', { name: /^Aceptar la oferta/ }).click();
+  await expect(second.getByRole('dialog')).toContainText('$ 3.200 por kilo');
+  await send(second, 'Aceptar');
+  await second.getByRole('button', { name: 'Acuerdos' }).click();
+  await expect(second.getByRole('link', { name: '249 555-0101' })).toBeVisible();
+  await second.getByRole('button', { name: 'Se cumplió' }).click();
+  await send(second, 'Se cumplió');
+  await expect(second.getByText('Ya confirmaste. Falta la otra parte.')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Acuerdos' }).click();
+  await page.getByRole('button', { name: 'Se cumplió' }).click();
+  await send(page, 'Se cumplió');
+  await page.getByRole('button', { name: 'Calificar' }).click();
+  await send(page, 'Enviar calificación');
+  await second.reload();
+  await second.getByRole('button', { name: 'Mis datos' }).click();
+  await expect(second.getByText('5 de 5, 1 calificación')).toBeVisible();
+  await second.context().close();
+});

@@ -210,6 +210,14 @@ Registrar un vuelo cumple su control con dron y, si se repite, agenda el próxim
 - **Conteo:** lo hace una persona, sobre el video (una marca por animal, con momento y posición) o en el terreno. Vale el último; anularlo devuelve el anterior.
 - **Diferencia:** contadas menos las cabezas que había en ese lugar al terminar el día del vuelo. Sale de los movimientos cada vez que se mira: no se guarda y nunca cambia el stock.
 
+## Mercado y fletes
+
+- **Perfil:** nombre, zona, rol y código con que otras organizaciones ven a una. Sin perfil no se entra. Lo usa quien puede vender y tiene acceso a todos los campos.
+- **Publicación:** vendo, busco comprar, necesito flete u ofrezco transporte (con un camión cargado). Tiene fecha de cierre. Puede ser privada, para un solo código.
+- **Oferta:** una negociación es una fila de ofertas entre dos partes, con una sola pendiente. Contraofertar reemplaza la anterior. Acepta quien la recibió.
+- **Acuerdo:** uno por publicación. Se cumple cuando confirman los dos; un reclamo lo frena hasta que lo retira quien lo abrió o se cancela.
+- **Calificación:** solo sobre un acuerdo cumplido. Se denuncia igual que una publicación; retirar una u otra lo decide un moderador.
+
 ## Estados
 
 - **Propuesta:** pendiente → confirmada o cancelada. Vence a los 10 minutos.

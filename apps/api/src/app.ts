@@ -29,7 +29,10 @@ import {
   inviteSchema,
   memberSchema,
   meSchema,
+  listingSchema,
+  marketQuerySchema,
   markSchema,
+  moderationSchema,
   movementSchema,
   PART_BYTES,
   videoProgressSchema,
@@ -47,6 +50,7 @@ import * as org from './services/organization.ts';
 import { listNotifications, markRead } from './services/calendar.ts';
 import { executeCommand } from './services/commands.ts';
 import { listEntries } from './services/costs.ts';
+import * as market from './services/market.ts';
 import * as missions from './services/missions.ts';
 import { linkDocument, openDocument, uploadFile } from './services/documents.ts';
 import { buildReport } from './services/report.ts';
@@ -609,6 +613,31 @@ export function createApp({
     if (v.partial) c.header('content-range', `bytes ${v.start}-${v.end}/${v.size}`);
     return c.body(v.stream, v.partial ? 206 : 200);
   });
+  route(
+    'get',
+    `${o}/market`,
+    {
+      summary: 'Publicaciones abiertas de otras organizaciones. Filtros: kind, goods, province.',
+      response: z.array(listingSchema),
+    },
+    (c) => member(c, (ctx) => market.browse(ctx, marketQuerySchema.parse(c.req.query()))),
+  );
+  route(
+    'get',
+    '/v1/moderation',
+    { summary: 'Denuncias del mercado por resolver', response: z.array(moderationSchema) },
+    (c) => market.moderationQueue(db, c.get('userId')),
+  );
+  route(
+    'post',
+    '/v1/moderation/{reportId}',
+    {
+      summary: 'Resolver una denuncia: retirar lo denunciado o dejarlo',
+      body: z.strictObject({ remove: z.boolean() }),
+      response: okSchema,
+    },
+    (c, body) => market.moderate(db, c.get('userId'), uuidParam(c, 'reportId'), body.remove),
+  );
   route(
     'post',
     `${o}/proposals/{proposalId}/confirm`,

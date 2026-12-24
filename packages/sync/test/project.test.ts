@@ -26,6 +26,7 @@ const base = {
   weights: [],
   chutes: [],
   missions: [],
+  market: null,
   rain: [],
   machines: [],
   campaigns: [],

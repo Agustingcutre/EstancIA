@@ -756,7 +756,8 @@ td.n .soft {
   padding: 0 14px;
   font-weight: 500;
 }
-.filters button[aria-pressed='true'] {
+.filters button[aria-pressed='true'],
+[role='group'] > button[aria-pressed='true'] {
   background: var(--brand);
   border-color: var(--brand);
   color: var(--on-brand);

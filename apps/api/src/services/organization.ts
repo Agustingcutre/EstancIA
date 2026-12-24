@@ -1,4 +1,5 @@
 import { listDocuments } from './documents.ts';
+import { marketRevision, marketState, seesMarket } from './market.ts';
 import { listMissions } from './missions.ts';
 import type { Outcome, Run } from './commands.ts';
 import { createHash, randomBytes } from 'node:crypto';
@@ -280,7 +281,8 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     .select({ revision: t.organization.revision })
     .from(t.organization)
     .where(eq(t.organization.id, ctx.orgId));
-  const revision = String(org!.revision);
+  // Lo que hace la otra parte de una negociación no toca esta organización: se cuenta aparte.
+  const revision = `${org!.revision}${seesMarket(ctx) ? `.${await marketRevision(ctx)}` : ''}`;
   if (since === revision) return { revision, snapshot: null };
   const paddocks = await tx.execute<Paddock & Record<string, unknown>>(sql`
     select id, farm_id as "farmId", name, st_asgeojson(boundary)::json as boundary, area_ha::text as "areaHa", use,
@@ -385,6 +387,7 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     finance: costs && (await getFinance(ctx, costs)),
     economics: costs && (await getEconomics(ctx, costs)),
     documents: await listDocuments(ctx),
+    market: seesMarket(ctx) ? await marketState(ctx) : null,
     missions: seesCattle ? await listMissions(ctx) : [],
     reproduction: seesCattle ? await reproStatus(ctx) : [],
     tasks: seesTasks ? await listTasks(ctx) : [],

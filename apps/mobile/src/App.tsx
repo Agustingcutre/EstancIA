@@ -29,6 +29,7 @@ import {
 } from './fieldwork';
 import { CostsScreen, type CostView } from './costs';
 import { SalesScreen } from './sales';
+import { MarketScreen } from './market';
 import { VisionScreen } from './vision';
 import { DocumentsScreen, ReportsScreen, type Period } from './documents';
 import { MoneyScreen, OrdersScreen } from './money';
@@ -191,6 +192,7 @@ const MODULES = [
   ['Depósitos', 'stock.read'],
   ['Pedidos', 'stock.read'],
   ['Reservas y viajes', 'stock.read'],
+  ['Mercado', 'sale.write'],
   ['Finanzas', 'finance.read'],
   ['Costos', 'finance.read'],
   ['Documentos', 'farm.read'],
@@ -361,6 +363,7 @@ function Main() {
     if (screen === 'Costos') return <CostsScreen act={act} view={costView} setView={setCostView} />;
     if (screen === 'Documentos') return <DocumentsScreen act={act} />;
     if (screen === 'EstancIA Vision') return <VisionScreen act={act} />;
+    if (screen === 'Mercado') return <MarketScreen act={act} />;
     if (screen === 'Reportes') return <ReportsScreen start={period} />;
     if (screen === 'Sanidad') return <Health act={act} onOpen={open} />;
     return <Today act={act} onOpen={open} onTalk={() => go('Asistente')} />;
@@ -390,6 +393,7 @@ function Main() {
                   finanzas: 'Finanzas',
                   reportes: 'Reportes',
                   vision: 'EstancIA Vision',
+                  mercado: 'Mercado',
                 } as const
               )[to],
             );

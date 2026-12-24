@@ -119,6 +119,17 @@ import {
 } from './storage.ts';
 import { supplyConsumeSchema, supplyReceiveSchema } from './supplies.ts';
 import { documentAddSchema } from './documents.ts';
+import {
+  marketProfileSchema,
+  marketTruckSchema,
+  marketPublishSchema,
+  marketCloseSchema,
+  marketOfferSchema,
+  marketAnswerSchema,
+  marketDealSchema,
+  marketReviewSchema,
+  marketReportSchema,
+} from './market.ts';
 import { missionCountSchema, missionCreateSchema } from './missions.ts';
 import type { Permission } from './permissions.ts';
 
@@ -274,6 +285,15 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('document.add', documentAddSchema),
   command('mission.create', missionCreateSchema),
   command('mission.count', missionCountSchema),
+  command('market.profile', marketProfileSchema),
+  command('market.truck', marketTruckSchema),
+  command('market.publish', marketPublishSchema),
+  command('market.close', marketCloseSchema),
+  command('market.offer', marketOfferSchema),
+  command('market.answer', marketAnswerSchema),
+  command('market.deal', marketDealSchema),
+  command('market.review', marketReviewSchema),
+  command('market.report', marketReportSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
@@ -388,6 +408,16 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'document.add': 'document.write',
   'mission.create': 'cattle.write',
   'mission.count': 'cattle.write',
+  // Comprometen a la organización ante terceros: además, piden acceso a todos los campos.
+  'market.profile': 'sale.write',
+  'market.truck': 'sale.write',
+  'market.publish': 'sale.write',
+  'market.close': 'sale.write',
+  'market.offer': 'sale.write',
+  'market.answer': 'sale.write',
+  'market.deal': 'sale.write',
+  'market.review': 'sale.write',
+  'market.report': 'sale.write',
 };
 
 export const commandEnvelopeSchema = z.strictObject({
