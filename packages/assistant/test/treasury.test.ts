@@ -114,6 +114,7 @@ const finance: Finance = {
   vat: [],
   rate: null,
   unbilled: [],
+  unbilledHauls: [],
   unbilledGrain: [],
   itemCosts: [],
   cropCosts: [],

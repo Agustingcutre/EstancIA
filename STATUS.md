@@ -1,13 +1,13 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: **reservas de venta y viajes**, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 607 de 607, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 30 de 30 en Chromium: 19 de la web y 11 de la app en vista previa |
+| `pnpm test`                                        | 638 de 638, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 32 de 32 en Chromium: 20 de la web y 12 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
@@ -15,6 +15,8 @@ No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supa
 
 ## Fallas encontradas y corregidas en esta etapa
 
+- Un segundo camión no podía salir si la reserva que lo originó ya se había cumplido.
+- "Reservame un turno con el veterinario" se leía como una consulta de ventas.
 - Un gasto compartido se repartía también entre cultivos de campañas ya cerradas.
 - Con permiso para un solo campo, el número de una orden podía repetirse.
 - En los formularios, dos campos en la misma línea quedaban a distinta altura si uno tenía ayuda.
@@ -53,6 +55,10 @@ No quedan fallas graves conocidas abiertas.
 - Una cosecha se guarda en un solo depósito por registro, y una orden es de un solo lote. No hay contratos de grano ni análisis de calidad.
 - La primera cosecha de un cultivo cargada sin señal muestra el grano recién al sincronizar.
 - **El valor del grano guardado y del que come la hacienda está por confirmar con Agustín y su contador** (decisiones 41 y 42).
+- El flete de una carga de grano, o de hacienda de varios rodeos, no se reparte solo: se corrige en Costos.
+- Una reserva no sigue a la hacienda si cambia de rodeo o categoría: se cierra y se hace de nuevo. Sin las dos pesadas no se calcula desbaste.
+- Los viajes no emiten guías ni DT-e, y no hay cotización de fleteros.
+- Una reserva o un viaje creado sin señal se ve en la lista recién al sincronizar.
 - No hay rentabilidad por caravana, solo promedio por cabeza.
 - Reproducción y almacenamiento no tienen un origen automático: se asignan corrigiendo el tipo de costo.
 - El stock mínimo se avisa en Hoy, en Inventario y por voz; todavía no llega como aviso al teléfono.
@@ -78,6 +84,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Ventas: reservas y transporte. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
+Plan de cuentas propio e importación del extracto del banco. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

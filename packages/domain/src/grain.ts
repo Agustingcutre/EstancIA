@@ -12,12 +12,17 @@ const base = {
   quantity: kilos,
   occurredOn: z.iso.date('Escribí una fecha válida'),
   note: z.string().trim().max(300).optional(),
+  /** Vio que hay grano prometido a otro y confirma igual. */
+  reservedReviewed: z.boolean().optional(),
 };
 /** Un viaje: sale del silo hacia un comprador o un acopio. El dinero lo pone la factura. */
 export const grainDeliverSchema = z.strictObject({
   ...base,
   partnerId: z.uuid().optional(),
   waybill: z.string().trim().min(1).max(40).optional(),
+  /** La reserva que se está entregando y el viaje en que sale. */
+  reservationId: z.uuid().optional(),
+  haulId: z.uuid().optional(),
   truck: z.string().trim().toUpperCase().min(1).max(20).optional(),
 });
 /** Grano propio que pasa a ser alimento. Su valor lo toma el alimento y lo gana el lote. */

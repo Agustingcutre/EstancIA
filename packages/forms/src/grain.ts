@@ -6,6 +6,7 @@ import {
   type Farm,
   type Snapshot,
 } from '@estancia/domain';
+import { leaving, leavingFields } from './sales.ts';
 import { decimal, type Field, type FormSpec, type Values } from './index.ts';
 
 const NOTE: Field = { name: 'note', label: 'Nota', optional: true, more: true };
@@ -48,6 +49,7 @@ export function grainSpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
       { name: 'date', label: 'Fecha', type: 'date', max: today, half: true },
     ];
   };
+  const recover = (code: string) => (code === 'reserved' ? { needsReserved: '1' } : null);
   const base = (v: Values) => {
     const silo = siloOf(v);
     return {
@@ -65,8 +67,10 @@ export function grainSpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
       more: 'Agregar una nota',
       intro: 'Un viaje por vez. La plata se carga después, con la liquidación o la factura.',
       initial: { date: today },
+      recover,
       fields: (v) => [
         ...what(v, 'salieron'),
+        ...leavingFields(data, farm?.id, (r) => r.itemId === siloOf(v)?.itemId, v),
         {
           name: 'partner',
           label: 'A quién',
@@ -82,6 +86,7 @@ export function grainSpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
         type: 'grain.deliver',
         payload: {
           ...base(v),
+          ...leaving(v),
           ...(v.partner ? { partnerId: v.partner } : {}),
           ...(v.waybill ? { waybill: v.waybill } : {}),
           ...(v.truck ? { truck: v.truck } : {}),
@@ -95,8 +100,14 @@ export function grainSpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
       intro:
         'Sale del grano y queda disponible para dar de comer en el mismo depósito. El lote lo gana y la hacienda lo paga al precio de referencia.',
       initial: { date: today },
+      recover,
       fields: (v) => [
         ...what(v, 'pasan'),
+        v.needsReserved === '1' && {
+          name: 'reservedOk',
+          label: 'Sé que hay grano reservado y corresponde igual',
+          type: 'check',
+        },
         {
           name: 'to',
           label: 'Como qué alimento',
@@ -106,7 +117,14 @@ export function grainSpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
         },
         NOTE,
       ],
-      build: (v) => ({ type: 'grain.feed', payload: { ...base(v), toItemId: v.to } }),
+      build: (v) => ({
+        type: 'grain.feed',
+        payload: {
+          ...base(v),
+          toItemId: v.to,
+          ...(v.reservedOk === '1' ? { reservedReviewed: true } : {}),
+        },
+      }),
     }),
   } satisfies Record<string, (preset: Values) => FormSpec>;
 }

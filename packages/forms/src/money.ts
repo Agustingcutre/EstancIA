@@ -28,6 +28,7 @@ import {
   type VatRate,
 } from '@estancia/domain';
 import { decimal, type Field, type FormSpec, type Values } from './index.ts';
+import { haulOptions } from './sales.ts';
 import { tripOptions } from './grain.ts';
 import { quantityFields, quantityOf } from './packs.ts';
 
@@ -118,6 +119,16 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
   const tonsOf = (kilos: string) =>
     /^\d+(\.\d{1,3})?$/.test(kilos) ? (Number(kilos) / 1000).toFixed(3) : '';
 
+  /** Lo que se acordó al reservar. Orienta: el precio de la factura lo escribe quien la carga. */
+  const agreed = (id?: string | null) => {
+    const r = data.reservations.find((x) => x.id === id);
+    return r?.unitPrice && r.currency
+      ? `Acordado: ${formatMoney(r.unitPrice, r.currency)}`
+      : undefined;
+  };
+  const haulsOf = (v: Values) =>
+    haulOptions(data, farmId, v.partner ?? partners[0]?.id).find((x) => x.value === v.hauls);
+
   /** Renglones de una factura, según de dónde salga. */
   const billLines = (v: Values) => {
     const sale = v.direction === 'sale';
@@ -154,6 +165,17 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
         },
       ];
     }
+    const carried = sale ? undefined : haulsOf(v);
+    if (carried)
+      return [
+        {
+          account: 'freight' as const,
+          description: `Flete: ${carried.label}`.slice(0, 160),
+          net: decimal(v.net0),
+          vatRate: (v.vat0 ?? '') as VatRate,
+          ...center(v),
+        },
+      ];
     const load = sale ? loadOf(v) : undefined;
     if (load) {
       const tons = v.kilos ? tonsOf(decimal(v.kilos)) : tonsOf(String(load.kilos));
@@ -371,6 +393,8 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
           const exit = exits.find((x) => x.eventId === v.exit);
           const loads = sale ? tripOptions(data, farmId, partner) : [];
           const load = exit ? undefined : loads.find((x) => x.value === v.load);
+          const trips = !sale && !order ? haulOptions(data, farmId, partner) : [];
+          const trip = trips.find((x) => x.value === v.hauls);
           const total = billTotal(v);
           const lines: Field[] = order
             ? unbilledLines(order).flatMap((l, i): Field[] => {
@@ -408,7 +432,13 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
                     half: true,
                     hint: `${formatHeads(exit.heads, exit.category)}`,
                   },
-                  { name: 'price', label: 'Precio por kilo', type: 'decimal', half: true },
+                  {
+                    name: 'price',
+                    label: 'Precio por kilo',
+                    type: 'decimal',
+                    half: true,
+                    hint: agreed(exit.reservationId),
+                  },
                   vat('vat0'),
                 ]
               : load
@@ -421,29 +451,52 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
                       optional: true,
                       hint: `Vacío: ${formatQuantity(load.kilos, 'kg')}`,
                     },
-                    { name: 'price', label: 'Precio por tonelada', type: 'decimal', half: true },
+                    {
+                      name: 'price',
+                      label: 'Precio por tonelada',
+                      type: 'decimal',
+                      half: true,
+                      hint: agreed(
+                        finance?.unbilledGrain.find((x) => x.eventId === load.ids[0])
+                          ?.reservationId,
+                      ),
+                    },
                     vat('vat0'),
                   ]
-                : BILL_LINES.flatMap((i): Field[] =>
-                    i > 0 && !v[`net${i - 1}`]
-                      ? []
-                      : [
-                          {
-                            name: `concept${i}`,
-                            label: i === 0 ? 'Concepto' : 'Otro concepto',
-                            type: 'select',
-                            options: concepts,
-                          },
-                          {
-                            name: `net${i}`,
-                            label: 'Neto, sin IVA',
-                            type: 'decimal',
-                            half: true,
-                            optional: i > 0,
-                          },
-                          vat(`vat${i}`),
-                        ],
-                  );
+                : trip
+                  ? [
+                      {
+                        name: 'net0',
+                        label: 'Neto del flete, sin IVA',
+                        type: 'decimal',
+                        half: true,
+                        hint:
+                          trip.total && trip.currency
+                            ? `Acordado: ${formatMoney(trip.total, trip.currency)}`
+                            : undefined,
+                      },
+                      vat('vat0'),
+                    ]
+                  : BILL_LINES.flatMap((i): Field[] =>
+                      i > 0 && !v[`net${i - 1}`]
+                        ? []
+                        : [
+                            {
+                              name: `concept${i}`,
+                              label: i === 0 ? 'Concepto' : 'Otro concepto',
+                              type: 'select',
+                              options: concepts,
+                            },
+                            {
+                              name: `net${i}`,
+                              label: 'Neto, sin IVA',
+                              type: 'decimal',
+                              half: true,
+                              optional: i > 0,
+                            },
+                            vat(`vat${i}`),
+                          ],
+                    );
           return [
             {
               name: 'partner',
@@ -479,6 +532,13 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
                 optional: true,
                 options: loads.map(({ value, label }) => ({ value, label })),
               },
+            trips.length > 0 && {
+              name: 'hauls',
+              label: 'Viajes que factura',
+              type: 'select',
+              optional: true,
+              options: trips.map(({ value, label }) => ({ value, label })),
+            },
             { name: 'number', label: 'Número', optional: true, half: true },
             CURRENCY,
             { ...DATE, label: 'Fecha de la factura' },
@@ -516,6 +576,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
             ...(v.other ? { otherTaxes: decimal(v.other) } : {}),
             lines: billLines({ ...v, direction: sale ? 'sale' : 'purchase' }),
             ...(sale && v.exit ? { exitEventId: v.exit } : {}),
+            ...(!sale && !v.order && haulsOf(v) ? { haulIds: haulsOf(v)!.ids } : {}),
             ...(sale && !v.exit && loadOf(v) ? { deliveryIds: loadOf(v)!.ids } : {}),
             ...note(v),
           },

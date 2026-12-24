@@ -89,8 +89,17 @@ export const cattleExitSchema = z
     animalId: uuid.optional(),
     /** La persona vio que hay un retiro sanitario vigente y confirma que lo revisó. */
     withdrawalReviewed: z.boolean().optional(),
+    /** La reserva que se está entregando y el viaje en que sale. */
+    reservationId: uuid.optional(),
+    haulId: uuid.optional(),
+    /** Vio que hay hacienda prometida a otro y confirma la venta igual. */
+    reservedReviewed: z.boolean().optional(),
   })
   .refine(needsWhy, { path: ['note'], message: 'Un ajuste necesita explicación' })
+  .refine((v) => v.reason === 'sale' || (!v.reservationId && !v.haulId), {
+    path: ['reservationId'],
+    message: 'Solo una venta cumple una reserva o sale en un viaje',
+  })
   .refine((v) => !v.animalId || v.heads === 1, 'La baja por caravana es de a un animal');
 export const cattleTransferSchema = z
   .strictObject({

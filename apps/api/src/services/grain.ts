@@ -21,6 +21,7 @@ import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
 import { getPartner } from './ledger.ts';
+import { checkLeaving, linkLeaving } from './sales.ts';
 import { notFuture, standing } from './livestock.ts';
 import { balance, getItem, getWarehouse } from './stock.ts';
 
@@ -85,7 +86,15 @@ export async function storeHarvest(
   );
 }
 
-async function taking(ctx: TenantContext, p: Payload<'grain.deliver' | 'grain.feed'>) {
+async function taking(
+  ctx: TenantContext,
+  p: Payload<'grain.deliver' | 'grain.feed'>,
+  link: {
+    reservationId?: string | undefined;
+    haulId?: string | undefined;
+    partnerId?: string | undefined;
+  } = {},
+) {
   const place = await getWarehouse(ctx, p.warehouseId);
   const item = await getItem(ctx, p.itemId);
   if (item.kind !== 'grain')
@@ -98,13 +107,21 @@ async function taking(ctx: TenantContext, p: Payload<'grain.deliver' | 'grain.fe
       `En ${place.warehouse.name} hay ${formatQuantity(available, item.unit)} de ${item.name}. No alcanza para sacar ${formatQuantity(p.quantity, item.unit)}.`,
       { available },
     );
-  return { place, item };
+  const leaving = await checkLeaving(ctx, {
+    farmId: place.farm.id,
+    itemId: item.id,
+    quantity: Number(p.quantity),
+    reservedReviewed: p.reservedReviewed,
+    ...link,
+  });
+  return { place, item, leaving };
 }
 
 export async function deliverGrain(run: Run, p: Payload<'grain.deliver'>): Promise<Outcome> {
   const { ctx } = run;
-  const { place, item } = await taking(ctx, p);
-  const partner = p.partnerId ? await getPartner(ctx, p.partnerId) : null;
+  const { place, item, leaving } = await taking(ctx, p, p);
+  const buyer = p.partnerId ?? leaving.reservation?.partnerId;
+  const partner = buyer ? await getPartner(ctx, buyer) : null;
   const summary = `Entrega de ${formatQuantity(p.quantity, item.unit)} (${item.name}) desde ${place.warehouse.name}${partner ? ` a ${partner.name}` : ''}${p.waybill ? `, carta de porte ${p.waybill}` : ''}, ${formatDate(p.occurredOn)}`;
   const eventId = await run.record(place.farm.id, summary);
   const [row] = await ctx.tx
@@ -121,11 +138,12 @@ export async function deliverGrain(run: Run, p: Payload<'grain.deliver'>): Promi
       reason: 'delivery',
       occurredOn: p.occurredOn,
       waybill: p.waybill ?? null,
-      truck: p.truck ?? null,
+      truck: p.truck ?? leaving.haul?.plate ?? null,
       note: p.note || null,
       eventId,
     })
     .returning({ id: t.stockMovement.id });
+  await linkLeaving(ctx, leaving, place.farm.id, Number(p.quantity), p.occurredOn, eventId);
   return { refId: row!.id, balance: await balance(ctx, p.warehouseId, item.id), summary };
 }
 
@@ -197,8 +215,9 @@ const settled = (ctx: TenantContext) =>
 export async function unbilledGrain(ctx: TenantContext): Promise<Finance['unbilledGrain']> {
   const done = (await settled(ctx)).map((s) => s.eventId);
   const rows = await ctx.tx
-    .select()
+    .select({ m: t.stockMovement, reservationId: t.dispatch.reservationId })
     .from(t.stockMovement)
+    .leftJoin(t.dispatch, eq(t.dispatch.eventId, t.stockMovement.eventId))
     .where(
       and(
         eq(t.stockMovement.reason, 'delivery'),
@@ -208,7 +227,8 @@ export async function unbilledGrain(ctx: TenantContext): Promise<Finance['unbill
     )
     .orderBy(desc(t.stockMovement.occurredOn))
     .limit(200);
-  return rows.map((m) => ({
+  return rows.map(({ m, reservationId }) => ({
+    reservationId,
     eventId: m.eventId,
     farmId: m.farmId,
     occurredOn: m.occurredOn,

@@ -21,6 +21,7 @@ export const TASK_KINDS = [
   'financial_due',
   'withdrawal_end',
   'batch_expiry',
+  'delivery',
   'general',
 ] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
@@ -42,6 +43,7 @@ export const TASK_LABELS: Record<TaskKind, string> = {
   financial_due: 'Vencimiento financiero',
   withdrawal_end: 'Fin de retiro',
   batch_expiry: 'Vence un lote',
+  delivery: 'Entrega o carga',
   general: 'Tarea',
 };
 export type TaskArea = 'sanidad' | 'reproduccion' | 'hacienda' | 'campo' | 'administracion';
@@ -64,6 +66,7 @@ export const TASK_AREA: Record<TaskKind, TaskArea> = {
   calving: 'reproduccion',
   weaning: 'reproduccion',
   weighing: 'hacienda',
+  delivery: 'administracion',
   drone_check: 'hacienda',
   general: 'hacienda',
   paddock_rotation: 'campo',
@@ -74,10 +77,18 @@ export const TASK_AREA: Record<TaskKind, TaskArea> = {
 };
 /** Las sanitarias se agendan desde un protocolo validado; las otras dos las calcula el sistema. */
 export const MANUAL_KINDS = TASK_KINDS.filter(
-  (k) => !['vaccination', 'deworming', 'treatment', 'withdrawal_end', 'batch_expiry'].includes(k),
+  (k) =>
+    ![
+      'vaccination',
+      'deworming',
+      'treatment',
+      'withdrawal_end',
+      'batch_expiry',
+      'delivery',
+    ].includes(k),
 ) as Exclude<
   TaskKind,
-  'vaccination' | 'deworming' | 'treatment' | 'withdrawal_end' | 'batch_expiry'
+  'vaccination' | 'deworming' | 'treatment' | 'withdrawal_end' | 'batch_expiry' | 'delivery'
 >[];
 /** Se cierran registrando el hecho, para que la historia y el stock queden bien. */
 export const CLOSED_BY_RECORD: readonly TaskKind[] = [
@@ -173,6 +184,7 @@ export const taskSchema = z.object({
     'grazing',
     'finance',
     'document',
+    'sale',
   ]),
   /** El comprobante que vence. */
   billId: z.uuid().nullable(),
@@ -221,7 +233,8 @@ export const needsRecord = (t: Pick<Task, 'kind' | 'planId' | 'source'>) =>
   CLOSED_BY_RECORD.includes(t.kind) ||
   t.planId !== null ||
   t.source === 'grazing' ||
-  t.source === 'finance';
+  t.source === 'finance' ||
+  t.source === 'sale';
 /** ¿Alcanza el insumo? Cuenta solo lotes del campo que no estén vencidos en la fecha prevista. */
 export function taskSupply(task: Task, d: SupplyInput, today: string): Supply | null {
   const work = isOpen(task) && d.workPlans.find((w) => w.id === task.planId);

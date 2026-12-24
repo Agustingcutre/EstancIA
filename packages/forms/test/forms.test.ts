@@ -4,6 +4,7 @@ import {
   decimal,
   describe,
   fromPlan,
+  fromReservation,
   taskValues,
   integer,
   resolve,
@@ -56,6 +57,8 @@ const data = {
   penLots: [],
   partners: [],
   orders: [],
+  reservations: [],
+  hauls: [],
   finance: null,
 } as unknown as Snapshot;
 const all = specs({ data, farm });
@@ -482,5 +485,71 @@ group('granos', () => {
       lines: [{ account: 'grain_sale', net: '11700000.00', kilos: '58500' }],
     });
     expect(field(spec, 'load', { partner: 'b' })).toBeUndefined();
+  });
+});
+
+group('reservas y viajes', () => {
+  const sold = {
+    ...data,
+    partners: [
+      { id: 'a', name: 'Frigorífico', taxId: null },
+      { id: 't', name: 'Transporte', taxId: null },
+    ],
+    reservations: [
+      {
+        id: 'r',
+        farmId: 'f',
+        partnerId: 'a',
+        kind: 'cattle',
+        herdId: 'recria',
+        category: 'novillito',
+        itemId: null,
+        quantity: '40',
+        delivered: '15',
+        status: 'open',
+      },
+    ],
+    hauls: [
+      {
+        id: 'v',
+        farmId: 'f',
+        destination: 'Planta',
+        plannedOn: '2026-12-26',
+        plate: null,
+        status: 'planned',
+        loads: [],
+      },
+    ],
+  } as unknown as Snapshot;
+  const forms = specs({ data: sold, farm });
+  it('entregar desde la reserva completa la salida con lo que falta', () => {
+    const spec = forms.exit();
+    const v = fromReservation(sold.reservations[0]!, sold);
+    const { current } = resolve(spec, { ...spec.initial, ...v, haul: 'v' });
+    expect(spec.build(current).payload).toMatchObject({
+      herdId: 'recria',
+      paddockId: 'p7',
+      category: 'novillito',
+      heads: 25,
+      reason: 'sale',
+      reservationId: 'r',
+      haulId: 'v',
+    });
+  });
+  it('si hay algo prometido a otro, pide confirmarlo', () => {
+    const spec = forms.exit();
+    const more = spec.recover!('reserved')!;
+    const start = { ...spec.initial, reason: 'sale', herd: 'recria', ...more };
+    expect(resolve(spec, start).fields.map((f) => f.name)).toContain('reservedOk');
+    const { current } = resolve(spec, { ...start, heads: '50', reservedOk: '1' });
+    expect(spec.build(current).payload).toMatchObject({ reservedReviewed: true });
+  });
+  it('la reserva cuenta lo que ya está prometido y el flete lleva moneda', () => {
+    const v = { herd: 'recria', category: 'novillito' };
+    const { fields } = resolve(forms.saleReserve(), v);
+    expect(fields.find((f) => f.name === 'heads')?.hint).toContain('25 ya reservadas');
+    const names = (x: Values) => resolve(forms.haulPlan(), x).fields.map((f) => f.name);
+    expect(names({})).not.toContain('currency');
+    expect(names({ freight: '100' })).toContain('currency');
   });
 });

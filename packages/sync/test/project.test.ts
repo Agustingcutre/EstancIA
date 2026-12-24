@@ -40,6 +40,8 @@ const base = {
   penLots: [],
   partners: [],
   orders: [],
+  reservations: [],
+  hauls: [],
   finance: null,
   items: [],
   people: [],
@@ -99,6 +101,32 @@ describe('vista previa de lo cargado sin señal', () => {
       ['p7', 60],
     ]);
     expect(base.cattle[0]!.heads).toBe(80);
+  });
+  it('cargar el camión sin señal entrega la reserva y deja el viaje en camino', () => {
+    const before = {
+      ...base,
+      tasks: [task({ id: 'tr', kind: 'delivery' }), task({ id: 'tv', kind: 'delivery' })],
+      reservations: [{ id: 'r', status: 'open', quantity: '30', delivered: '0', taskId: 'tr' }],
+      hauls: [{ id: 'v', reservationId: 'r', status: 'planned', loads: [], taskId: 'tv' }],
+    } as unknown as Snapshot;
+    const exit = {
+      type: 'cattle.exit',
+      payload: { ...move.payload, paddockId: 'p1', reason: 'sale', haulId: 'v' },
+    } as unknown as CommandBody;
+    const arrive = {
+      type: 'haul.arrive',
+      payload: { haulId: 'v', arrivedOn: '2026-12-23', heads: 30 },
+    } as CommandBody;
+    const s = project(before, [{ commandId: 'c1', command: exit }]);
+    expect(s.reservations[0]).toMatchObject({ status: 'done', delivered: '30' });
+    expect(s.hauls[0]).toMatchObject({ status: 'loaded', loads: [{ quantity: '30' }] });
+    expect(s.tasks.map((t) => t.status)).toEqual(['done', 'done']);
+    const after = project(before, [
+      { commandId: 'c1', command: exit },
+      { commandId: 'c2', command: arrive },
+    ]);
+    expect(after.hauls[0]).toMatchObject({ status: 'arrived', arrival: { heads: 30 } });
+    expect(before.hauls[0]!.status).toBe('planned');
   });
   it('la lluvia y el gasoil cargados sin señal se ven al instante', () => {
     const s = run(

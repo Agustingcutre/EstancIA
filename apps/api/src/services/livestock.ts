@@ -10,6 +10,8 @@ import {
   type Payload,
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
+import { getPartner } from './ledger.ts';
+import { checkLeaving, linkLeaving } from './sales.ts';
 import * as t from '../schema.ts';
 import { closeTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
@@ -47,6 +49,10 @@ export const standing = (
   eventId:
     | typeof t.healthEvent.eventId
     | typeof t.bill.eventId
+    | typeof t.saleReservation.eventId
+    | typeof t.haul.eventId
+    | typeof t.haulArrival.eventId
+    | typeof t.dispatch.eventId
     | typeof t.payment.eventId
     | typeof t.fxRate.eventId
     | typeof t.creditNote.eventId
@@ -258,8 +264,24 @@ export async function exit(run: Run, p: Payload<'cattle.exit'>): Promise<Outcome
       );
     who = `, caravana ${animal.visualTag ?? animal.eid}`;
   }
-  const summary = `${REASON_LABELS[p.reason]}: ${formatHeads(p.heads, p.category)}${who} de ${paddock.name} (${herd.name}), ${formatDate(p.occurredOn)}${p.withdrawalReviewed ? '. Retiro sanitario revisado por quien registra' : ''}`;
+  const leaving =
+    p.reason === 'sale'
+      ? await checkLeaving(ctx, {
+          farmId: herd.farmId,
+          herdId: herd.id,
+          category: p.category,
+          quantity: p.heads,
+          reservationId: p.reservationId,
+          haulId: p.haulId,
+          reservedReviewed: p.reservedReviewed,
+        })
+      : null;
+  const buyer = leaving?.reservation
+    ? ` a ${(await getPartner(ctx, leaving.reservation.partnerId)).name}`
+    : '';
+  const summary = `${REASON_LABELS[p.reason]}${buyer}: ${formatHeads(p.heads, p.category)}${who} de ${paddock.name} (${herd.name}), ${formatDate(p.occurredOn)}${p.reservedReviewed ? '. Se revisó que había hacienda reservada' : ''}${p.withdrawalReviewed ? '. Retiro sanitario revisado por quien registra' : ''}`;
   const eventId = await run.record(herd.farmId, summary);
+  if (leaving) await linkLeaving(ctx, leaving, herd.farmId, p.heads, p.occurredOn, eventId);
   if (p.animalId)
     await ctx.tx
       .update(t.animal)

@@ -36,6 +36,13 @@ import {
   costRuleSchema,
   costUnitSchema,
 } from './costs.ts';
+import {
+  haulArriveSchema,
+  haulCancelSchema,
+  haulPlanSchema,
+  saleCloseSchema,
+  saleReserveSchema,
+} from './sales.ts';
 import { grainDeliverSchema, grainFeedSchema } from './grain.ts';
 import { CURRENCIES, moneySchema } from './money.ts';
 import { z } from 'zod';
@@ -213,6 +220,11 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('pen.close', penCloseSchema),
   command('partner.create', partnerCreateSchema),
   command('account.open', accountOpenSchema),
+  command('sale.reserve', saleReserveSchema),
+  command('sale.close', saleCloseSchema),
+  command('haul.plan', haulPlanSchema),
+  command('haul.arrive', haulArriveSchema),
+  command('haul.cancel', haulCancelSchema),
   command('purchase.order', purchaseOrderSchema),
   command('purchase.receive', purchaseReceiveSchema),
   command('purchase.close', purchaseCloseSchema),
@@ -260,6 +272,12 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'herd.create': 'herd.write',
   'cattle.enter': 'cattle.write',
   'cattle.exit': 'cattle.write',
+  'sale.reserve': 'sale.write',
+  'sale.close': 'sale.write',
+  'haul.plan': 'sale.write',
+  'haul.cancel': 'sale.write',
+  // Quien recorre despacha y puede anotar lo que pesó en destino.
+  'haul.arrive': 'cattle.write',
   'cattle.transfer': 'cattle.move',
   'cattle.recategorize': 'cattle.write',
   'animal.identify': 'cattle.write',

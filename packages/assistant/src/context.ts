@@ -26,6 +26,8 @@ type Collections =
   | 'penLots'
   | 'partners'
   | 'orders'
+  | 'reservations'
+  | 'hauls'
   | 'finance'
   | 'economics'
   | 'documents';
@@ -95,6 +97,8 @@ export function contextFrom(
       penLots: local(s.penLots),
       partners: s.partners,
       orders: local(s.orders),
+      reservations: local(s.reservations),
+      hauls: local(s.hauls),
       // Las cuentas son de toda la organización; las facturas, también: se paga desde donde sea.
       finance: s.finance,
       economics: s.economics,

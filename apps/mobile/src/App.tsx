@@ -28,6 +28,7 @@ import {
   StorageScreen,
 } from './fieldwork';
 import { CostsScreen, type CostView } from './costs';
+import { SalesScreen } from './sales';
 import { DocumentsScreen, ReportsScreen, type Period } from './documents';
 import { MoneyScreen, OrdersScreen } from './money';
 import { Form } from './Form';
@@ -187,6 +188,7 @@ const MODULES = [
   ['Lluvias', 'farm.read'],
   ['Depósitos', 'stock.read'],
   ['Pedidos', 'stock.read'],
+  ['Reservas y viajes', 'stock.read'],
   ['Finanzas', 'finance.read'],
   ['Costos', 'finance.read'],
   ['Documentos', 'farm.read'],
@@ -352,6 +354,7 @@ function Main() {
     if (screen === 'Agricultura') return <FarmingScreen act={act} onOpen={open} />;
     if (screen === 'Depósitos') return <StorageScreen act={act} />;
     if (screen === 'Pedidos') return <OrdersScreen act={act} />;
+    if (screen === 'Reservas y viajes') return <SalesScreen act={act} />;
     if (screen === 'Finanzas') return <MoneyScreen act={act} />;
     if (screen === 'Costos') return <CostsScreen act={act} view={costView} setView={setCostView} />;
     if (screen === 'Documentos') return <DocumentsScreen act={act} />;

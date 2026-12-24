@@ -518,6 +518,17 @@ if (me.organizations.some((o) => o.isDemo)) {
     amount: '300000',
     occurredOn: on(-5),
   });
+  // Un viaje llegado y sin factura, y otro por salir con su reserva.
+  const carrier = await send('partner.create', { name: 'Transportes Demo' });
+  const past = await send('haul.plan', {
+    farmId,
+    carrierId: carrier,
+    plannedOn: on(-8),
+    destination: 'Planta de Frigorífico Demo',
+    plate: 'DE000MO',
+    freight: '380000',
+    currency: 'ARS',
+  });
   await send('cattle.exit', {
     herdId: finishing,
     paddockId: yard,
@@ -525,6 +536,46 @@ if (me.organizations.some((o) => o.isDemo)) {
     heads: 20,
     reason: 'sale',
     occurredOn: on(-8),
+    haulId: past,
+  });
+  await send('haul.arrive', {
+    haulId: past,
+    arrivedOn: on(-8),
+    heads: 20,
+    originKg: '7400',
+    arrivedKg: '7104',
+  });
+  const promised = await send('sale.reserve', {
+    kind: 'cattle',
+    farmId,
+    partnerId: buyer,
+    herdId: finishing,
+    category: 'novillo',
+    heads: 30,
+    agreedOn: on(-2),
+    deliverOn: on(6),
+    unitPrice: '3300',
+    currency: 'ARS',
+  });
+  await send('haul.plan', {
+    farmId,
+    reservationId: promised,
+    carrierId: carrier,
+    plannedOn: on(6),
+    destination: 'Planta de Frigorífico Demo',
+    freight: '400000',
+    currency: 'ARS',
+  });
+  await send('sale.reserve', {
+    kind: 'grain',
+    farmId,
+    partnerId: elevator,
+    itemId: wheatGrain,
+    kilos: '28000',
+    agreedOn: on(-1),
+    deliverOn: on(12),
+    unitPrice: '228000',
+    currency: 'ARS',
   });
   const { finance } = (
     await call<{ snapshot: { finance: { unbilled: { eventId: string }[] } } }>('GET', `${o}/sync`)

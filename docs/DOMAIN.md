@@ -220,11 +220,20 @@ Los controles con dron se alimentarán solos cuando exista ese módulo.
 | Configurar cálculos                          |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
 | Anular registros                             |   ✓   |   ✓    |    ✓    |         |  ✓   |   ✓    |          |    ✓     |         |
 | Proveedores y compradores                    |   ✓   |   ✓    |    ✓    |         |      |        |          |    ✓     |         |
+| Reservas de venta y viajes                   |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
 | Pedidos y recepción                          |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
 | Guardar papeles                              |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |          |    ✓     |         |
 | Ver y cargar finanzas                        |   ✓   |   ✓    |         |         |      |        |          |    ✓     |         |
 
 Además, cada persona puede quedar limitada a algunos campos. En ese caso no ve finanzas, y los importes no aparecen en la historia ni en la auditoría. Anular exige también el permiso del módulo que cargó el registro.
+
+## Reservas y viajes
+
+- Reservar no mueve existencias ni genera plata. La hacienda se reserva sobre lo que hay; el grano, también antes de cosecharlo.
+- Una salida puede cumplir una reserva, ir en un viaje o las dos cosas. Si se lleva lo prometido a otro, se frena hasta confirmarlo.
+- Un viaje pasa de por cargar a en camino con su primera carga, y a llegado con su recepción. Lleva hacienda o grano, no los dos.
+- El desbaste sale de las dos pesadas; la merma del grano, de lo entregado contra lo recibido. No cambia lo que salió.
+- Se anula de atrás para adelante: llegada, carga, viaje, reserva.
 
 ## Documentos y reportes
 

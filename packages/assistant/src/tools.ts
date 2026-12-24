@@ -58,6 +58,7 @@ import {
   kg,
 } from './kit.ts';
 import { detectDocuments, DOCUMENT_TOOLS } from './documents.ts';
+import { deliverReserved, detectSales, SALE_TOOLS } from './sales.ts';
 import { detectGrain, GRAIN_TOOLS } from './grain.ts';
 import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
@@ -161,6 +162,7 @@ export function interpretTool(
   const fresh =
     detectChute(plain, raw, ctx) ??
     detectDocuments(new Said(raw, plain, ctx)) ??
+    detectSales(new Said(raw, plain, ctx), ctx) ??
     detectCosts(new Said(raw, plain, ctx), ctx) ??
     detectGrain(new Said(raw, plain, ctx), ctx) ??
     detectStorage(new Said(raw, plain, ctx), ctx) ??
@@ -187,6 +189,9 @@ export function interpretTool(
       'tax',
       'cheque',
       'due',
+      'sale',
+      'haul',
+      'destination',
     ].includes(open?.asking ?? '') ||
     (open &&
       open.intent in COST_TOOLS &&
@@ -333,6 +338,18 @@ function exit(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   const occurredOn = when(s, ctx);
   const reason = s.reason === 'sale' ? 'sale' : 'death';
   const animal = ctx.data.animals.find((a) => a.id === s.animal);
+  const sale =
+    reason === 'sale'
+      ? deliverReserved(said, s, ctx, { herdId: s.herd!, category })
+      : { fields: {}, text: '', left: null };
+  if (sale.left !== null && heads > sale.left) {
+    delete s.heads;
+    throw ask(
+      'heads',
+      `De esa reserva quedan ${formatHeads(sale.left, category)}. ¿Cuántas salieron de esas?`,
+      [String(sale.left)],
+    );
+  }
   return operation(
     {
       type: 'cattle.exit',
@@ -344,9 +361,10 @@ function exit(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
         reason,
         occurredOn,
         ...(animal ? { animalId: animal.id } : {}),
+        ...sale.fields,
       },
     },
-    `${reason === 'sale' ? 'Venta' : 'Muerte'}: ${formatHeads(heads, category)}${animal ? `, caravana ${animal.visualTag ?? animal.eid}` : ''} de ${paddockName(ctx, s.paddock!)} (${herdName(ctx, s.herd!)}), ${formatDate(occurredOn)}`,
+    `${reason === 'sale' ? 'Venta' : 'Muerte'}: ${formatHeads(heads, category)}${animal ? `, caravana ${animal.visualTag ?? animal.eid}` : ''} de ${paddockName(ctx, s.paddock!)} (${herdName(ctx, s.herd!)}), ${formatDate(occurredOn)}${sale.text}`,
     reason === 'sale'
       ? [
           'Registro la salida de la hacienda. El comprador, los kilos y el precio van en la factura, desde Compras y ventas.',
@@ -1359,5 +1377,6 @@ const TOOLS_BY_INTENT: Record<
   ...COST_TOOLS,
   ...STORAGE_TOOLS,
   ...GRAIN_TOOLS,
+  ...SALE_TOOLS,
   ...DOCUMENT_TOOLS,
 };

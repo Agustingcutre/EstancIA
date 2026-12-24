@@ -19,6 +19,7 @@ import { syncRotation, undoPen } from './grazing.ts';
 import { activeFarm, headsIn, moveAnimals, standing } from './livestock.ts';
 import { checkSwapUndo, syncPlans } from './machinery.ts';
 import { wholeOrg } from './organization.ts';
+import { checkSaleUndo } from './sales.ts';
 import { balance } from './stock.ts';
 import { undoAdjustment } from './storage.ts';
 
@@ -52,6 +53,9 @@ const REVERSIBLE: readonly CommandType[] = [
   'feed.record',
   'pen.open',
   'pen.close',
+  'sale.reserve',
+  'haul.plan',
+  'haul.arrive',
   'purchase.order',
   'purchase.receive',
   'bill.record',
@@ -92,6 +96,8 @@ const SHOWN = [
   'record.reverse',
   'chute.close',
   'purchase.close',
+  'sale.close',
+  'haul.cancel',
   'partner.create',
   'stock.minimum',
   'stock.policy',
@@ -165,6 +171,8 @@ export async function listHistory(ctx: TenantContext, farmId: string): Promise<H
       : type.startsWith('purchase') ||
           type.startsWith('stock') ||
           type.startsWith('grain') ||
+          type.startsWith('sale') ||
+          type.startsWith('haul') ||
           type.startsWith('item') ||
           type.startsWith('partner')
         ? can(ctx.role, 'stock.read')
@@ -297,6 +305,7 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
 
   await checkFinanceUndo(ctx, event);
   await checkSwapUndo(ctx, event);
+  await checkSaleUndo(ctx, event);
 
   const { kind, cropId } = event.payload as { kind?: string; cropId?: string };
   if (event.type === 'work.record' && kind === 'sowing') {

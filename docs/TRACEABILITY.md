@@ -91,6 +91,16 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 | Grano propio como alimento             | StockMovement       | `grain.feed`                 | Agricultura, app             | `grain.test.ts`                                       |
 | Margen neto por lote                   | derivado            | consulta de Costos           | Agricultura, Costos, app     | `grain.test.ts`                                       |
 
+## Reservas de venta y transporte
+
+| Requisito                                | Entidad         | Comando o herramienta de voz                 | Pantalla                   | Prueba                                                | Estado                               |
+| ---------------------------------------- | --------------- | -------------------------------------------- | -------------------------- | ----------------------------------------------------- | ------------------------------------ |
+| Reservar hacienda o grano con precio     | SaleReservation | `sale.reserve`, `sale.close`, `sale.query`   | Compras y ventas, app      | `sales.test.ts`, `forms.test.ts`, `campo.spec.ts`     | probado                              |
+| No vender a otro lo prometido            | derivado        | `cattle.exit`, `grain.deliver`, `grain.feed` | Hacienda, Agricultura, app | `sales.test.ts`, `campo.spec.ts`                      | probado                              |
+| Viajes con transportista, patente, flete | Haul, Dispatch  | `haul.plan`, `haul.cancel`, `haul.query`     | Compras y ventas, app      | `sales.test.ts`, `campo.spec.ts`, `app-movil.spec.ts` | probado; sin guías ni DT-e oficiales |
+| Llegada, desbaste y merma                | HaulArrival     | `haul.arrive`                                | Compras y ventas, app      | `sales.test.ts`, `campo.spec.ts`                      | probado                              |
+| Factura del flete imputada al rodeo      | BillHaul        | ninguna: se carga en pantalla                | Compras y ventas           | `sales.test.ts`, `campo.spec.ts`                      | probado                              |
+
 ## Control de insumos, medidores y tareas que se repiten
 
 | Requisito                              | Entidad                      | Comando o herramienta de voz                   | Pantalla                             | Prueba                                                 | Estado  |
@@ -140,7 +150,7 @@ Pruebas: motor y permisos en `apps/api/test/costs.test.ts`, voz en `packages/ass
 | 5.5     | Misiones, carga de video y conteo                                                              |  3   |     4      | pendiente                       |
 | 5.5     | Estimación de peso                                                                             |  3   |     5+     | bloqueado: pesadas con imágenes |
 | 5.7     | Cotizaciones de proveedores                                                                    |  4   |     3      | pendiente                       |
-| 5.10    | Transporte, liquidaciones y reservas de venta                                                  |  4   |    3-4     | pendiente                       |
+| 5.10    | Transporte, liquidaciones y reservas de venta                                                  |  4   |    3-4     | probado                         |
 | 5.12    | Documentos y reportes: hechos. Envío automático por correo o WhatsApp: bloqueado por proveedor |  4   |     2      | parcial                         |
 | 6       | WhatsApp                                                                                       |  4   |     3      | bloqueado: cuenta               |
 | 5.11    | Plan de cuentas propio, importar el extracto, percepciones discriminadas                       |  5   |     5      | pendiente                       |

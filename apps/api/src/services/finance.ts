@@ -31,6 +31,7 @@ import {
 } from '@estancia/domain';
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
+import { haulsToBill, unbilledHauls } from './sales.ts';
 import { addTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
 import { conversionPrices, unbilledGrain } from './grain.ts';
@@ -379,6 +380,11 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
         throw new DomainError('validation', `Ese viaje no se entregó a ${partner.name}`);
     }
   }
+  const carried = p.haulIds && (await haulsToBill(ctx, p.haulIds, farm.id, partner));
+  const lines = p.lines.map((l) =>
+    // El flete de una carga de un solo rodeo es costo de ese rodeo, salvo que se diga otra cosa.
+    carried && l.account === 'freight' && !l.herdId && !l.cropId ? { ...l, herdId: carried } : l,
+  );
   const totals = billTotals(p.lines, p.otherTaxes);
   const sale = p.direction === 'sale';
   const summary = `Factura ${p.number ? `${p.number} ` : ''}${sale ? 'a' : 'de'} ${partner.name}: ${formatMoney(totals.total, p.currency)}${p.dueOn ? `, vence el ${formatDate(p.dueOn)}` : ''}`;
@@ -409,8 +415,17 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
         eventId,
       })),
     );
+  if (p.haulIds)
+    await ctx.tx.insert(t.billHaul).values(
+      p.haulIds.map((haulId) => ({
+        orgId: ctx.orgId,
+        farmId: farm.id,
+        billId: row!.id,
+        haulId,
+      })),
+    );
   await ctx.tx.insert(t.billLine).values(
-    p.lines.map((l, seq) => ({
+    lines.map((l, seq) => ({
       orgId: ctx.orgId,
       farmId: farm.id,
       billId: row!.id,
@@ -431,7 +446,7 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
   const sign = (v: string) => (sale ? negate(v) : v);
   const common = { currency: p.currency, farmId: farm.id };
   await post(ctx, eventId, p.issuedOn, [
-    ...p.lines.map((l) => ({
+    ...lines.map((l) => ({
       ...common,
       account: l.account,
       amount: sign(l.net),
@@ -536,6 +551,7 @@ export async function checkFinanceUndo(
   if (
     event.type === 'cattle.exit' ||
     event.type === 'grain.deliver' ||
+    event.type === 'haul.plan' ||
     event.type === 'purchase.order'
   ) {
     const r = await ctx.tx.execute<{ billed: boolean }>(
@@ -634,8 +650,9 @@ async function unbilledSales(ctx: TenantContext): Promise<Finance['unbilled']> {
       ),
     );
   const rows = await ctx.tx
-    .select()
+    .select({ m: t.cattleMovement, reservationId: t.dispatch.reservationId })
     .from(t.cattleMovement)
+    .leftJoin(t.dispatch, eq(t.dispatch.eventId, t.cattleMovement.eventId))
     .where(
       and(
         eq(t.cattleMovement.reason, 'sale'),
@@ -645,7 +662,8 @@ async function unbilledSales(ctx: TenantContext): Promise<Finance['unbilled']> {
     )
     .orderBy(desc(t.cattleMovement.occurredOn))
     .limit(100);
-  return rows.map((m) => ({
+  return rows.map(({ m, reservationId }) => ({
+    reservationId,
     eventId: m.eventId,
     farmId: m.farmId,
     occurredOn: m.occurredOn,
@@ -942,6 +960,7 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
     vat: [...vat, ...vatBack],
     rate: costs.rate,
     unbilled: await unbilledSales(ctx),
+    unbilledHauls: await unbilledHauls(ctx),
     unbilledGrain: await unbilledGrain(ctx),
     itemCosts: costs.itemCosts,
     cropCosts,

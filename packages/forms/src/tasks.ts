@@ -12,6 +12,7 @@ import {
   type Task,
   type TaskKind,
 } from '@estancia/domain';
+import { fromReservation } from './sales.ts';
 import { fromPlan } from './field.ts';
 import type { Values } from './index.ts';
 import type { ActionName } from './specs.ts';
@@ -67,6 +68,22 @@ export function recordFor(
       },
     };
   }
+  if (t.source === 'sale') {
+    const haul = data.hauls.find((h) => h.taskId === t.id);
+    const r = data.reservations.find(
+      (x) => x.taskId === t.id || (haul && x.id === haul.reservationId),
+    );
+    const grain = r ? r.kind === 'grain' : !data.cattle.some((c) => c.farmId === t.farmId);
+    return {
+      action: grain ? 'grainDeliver' : 'exit',
+      label: grain ? 'Registrar entrega' : 'Registrar salida',
+      needs: grain ? 'stock.consume' : 'cattle.write',
+      preset: {
+        ...(r ? fromReservation(r, data) : grain ? {} : { reason: 'sale' }),
+        ...(haul ? { haul: haul.id } : {}),
+      },
+    };
+  }
   if (t.source === 'finance') {
     const cheque = data.finance?.cheques.find((c) => c.id === t.chequeId);
     if (cheque) {
@@ -111,6 +128,7 @@ const SOURCE: Record<Task['source'], string> = {
   grazing: 'Sale de los días de pastoreo del potrero',
   document: 'Sale del vencimiento de un papel guardado',
   finance: 'Sale del vencimiento de una factura o de un cheque',
+  sale: 'Sale de una reserva o de un viaje programado',
   stock: 'Sale del vencimiento cargado en el inventario',
 };
 

@@ -17,6 +17,8 @@ import {
   type Snapshot,
   type Stock,
   type Task,
+  leftToDeliver,
+  type Haul,
 } from '@estancia/domain';
 
 /**
@@ -30,7 +32,8 @@ export function project(
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
   let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops } = base;
-  let { paddocks, feedings, penLots, orders, finance, minimums, adjustments } = base;
+  let { paddocks, feedings, penLots, orders, finance, minimums, adjustments, reservations, hauls } =
+    base;
   const cash = (id: string, amount: string) =>
     (finance?.accounts ?? []).map((a) =>
       a.id === id ? { ...a, balance: addMoney(a.balance, amount) } : a,
@@ -56,6 +59,29 @@ export function project(
   };
   const patch = (id: string | undefined, change: Partial<Task>) => {
     if (id) tasks = tasks.map((t) => (t.id === id ? { ...t, ...change } : t));
+  };
+
+  /** Una salida que cumple una reserva o va en un viaje: las dos pantallas la ven al instante. */
+  const dispatch = (
+    p: { occurredOn: string; reservationId?: string | undefined; haulId?: string | undefined },
+    load: Pick<Haul['loads'][number], 'eventId' | 'kind' | 'herdId' | 'category' | 'itemId'>,
+    n: number,
+  ) => {
+    const haul = hauls.find((h) => h.id === p.haulId);
+    const id = p.reservationId ?? haul?.reservationId;
+    const done = { status: 'done' as const, completedOn: p.occurredOn };
+    if (haul) {
+      patch(haul.taskId ?? undefined, done);
+      const loads = [...haul.loads, { ...load, occurredOn: p.occurredOn, quantity: String(n) }];
+      hauls = hauls.map((h) => (h === haul ? { ...h, status: 'loaded', loads } : h));
+    }
+    reservations = reservations.map((r) => {
+      if (r.id !== id) return r;
+      const next = { ...r, delivered: String(Number(r.delivered) + n) };
+      if (leftToDeliver(next) > 0) return next;
+      patch(r.taskId ?? undefined, done);
+      return { ...next, status: 'done' };
+    });
   };
 
   for (const { commandId, command } of queue) {
@@ -117,6 +143,18 @@ export function project(
           p.category,
           command.type === 'cattle.enter' ? p.heads : -p.heads,
         );
+        if (command.type === 'cattle.exit')
+          dispatch(
+            command.payload,
+            {
+              eventId: commandId,
+              kind: 'cattle',
+              herdId: p.herdId,
+              category: p.category,
+              itemId: null,
+            },
+            p.heads,
+          );
         if (command.type === 'cattle.exit')
           animals = animals.filter((a) => a.id !== command.payload.animalId);
         break;
@@ -464,6 +502,43 @@ export function project(
       case 'grain.deliver': {
         const p = command.payload;
         move({ ...p, batchId: null }, -Number(p.quantity), p.occurredOn);
+        dispatch(
+          p,
+          { eventId: commandId, kind: 'grain', herdId: null, category: null, itemId: p.itemId },
+          Number(p.quantity),
+        );
+        break;
+      }
+      case 'sale.close': {
+        const { reservationId, reason } = command.payload;
+        reservations = reservations.map((r) =>
+          r.id === reservationId ? { ...r, status: 'closed', closedReason: reason } : r,
+        );
+        break;
+      }
+      case 'haul.cancel': {
+        const { haulId } = command.payload;
+        hauls = hauls.map((h) => (h.id === haulId ? { ...h, status: 'cancelled' } : h));
+        break;
+      }
+      case 'haul.arrive': {
+        const p = command.payload;
+        hauls = hauls.map((h) =>
+          h.id === p.haulId
+            ? {
+                ...h,
+                status: 'arrived',
+                arrival: {
+                  eventId: commandId,
+                  arrivedOn: p.arrivedOn,
+                  heads: p.heads ?? null,
+                  originKg: p.originKg ?? null,
+                  arrivedKg: p.arrivedKg ?? null,
+                  note: p.note ?? null,
+                },
+              }
+            : h,
+        );
         break;
       }
       case 'grain.feed': {
@@ -609,6 +684,8 @@ export function project(
     feedings,
     penLots,
     orders,
+    reservations,
+    hauls,
     finance,
     cattle: cattle.filter((c) => c.heads !== 0),
     stock,

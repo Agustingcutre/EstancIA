@@ -436,3 +436,34 @@ test('granos sin señal: lee la orden, sale un camión y se registra una sola ve
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
   await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
 });
+
+test('ventas sin señal: reserva con señal, sale el camión sin señal y se registra una sola vez', async ({
+  page,
+}) => {
+  await prepare(page);
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Reservas y viajes' }).click();
+  await page.getByRole('button', { name: 'Agregar comprador' }).click();
+  await page.getByLabel('Nombre o razón social').fill('Frigorífico ficticio');
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await page.getByRole('button', { name: 'Reservar una venta' }).click();
+  await page.getByLabel('Cabezas').fill('30');
+  await page.getByRole('button', { name: 'Guardar reserva' }).click();
+  await expect(
+    page.getByText('30 novillitos de Recría para Frigorífico ficticio', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Programar un viaje' }).click();
+  await page.getByLabel('Cuándo se carga').fill('31/12/2026');
+  await page.getByLabel('A dónde va').fill('Planta ficticia');
+  await page.getByRole('button', { name: 'Programar viaje' }).click();
+  await expect(page.getByText('Por cargar')).toBeVisible();
+  await cut(page);
+  await page.getByRole('button', { name: 'Cargar el camión' }).click();
+  await page.getByLabel('Cabezas').fill('30');
+  await page.getByRole('button', { name: 'Registrar salida' }).click();
+  await expect(page.getByText('En camino')).toBeVisible();
+  await page.unroute('**/v1/**');
+  await pending(page);
+  await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
+  await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
+});

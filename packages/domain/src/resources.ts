@@ -7,6 +7,7 @@ import { ITEM_KINDS, UNITS } from './catalog.ts';
 import { chuteSchema } from './chute.ts';
 import { CHANNELS } from './commands.ts';
 import { financeSchema, orderSchema, partnerSchema } from './finance.ts';
+import { haulSchema, reservationSchema } from './sales.ts';
 import { CURRENCIES } from './money.ts';
 import { campaignSchema, CROPS, cropSchema, workPlanStateSchema, workSchema } from './farming.ts';
 import { polygonSchema } from './geometry.ts';
@@ -281,6 +282,8 @@ export const snapshotSchema = z.object({
   penLots: z.array(penLotSchema),
   partners: z.array(partnerSchema),
   orders: z.array(orderSchema),
+  reservations: z.array(reservationSchema),
+  hauls: z.array(haulSchema),
   /** Null si el rol o el alcance no incluyen las finanzas. */
   finance: financeSchema.nullable(),
   /** Costos y rentabilidad. Mismo alcance que las finanzas. */

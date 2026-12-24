@@ -30,6 +30,7 @@ Orden en la web: proveedor contratado si está configurado, y si no el navegador
 - **Manga:** abrir, registrar animales de a uno ("la 204, 412 kilos, preñada") y cerrar.
 - **Lluvias:** registrar y consultar por período.
 - **Maquinaria:** altas, estado, lecturas, cambio de medidor, mantenimiento programado y hecho, consultas.
+- **Ventas:** reservar hacienda o grano con precio y fecha, cerrar una reserva, programar un viaje, registrar cómo llegó, cancelarlo y consultar. Si se vende algo reservado, pregunta si es esa venta.
 - **Agricultura:** campañas, cultivos, órdenes de labor ("leeme la orden 12"), labores hechas y dónde quedó la cosecha, entregas con carta de porte, pase de grano a alimento, liquidación de los viajes, grano guardado y margen de cada cultivo.
 - **Pastoreo y corrales:** ocupación y descanso, días de pastoreo, entregas de alimento, abrir, cerrar y consultar encierres. La fórmula de una ración se carga en pantalla.
 - **Compras, ventas y finanzas:** agregar proveedores, pedir, recibir, cargar facturas, pagar, cobrar, registrar gastos, pasar entre cuentas y cargar la cotización; registrar pagos y cobros con cheque o con saldo a favor, anticipos, devoluciones, retenciones, notas de crédito de una factura con un solo concepto, lo que le pasa a un cheque, conciliar un banco cuando coincide y cerrar meses; consultar cheques, saldos a favor, pendientes de conciliar, deudas, saldos, gastos, IVA del mes, costos y resultado. La factura de un pedido o de una salida de hacienda, y la recepción de un producto veterinario, se cargan en pantalla.

@@ -23,6 +23,7 @@ import { documentSpecs } from './documents.ts';
 import { costSpecs } from './costs.ts';
 import { moneySpecs } from './money.ts';
 import { treasurySpecs } from './treasury.ts';
+import { leaving, leavingFields, saleSpecs } from './sales.ts';
 import { grainSpecs } from './grain.ts';
 import { storageSpecs } from './storage.ts';
 import { penSpecs } from './pens.ts';
@@ -80,6 +81,7 @@ export function specs({
       fields,
       place: { type: 'select', options: pick(spots) } as const,
       heads,
+      herd: herd?.id,
       available: category ? `Hay ${formatHeads(heads, category)}` : undefined,
       category,
     };
@@ -169,6 +171,7 @@ export function specs({
     ...costSpecs({ data, farm }),
     ...storageSpecs({ data, farm }),
     ...grainSpecs({ data, farm }),
+    ...saleSpecs({ data, farm }),
     ...documentSpecs(data, farm, today),
     receive: () => forage('forage.receive'),
     consume: () => forage('forage.consume'),
@@ -263,7 +266,12 @@ export function specs({
       title: 'Salida de hacienda',
       submit: 'Registrar salida',
       initial: { date: today },
-      recover: (code) => (code === 'withdrawal_active' ? { needsReview: '1' } : null),
+      recover: (code) =>
+        code === 'withdrawal_active'
+          ? { needsReview: '1' }
+          : code === 'reserved'
+            ? { needsReserved: '1' }
+            : null,
       fields: (v) => {
         const w = where(v, CATEGORIES, 'paddock');
         const known = data.animals.filter(
@@ -290,6 +298,14 @@ export function specs({
             optional: true,
             options: known.map((a) => ({ value: a.id, label: a.visualTag ?? a.eid ?? '' })),
           },
+          ...((v.reason ?? 'sale') === 'sale'
+            ? leavingFields(
+                data,
+                farm?.id,
+                (r) => r.herdId === (v.herd ?? w.herd) && r.category === w.category,
+                v,
+              )
+            : []),
           DATE,
           v.needsReview === '1' && {
             name: 'reviewed',
@@ -309,6 +325,7 @@ export function specs({
           reason: v.reason,
           occurredOn: v.date,
           ...(v.animal ? { animalId: v.animal } : {}),
+          ...(v.reason === 'sale' ? leaving(v) : {}),
           ...(v.reviewed === '1' ? { withdrawalReviewed: true } : {}),
           ...note(v),
         },

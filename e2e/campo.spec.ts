@@ -629,3 +629,72 @@ test('valores: cobrar con cheque, depositarlo, conciliar el banco, acreditar y c
   await box.getByRole('button', { name: 'Enviar' }).click();
   await expect(box.getByText(/cerrados hasta/)).toBeVisible();
 });
+
+test('ventas: se reserva, sale en su viaje, llega con desbaste y se factura el flete', async ({
+  page,
+}) => {
+  await ranch(page);
+  await herd(page);
+  const form = page.getByRole('dialog');
+  await page.getByRole('link', { name: 'Compras y ventas' }).click();
+  for (const name of ['Frigorífico ficticio', 'Transporte ficticio']) {
+    await page
+      .getByRole('button', { name: /^Agregar (proveedor o comprador|a la agenda)$/ })
+      .click();
+    await form.getByLabel('Nombre o razón social').fill(name);
+    await form.getByRole('button', { name: 'Agregar' }).click();
+    await expect(form).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Reservas', exact: true }).click();
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  await box
+    .getByLabel('Mensaje')
+    .fill('Reservá 8 vacas para el Frigorífico ficticio a 2.500 pesos el kilo');
+  await box.getByRole('button', { name: 'Enviar' }).click();
+  await box.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(box.getByText('Listo, quedó registrado')).toBeVisible();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(
+    page.getByRole('heading', { name: '8 vacas de Cría para Frigorífico ficticio' }),
+  ).toBeVisible();
+
+  // Vender a otro lo prometido pide confirmarlo.
+  await page.getByRole('link', { name: 'Hacienda' }).click();
+  await page.getByRole('button', { name: 'Salida', exact: true }).click();
+  await form.getByLabel('Motivo').selectOption({ label: 'Venta' });
+  await form.getByLabel('Cabezas').fill('5');
+  await form.getByRole('button', { name: 'Registrar salida' }).click();
+  await expect(form.getByText(/con reserva para Frigorífico ficticio/)).toBeVisible();
+  await expect(form.getByLabel(/reservado para otro/)).toBeVisible();
+  await form.getByRole('button', { name: 'Cancelar' }).click();
+
+  await page.getByRole('link', { name: 'Compras y ventas' }).click();
+  await page.getByRole('button', { name: 'Reservas', exact: true }).click();
+  await page.getByRole('button', { name: 'Programar viaje' }).click();
+  await form.getByLabel('Cuándo se carga').fill(new Date().toISOString().slice(0, 10));
+  await form.getByLabel('A dónde va').fill('Planta ficticia');
+  await form.getByLabel('Transportista').selectOption({ label: 'Transporte ficticio' });
+  await form.getByLabel('Flete acordado').fill('200.000');
+  await form.getByRole('button', { name: 'Programar viaje' }).click();
+  await expect(form).toHaveCount(0);
+  await page.getByRole('button', { name: 'Viajes', exact: true }).click();
+  await page.getByRole('button', { name: 'Cargar el camión' }).click();
+  await expect(form.getByLabel('Cabezas')).toHaveValue('8');
+  await form.getByRole('button', { name: 'Registrar salida' }).click();
+  await expect(page.getByText('En camino')).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar llegada' }).click();
+  await form.getByLabel('Cabezas que llegaron').fill('8');
+  await form.getByLabel('Kilos en la salida').fill('3.600');
+  await form.getByLabel('Kilos en destino').fill('3.420');
+  await form.getByRole('button', { name: 'Registrar llegada' }).click();
+  await expect(page.getByText('Desbaste: 180 kg (5 %)')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Cargar su factura' }).click();
+  await expect(form.getByText(/^Acordado: \$\s200\.000/)).toBeVisible();
+  await form.getByLabel(/^Neto del flete/).fill('200.000');
+  await form.getByRole('combobox', { name: 'IVA', exact: true }).first().selectOption('21');
+  await form.getByRole('button', { name: 'Guardar factura' }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cargar su factura' })).toHaveCount(0);
+});

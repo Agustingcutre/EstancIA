@@ -16,9 +16,10 @@ import {
 import { useState } from 'react';
 import { useAct } from '@/components/actions';
 import { History } from '@/components/history';
+import { Hauls, Reservations } from '@/components/sales';
 import { useOrg } from '@/lib/org';
 
-type Tab = 'orders' | 'purchase' | 'sale';
+type Tab = 'orders' | 'purchase' | 'reserved' | 'hauls' | 'sale';
 
 export default function Trade() {
   const { data, farm, allowed } = useOrg();
@@ -37,12 +38,10 @@ export default function Trade() {
   const unbilled = finance?.unbilled.filter((x) => x.farmId === farm.id) ?? [];
   const tabs: [Tab, string][] = [
     ['orders', 'Pedidos'],
-    ...(finance
-      ? ([
-          ['purchase', 'Facturas de compra'],
-          ['sale', 'Facturas de venta'],
-        ] as [Tab, string][])
-      : []),
+    ...(finance ? ([['purchase', 'Facturas de compra']] as [Tab, string][]) : []),
+    ['reserved', 'Reservas'],
+    ['hauls', 'Viajes'],
+    ...(finance ? ([['sale', 'Facturas de venta']] as [Tab, string][]) : []),
   ];
   const state = (b: Bill) => {
     if (toCents(b.credited) >= toCents(b.total)) return <span className="tag">Acreditada</span>;
@@ -64,11 +63,20 @@ export default function Trade() {
               Cargar pedido
             </button>
           )
-        : canBill && (
-            <button className="primary" onClick={() => act('bill', { direction: tab })}>
-              Cargar factura
-            </button>
-          );
+        : tab === 'reserved' || tab === 'hauls'
+          ? allowed('sale.write') && (
+              <button
+                className="primary"
+                onClick={() => act(tab === 'hauls' ? 'haulPlan' : 'saleReserve')}
+              >
+                {tab === 'hauls' ? 'Programar viaje' : 'Reservar una venta'}
+              </button>
+            )
+          : canBill && (
+              <button className="primary" onClick={() => act('bill', { direction: tab })}>
+                Cargar factura
+              </button>
+            );
   const list = (direction: 'purchase' | 'sale') => {
     const bills = (finance?.bills ?? []).filter((b) => b.direction === direction);
     if (bills.length === 0)
@@ -247,6 +255,8 @@ export default function Trade() {
           </ul>
         ))}
       {tab === 'purchase' && list('purchase')}
+      {tab === 'reserved' && <Reservations />}
+      {tab === 'hauls' && <Hauls />}
       {tab === 'sale' && (
         <>
           {trips.length > 0 && (
@@ -317,7 +327,7 @@ export default function Trade() {
       )}
       <section className="stack">
         <h2>Historia</h2>
-        <History only={['purchase', 'bill', 'payment', 'credit', 'partner']} />
+        <History only={['purchase', 'bill', 'payment', 'credit', 'partner', 'sale', 'haul']} />
       </section>
     </>
   );

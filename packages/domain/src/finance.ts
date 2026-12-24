@@ -155,6 +155,13 @@ export const billRecordSchema = z
     lines: z.array(billLineSchema).min(1).max(20),
     /** La salida de hacienda que se está facturando. */
     exitEventId: uuid.optional(),
+    /** Los viajes cuyo flete se está pagando. */
+    haulIds: z
+      .array(uuid)
+      .min(1)
+      .max(100)
+      .refine((l) => new Set(l).size === l.length, 'Hay un viaje repetido')
+      .optional(),
     /** Los viajes de grano que se están liquidando. */
     deliveryIds: z
       .array(uuid)
@@ -193,10 +200,16 @@ export const billRecordSchema = z
       !v.deliveryIds || (v.direction === 'sale' && v.lines.some((l) => l.account === 'grain_sale')),
     { path: ['deliveryIds'], message: 'Los viajes de grano van con una venta de granos' },
   )
+  .refine(
+    (v) =>
+      !v.haulIds || (v.direction === 'purchase' && v.lines.some((l) => l.account === 'freight')),
+    { path: ['haulIds'], message: 'Los viajes van con una factura de flete' },
+  )
   .refine((v) => !v.deliveryIds || v.lines.every((l) => l.account !== 'grain_sale' || !l.cropId), {
     path: ['lines'],
     message: 'El lote de cada viaje sale de la cosecha: no se elige',
   });
+
 /** Corrige renglones de una factura. La factura no se edita. */
 export const billCreditSchema = z.strictObject({
   billId: uuid,
@@ -570,8 +583,11 @@ export const financeSchema = z.object({
       occurredOn: z.string(),
       category: z.enum(CATEGORIES),
       heads: z.number(),
+      reservationId: nullableId,
     }),
   ),
+  /** Viajes ya cargados cuyo flete no se facturó. */
+  unbilledHauls: z.array(uuid),
   /** Viajes de grano entregados que todavía no se liquidaron. */
   unbilledGrain: z.array(
     z.object({
@@ -582,6 +598,7 @@ export const financeSchema = z.object({
       kilos: z.string(),
       partnerId: nullableId,
       waybill: z.string().nullable(),
+      reservationId: nullableId,
     }),
   ),
   itemCosts: z.array(

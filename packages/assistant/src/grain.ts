@@ -35,6 +35,7 @@ import {
   type Slots,
 } from './kit.ts';
 import { answer, currencySaid, digitizeMoney, financeOf, partnerSaid, vatSaid } from './money.ts';
+import { deliverReserved } from './sales.ts';
 import { places } from './storage.ts';
 
 const GRAIN = /\b(granos?|cereal(es)?)\b/;
@@ -152,6 +153,8 @@ function deliver(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   if (waybill) s.waybill = waybill.slice(0, 40);
   const [buyer] = pick(said.text, ctx.data.partners);
   if (buyer) s.partner = buyer.id;
+  const sale = deliverReserved(said, s, ctx, { itemId: l.item.id });
+  if (sale.partnerId) s.partner = sale.partnerId;
   if (!s.partner && s.partner !== '' && ctx.data.partners.length > 0) {
     if (said.asking === 'partner' && /\b(nadie|no se|despues|sin comprador)\b/.test(said.plain))
       s.partner = '';
@@ -168,9 +171,10 @@ function deliver(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
         occurredOn: l.occurredOn,
         ...(partner ? { partnerId: partner.id } : {}),
         ...(s.waybill ? { waybill: s.waybill } : {}),
+        ...sale.fields,
       },
     },
-    `Entrega de ${formatQuantity(l.quantity, 'kg')} de ${l.item.name}${partner ? ` a ${partner.name}` : ''} desde ${l.place.name}${s.waybill ? `, carta de porte ${s.waybill}` : ''}, ${formatDate(l.occurredOn)}. Quedan ${formatQuantity(l.left, 'kg')}`,
+    `Entrega de ${formatQuantity(l.quantity, 'kg')} de ${l.item.name}${partner ? ` a ${partner.name}` : ''} desde ${l.place.name}${s.waybill ? `, carta de porte ${s.waybill}` : ''}, ${formatDate(l.occurredOn)}${sale.text}. Quedan ${formatQuantity(l.left, 'kg')}`,
     [
       partner
         ? 'La plata se carga cuando llegue la liquidación.'
