@@ -4,9 +4,11 @@ import { useState } from 'react';
 import {
   ACTIVITY_LABELS,
   addMonths,
+  ANIMAL_GAPS,
   BEHAVIOR_LABELS,
   budgetLabel,
   byActivity,
+  byAnimal,
   byCenter,
   byPresence,
   capital,
@@ -27,6 +29,7 @@ import {
   previous,
   priceFor,
   todayIn,
+  type AnimalResult,
   type Category,
   type CostEntry,
   type CostScope,
@@ -113,6 +116,7 @@ export default function Costs() {
   const measured = r.herds.filter((h) => h.kilos !== null);
   const kilos = measured.reduce((n, h) => n + h.kilos!, 0);
   const perKilo = kilos > 0 ? measured.reduce((n, h) => n + h.cost, 0) / kilos : null;
+  const tags = byAnimal(e, r, data.animals, data.weights);
   const k = capital(e, currency, scope.farmId);
   const chance = opportunity(e, r);
   const budget = deviations(e, r);
@@ -478,6 +482,17 @@ export default function Costs() {
                   rows={byPresence(e, r, 'paddockId').map((x) => ({ ...x, name: paddock(x.id) }))}
                 />
               </div>
+              {tags.length > 0 && (
+                <Tags
+                  rows={tags}
+                  name={(id) => {
+                    const a = data.animals.find((x) => x.id === id);
+                    return a?.visualTag ?? a?.eid ?? 'Sin número';
+                  }}
+                  herd={herd}
+                  m={m}
+                />
+              )}
               {perKilo !== null && (
                 <section className="stack">
                   <h2>¿A qué precio vender?</h2>
@@ -1092,3 +1107,83 @@ const Pair = ({ label, value }: { label: string; value: string }) => (
     <td className="n">{value}</td>
   </tr>
 );
+
+/** Cuenta de engorde por caravana. Las que no se pueden calcular se cuentan, con el motivo. */
+function Tags({
+  rows,
+  name,
+  herd,
+  m,
+}: {
+  rows: AnimalResult[];
+  name: (id: string) => string;
+  herd: (id: string) => string;
+  m: (v: number) => string;
+}) {
+  const [shown, setShown] = useState(10);
+  const done = rows.filter((x) => x.result !== null).sort((a, b) => b.result! - a.result!);
+  const gaps = Map.groupBy(
+    rows.filter((x) => x.gap !== null),
+    (x) => x.gap!,
+  );
+  return (
+    <section className="stack">
+      <h2>Por caravana</h2>
+      {done.length > 0 && (
+        <Scroll>
+          <table>
+            <thead>
+              <tr>
+                <th>Caravana</th>
+                <th>Entre pesadas</th>
+                <th className="n">Kilos ganados</th>
+                <th className="n">Por día</th>
+                <th className="n">Valen hoy</th>
+                <th className="n">Costo</th>
+                <th className="n">Resultado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {done.slice(0, shown).map((x) => (
+                <tr key={x.animalId}>
+                  <td>
+                    {name(x.animalId)}
+                    <span className="soft small"> · {herd(x.herdId)}</span>
+                  </td>
+                  <td className="num">
+                    {formatDate(x.from!)} al {formatDate(x.to!)}
+                  </td>
+                  <td className="n">{num(x.gain!, 1)} kg</td>
+                  <td className="n">{num(x.perDay!, 2)} kg</td>
+                  <td className="n">{m(x.value!)}</td>
+                  <td className="n">{m(x.cost!)}</td>
+                  <td className="n">{m(x.result!)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+      )}
+      {done.length > shown && (
+        <div>
+          <button onClick={() => setShown(shown + PAGE)}>
+            Ver más, quedan {num(done.length - shown)}
+          </button>
+        </div>
+      )}
+      {gaps.size > 0 && (
+        <p className="soft">
+          Sin calcular:{' '}
+          {[...gaps]
+            .map(([g, l]) => `${num(l.length)} (${ANIMAL_GAPS[g].toLowerCase()})`)
+            .join(', ')}
+          .
+        </p>
+      )}
+      <p className="soft small">
+        Kilos ganados al precio de referencia de hoy, menos lo que costó un animal promedio de su
+        rodeo en esos días. No es un gasto medido por animal, y no incluye compra, venta ni crías.
+      </p>
+    </section>
+  );
+}

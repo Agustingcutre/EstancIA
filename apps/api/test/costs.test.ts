@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addDays,
   addMonths,
+  byAnimal,
   capital,
   costReport,
   deviations,
@@ -443,6 +444,51 @@ describe('indicadores', () => {
     // 400 kg a $ 100, menos $ 20.000: la hacienda que ya estaba no es ganancia.
     expect(h!.result).toBe(20000);
     expect(capital(await eco(), 'ARS')).toMatchObject({ cattle: 240000, lacking: [] });
+  });
+
+  it('la cuenta por caravana sale de sus pesadas y del costo del rodeo', async () => {
+    await enter(recria, 10, { occurredOn: ago(80) });
+    for (const visualTag of ['1', '2'])
+      await run('animal.identify', { herdId: recria, category: 'novillito', visualTag });
+    const { animals } = await see();
+    const [one, two] = ['1', '2'].map((v) => animals.find((a) => a.visualTag === v)!.id);
+    const weigh = (animalId: string, kilos: string, occurredOn: string) =>
+      run('weight.record', { animalId, kilos, occurredOn });
+    await weigh(one!, '200', ago(70));
+    await weigh(one!, '250', today);
+    await weigh(two!, '210', today);
+    for (const day of [65, 35, 2])
+      await spend({ herdId: recria, amount: '7000', occurredOn: ago(day) });
+    const look = async () => {
+      const s = await see();
+      const rows = byAnimal(s.economics!, await report(), s.animals, s.weights);
+      return { rows, s, of: (id: string) => rows.find((x) => x.animalId === id)! };
+    };
+    expect((await look()).of(one!)).toMatchObject({ gain: 50, result: null, gap: 'price' });
+    await price('novillito', '100');
+    const { of, s } = await look();
+    // Mes a mes: lo gastado dividido los días-animal del rodeo, por los días de esta caravana.
+    let expected = 0;
+    for (let n = 69; n >= 0; n--) {
+      const month = ago(n).slice(0, 7);
+      const costs = s.economics!.costs.filter((x) => x.month === month);
+      const presence = s.economics!.presence.filter((x) => x.month === month);
+      const spent = costs.reduce((a, x) => a + x.ARS!, 0);
+      const days = presence.reduce((a, x) => a + x.headDays, 0);
+      expected += spent / days;
+    }
+    expect(of(one!)).toMatchObject({ days: 70, gain: 50, value: 5000, gap: null });
+    expect(of(one!).cost).toBeCloseTo(expected, 4);
+    expect(of(one!).result).toBeCloseTo(5000 - expected, 4);
+    expect(of(two!)).toMatchObject({ gap: 'weights', result: null });
+    // Si pasó por otro rodeo, no se le puede cargar el costo de uno solo.
+    const moved = byAnimal(
+      s.economics!,
+      await report(),
+      s.animals.map((a) => ({ ...a, herdId: cria })),
+      s.weights,
+    );
+    expect(moved.find((x) => x.animalId === one)).toMatchObject({ gap: 'moved', result: null });
   });
 
   it('pasar hacienda de un rodeo a otro no es pérdida ni ganancia', async () => {

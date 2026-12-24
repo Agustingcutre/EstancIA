@@ -348,3 +348,24 @@ describe('decisiones por voz', () => {
     });
   });
 });
+
+describe('rentabilidad por caravana', () => {
+  it('dice cuánto dejó, con la cuenta y sus supuestos', () => {
+    const text = says('¿Cuánto dejó la caravana 000123?');
+    // 24 kg a $ 2.000, menos 20 días a $ 100: $ 365.000 entre 3.650 días-animal.
+    expect(text).toContain('La caravana 000123 ganó 24 kg');
+    expect(text).toMatch(/\$ 48\.000\S* al precio de referencia de hoy, menos \$ 2\.000/);
+    expect(text).toMatch(/dejó \$ 46\.000/);
+    expect(text).toContain('no un gasto medido por animal');
+    expect(says('¿Cuánto cuesta la caravana 000123?')).toBe(text);
+  });
+  it('compara las que tienen datos y dice cuántas quedaron afuera', () => {
+    expect(says('¿Qué caravana rinde más?')).toContain('Comparé 1 de 1');
+  });
+  it('sin dos pesadas en el período no inventa', () => {
+    expect(says('¿Cuánto dejó la caravana 000123 en noviembre?')).toContain('no tiene dos pesadas');
+  });
+  it('una caravana que no existe se dice', () => {
+    expect(talk('¿Cuánto dejó la caravana 999?')).toMatchObject({ kind: 'declined' });
+  });
+});

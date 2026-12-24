@@ -3,7 +3,9 @@ import {
   ACTIVITY_LABELS,
   addMonths,
   budgetLabel,
+  ANIMAL_GAPS,
   byActivity,
+  byAnimal,
   byPresence,
   capital,
   CATEGORY_LABELS,
@@ -95,6 +97,10 @@ const SHIFT = /\b(baj\w*|cae\w*|disminu\w*|sub\w*|aument\w*|crec\w*)\b/;
 const WHAT_IF = /\b(y si|que pasa(ria)? si|simul\w*|supon\w*|imagin\w*)\b/;
 
 /** Costos y rentabilidad. Va antes que las finanzas: usa las mismas palabras para otra pregunta. */
+/** "¿Cuánto dejó la caravana 204?", "¿Qué caravana rinde más?" */
+const TAG_MONEY =
+  /\bcaravanas?\b.*\b(rentab\w*|gano plata|rinde\w*|rindi\w*|dej\w*|conviene|cuesta|costo)\b|\b(rentab\w*|rinde\w*|rindi\w*|dej\w*|cuesta|costo)\b.*\bcaravanas?\b/;
+
 export function detectCosts(said: Said, _ctx: AssistantContext): Tool | null {
   const { plain, raw } = said;
   const text = digitizeMoney(plain);
@@ -106,6 +112,7 @@ export function detectCosts(said: Said, _ctx: AssistantContext): Tool | null {
         plain,
       ) ||
       /\bconviene mas\b/.test(plain) ||
+      TAG_MONEY.test(plain) ||
       /\bmantener (una?|cada|el|la)\b|\bcuesta (una?|cada) (vaca|vaquillona|toro|novill\w+|cabeza|animal)\b/.test(
         plain,
       ) ||
@@ -222,6 +229,52 @@ function query(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   );
   const who = named ? ` de ${named.name}` : activity ? ` de ${ACTIVITY_LABELS[activity]}` : '';
 
+  if (TAG_MONEY.test(asked)) {
+    const rows = byAnimal(e, r, ctx.data.animals, ctx.data.weights);
+    const tag = (animalId: string) => {
+      const a = ctx.data.animals.find((x) => x.id === animalId);
+      return `la caravana ${a?.visualTag ?? a?.eid ?? 'sin número'}`;
+    };
+    const how =
+      'El costo es el de un animal promedio de su rodeo en esos días, no un gasto medido por animal. No incluye compra, venta ni crías.';
+    if (!/\bcaravana (numero |nro |n )?\w*\d/.test(asked)) {
+      const done = rows
+        .filter((x) => x.result !== null && (!named || x.herdId === named.id))
+        .sort((a, b) => b.result! - a.result!);
+      if (/\b(menos|peor\w*)\b/.test(asked)) done.reverse();
+      if (done.length === 0)
+        return answer(
+          `Todavía no puedo comparar caravanas ${period}: hacen falta dos pesadas de cada una y el precio de referencia de su categoría.`,
+        );
+      return answer(
+        `${done
+          .slice(0, 3)
+          .map((x) => `${tag(x.animalId)}, ${m(x.result!)}`)
+          .join('; ')
+          .replace(
+            /^l/,
+            'L',
+          )}. Comparé ${done.length} de ${rows.length}, entre sus pesadas ${period}: kilos ganados al precio de hoy, menos costos. ${how}${note}`,
+      );
+    }
+    said.animal(s);
+    const x = rows.find((y) => y.animalId === s.animal);
+    if (!x) return answer('Decime el número, por ejemplo "¿cuánto dejó la caravana 204?".');
+    const name = tag(x.animalId).replace(/^l/, 'L');
+    if (x.gain === null)
+      return answer(
+        `${name} no tiene dos pesadas ${period}, así que no puedo sacar la cuenta. Pesala de nuevo y la calculo.`,
+      );
+    const span = `entre el ${formatDate(x.from!)} y el ${formatDate(x.to!)}, ${num(x.days)} ${x.days === 1 ? 'día' : 'días'}`;
+    const grew = `${x.gain < 0 ? 'perdió' : 'ganó'} ${num(Math.abs(x.gain), 1)} kg ${span}`;
+    if (x.result === null)
+      return answer(
+        `${name} ${grew}. No puedo decirte cuánto dejó: ${ANIMAL_GAPS[x.gap!].toLowerCase()}.${note}`,
+      );
+    return answer(
+      `${name} ${grew}. Son ${m(x.value!)} al precio de referencia de hoy, menos ${m(x.cost!)} de costos: ${x.result < 0 ? `perdió ${m(-x.result)}` : `dejó ${m(x.result)}`}. ${how}${note}`,
+    );
+  }
   if (/\b(capital|inmovilizad\w*)\b/.test(asked)) {
     const k = capital(e, c, ctx.data.farmId);
     return answer(

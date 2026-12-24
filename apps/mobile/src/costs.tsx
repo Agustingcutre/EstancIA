@@ -5,6 +5,7 @@ import {
   addMonths,
   budgetLabel,
   byActivity,
+  byAnimal,
   capital,
   CATEGORY_LABELS,
   CONCEPTS,
@@ -71,6 +72,12 @@ export function CostsScreen({
   );
   const measured = r.herds.filter((h) => h.kilos !== null);
   const kilos = measured.reduce((n, h) => n + h.kilos!, 0);
+  const tags = byAnimal(e, r, data.animals, data.weights);
+  const ranked = tags.filter((x) => x.result !== null).sort((a, b) => b.result! - a.result!);
+  const tag = (id: string) => {
+    const a = data.animals.find((x) => x.id === id);
+    return a?.visualTag ?? a?.eid ?? 'Sin número';
+  };
   const k = capital(e, currency, farm.id);
   const off = deviations(e, r).filter((d) => d.alert);
   const { base, changed } = simulate(e, r, change);
@@ -213,6 +220,25 @@ export function CostsScreen({
               </View>
             ))}
           </View>
+          {tags.length > 0 && (
+            <View>
+              <Heading>Por caravana</Heading>
+              {ranked.slice(0, 10).map((x) => (
+                <View key={x.animalId} style={[s.line, { gap: 4 }]}>
+                  <View style={s.between}>
+                    <Text style={[s.label, { flex: 1 }]}>{tag(x.animalId)}</Text>
+                    <Text style={s.label}>{m(x.result!)}</Text>
+                  </View>
+                  <Text style={s.soft}>
+                    {`${num(x.gain!, 1)} kg en ${x.days} días · Valen ${m(x.value!)} · Costo ${m(x.cost!)}`}
+                  </Text>
+                </View>
+              ))}
+              <Text style={[s.soft, { paddingTop: 8 }]}>
+                {`${ranked.length} de ${tags.length} con cuenta${ranked.length > 10 ? ', acá las diez mejores' : ''}. Kilos ganados al precio de hoy, menos el costo de un animal promedio de su rodeo en esos días. No incluye compra, venta ni crías. Hacen falta dos pesadas y el precio de la categoría.`}
+              </Text>
+            </View>
+          )}
           <View>
             <Heading>Por actividad</Heading>
             {byActivity(r).map((a) =>

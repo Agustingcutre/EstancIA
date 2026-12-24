@@ -173,20 +173,21 @@ La posición de un mes es el IVA de las ventas menos el de las compras, por fech
 47. El costo de oportunidad nunca se suma a los costos. Un precio de referencia valúa, no registra una venta.
 48. El presupuesto se compara solo en los meses y campos que lo tienen. Se avisa si el gasto lo supera en más del 10 %, o si la venta queda más del 10 % abajo.
 
-| Indicador                  | Fórmula                                                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Kilos producidos           | Existencia final menos inicial, más salidas, menos entradas, según pesadas. Sin pesadas, no hay                    |
-| Costo por kilo             | Costo del rodeo dividido kilos producidos                                                                          |
-| Costo por cabeza y año     | Costo dividido días-animal, por 365                                                                                |
-| Por ternero                | Costo del rodeo dividido nacidos, o destetados                                                                     |
-| Resultado de un rodeo      | Ventas, menos compras y pases recibidos, más cambio de existencias a precio de hoy, menos costos                   |
-| Ingreso de un cultivo      | Ventas, más grano pasado a alimento, más cambio de lo guardado y lo entregado sin liquidar, a precio de referencia |
-| Margen bruto de un cultivo | Ingreso menos costos variables                                                                                     |
-| Margen neto de un cultivo  | Ingreso menos todos sus costos                                                                                     |
-| Precio para un margen      | Costo por kilo o tonelada dividido (1 − margen)                                                                    |
-| Amortización               | (Valor − valor final) dividido meses de vida, desde el mes siguiente a la compra                                   |
-| Capital inmovilizado       | Hacienda a precio de referencia, insumos al costo y bienes sin amortizar                                           |
-| Proyección                 | Presupuesto donde existe; en lo demás, promedio de los últimos 6 meses completos, sin inflación                    |
+| Indicador                  | Fórmula                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Kilos producidos           | Existencia final menos inicial, más salidas, menos entradas, según pesadas. Sin pesadas, no hay                                     |
+| Costo por kilo             | Costo del rodeo dividido kilos producidos                                                                                           |
+| Costo por cabeza y año     | Costo dividido días-animal, por 365                                                                                                 |
+| Por ternero                | Costo del rodeo dividido nacidos, o destetados                                                                                      |
+| Resultado de un rodeo      | Ventas, menos compras y pases recibidos, más cambio de existencias a precio de hoy, menos costos                                    |
+| Ingreso de un cultivo      | Ventas, más grano pasado a alimento, más cambio de lo guardado y lo entregado sin liquidar, a precio de referencia                  |
+| Resultado de una caravana  | Kilos ganados entre su primera y su última pesada del período a precio de hoy, menos el costo por día-animal de su rodeo, mes a mes |
+| Margen bruto de un cultivo | Ingreso menos costos variables                                                                                                      |
+| Margen neto de un cultivo  | Ingreso menos todos sus costos                                                                                                      |
+| Precio para un margen      | Costo por kilo o tonelada dividido (1 − margen)                                                                                     |
+| Amortización               | (Valor − valor final) dividido meses de vida, desde el mes siguiente a la compra                                                    |
+| Capital inmovilizado       | Hacienda a precio de referencia, insumos al costo y bienes sin amortizar                                                            |
+| Proyección                 | Presupuesto donde existe; en lo demás, promedio de los últimos 6 meses completos, sin inflación                                     |
 
 ## De dónde salen las fechas del calendario
 

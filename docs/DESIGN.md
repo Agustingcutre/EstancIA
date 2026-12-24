@@ -29,4 +29,8 @@ El campo a la hora en que se lo mira: la portada dibuja el horizonte con la luz 
 
 Los formularios se definen una sola vez en `packages/forms`: campos, opciones según lo ya elegido y comando que arman. Cada plataforma solo los dibuja.
 
-**Falta:** tema oscuro (los nombres de color ya lo permiten) y una auditoría de accesibilidad con lector de pantalla.
+## Tema oscuro
+
+Sigue al del equipo. `packages/design` exporta `dark` con los mismos nombres que `color`, `area` y `chart`: son valores elegidos y con el mismo contraste exigido, no una inversión. La web cambia sola; la app lo toma al abrirse. Lo impreso siempre sale claro.
+
+**Falta:** una auditoría de accesibilidad con lector de pantalla, hecha por personas.

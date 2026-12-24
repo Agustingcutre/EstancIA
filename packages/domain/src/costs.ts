@@ -847,6 +847,122 @@ export function byPresence(e: Economics, r: CostReport, key: 'category' | 'paddo
   return [...out].map(([id, x]) => ({ id, ...x, perHeadYear: (x.cost / x.headDays) * 365 }));
 }
 
+/** Por qué no hay cuenta de un animal: siempre se dice, nunca se estima. */
+export const ANIMAL_GAPS = {
+  weights: 'Faltan dos pesadas con caravana en el período',
+  moved: 'Cambió de rodeo entre las pesadas',
+  presence: 'Faltan días de hacienda en su rodeo',
+  price: 'Falta el precio de referencia de su categoría',
+} as const;
+export interface AnimalResult {
+  animalId: string;
+  herdId: string;
+  category: Category;
+  /** Primera y última pesada del período. */
+  from: string | null;
+  to: string | null;
+  days: number;
+  gain: number | null;
+  perDay: number | null;
+  /** Costo de un animal promedio de su rodeo en esos días. No es un gasto medido por animal. */
+  cost: number | null;
+  /** Kilos ganados al precio de referencia de hoy. */
+  value: number | null;
+  result: number | null;
+  gap: keyof typeof ANIMAL_GAPS | null;
+}
+/**
+ * Cuenta de engorde por caravana, entre su primera y su última pesada del período. El costo sale
+ * del rodeo, mes a mes, dividido sus días-animal. No incluye compra, venta ni crías.
+ */
+export function byAnimal(
+  e: Economics,
+  r: CostReport,
+  animals: readonly { id: string; farmId: string; herdId: string; category: Category }[],
+  weights: readonly {
+    animalId: string | null;
+    herdId: string;
+    kilos: string;
+    occurredOn: string;
+  }[],
+): AnimalResult[] {
+  const add = (map: Map<string, number>, key: string, n: number) =>
+    map.set(key, (map.get(key) ?? 0) + n);
+  const spent = new Map<string, number>();
+  const stayed = new Map<string, number>();
+  for (const l of r.lines)
+    if (l.target === 'herd') add(spent, `${l.targetId}|${l.month}`, l.amount);
+  for (const p of e.presence) add(stayed, `${p.herdId}|${p.month}`, p.headDays);
+  const own = Map.groupBy(
+    weights.filter((w) => {
+      const month = w.occurredOn.slice(0, 7);
+      return w.animalId !== null && month >= r.from && month <= r.to;
+    }),
+    (w) => w.animalId,
+  );
+  return animals
+    .filter((a) => !r.farmId || a.farmId === r.farmId)
+    .map((a): AnimalResult => {
+      const list = (own.get(a.id) ?? []).toSorted((x, y) =>
+        x.occurredOn.localeCompare(y.occurredOn),
+      );
+      const first = list[0];
+      const last = list.at(-1);
+      const blank: AnimalResult = {
+        animalId: a.id,
+        herdId: a.herdId,
+        category: a.category,
+        from: null,
+        to: null,
+        days: 0,
+        gain: null,
+        perDay: null,
+        cost: null,
+        value: null,
+        result: null,
+        gap: 'weights',
+      };
+      if (!first || !last || first.occurredOn === last.occurredOn) return blank;
+      const days = Math.round((Date.parse(last.occurredOn) - Date.parse(first.occurredOn)) / 864e5);
+      const gain = Number(last.kilos) - Number(first.kilos);
+      const p = priceOf(e, 'cattle', a.category, r.currency);
+      const value = p === null ? null : gain * p;
+      const known = {
+        ...blank,
+        from: first.occurredOn,
+        to: last.occurredOn,
+        days,
+        gain,
+        perDay: gain / days,
+        value,
+      };
+      if (a.herdId !== first.herdId || list.some((w) => w.herdId !== first.herdId))
+        return { ...known, gap: 'moved' };
+      let cost = 0;
+      // El día de la primera pesada no cuenta; el de la última, sí.
+      for (
+        let month = first.occurredOn.slice(0, 7);
+        month <= last.occurredOn.slice(0, 7);
+        month = addMonths(month, 1)
+      ) {
+        const start = Math.max(Date.parse(`${month}-01`) - 864e5, Date.parse(first.occurredOn));
+        const end = Math.min(
+          Date.parse(`${addMonths(month, 1)}-01`) - 864e5,
+          Date.parse(last.occurredOn),
+        );
+        const here = Math.round((end - start) / 864e5);
+        if (here <= 0) continue;
+        const key = `${a.herdId}|${month}`;
+        const all = stayed.get(key) ?? 0;
+        if (all <= 0) return { ...known, gap: 'presence' };
+        cost += ((spent.get(key) ?? 0) / all) * here;
+      }
+      return value === null
+        ? { ...known, cost, gap: 'price' }
+        : { ...known, cost, result: value - cost, gap: null };
+    });
+}
+
 /** Total de cada centro propio, con lo de sus unidades y sus centros de abajo. */
 export function byCenter(e: Economics, r: CostReport) {
   const own = (id: string) =>

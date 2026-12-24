@@ -1,12 +1,12 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, aguadas e instalaciones, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: **planes** con prueba gratuita, topes y descarga completa de los datos, sin cobro. Antes, **mercado y fletes** entre organizaciones: publicar, ofertar, acordar y calificar, sin manejar plata. Antes, misiones de dron con conteo hecho por una persona. Antes, plan de cuentas propio con subcuentas, asiento manual, sumas y saldos, mayor y percepciones por impuesto. Antes, **importar el plano del campo** desde KML, KMZ, GeoJSON o una foto que se calca, y exportarlo. Antes, contratos de grano a fijar con análisis de calidad, disponibilidad de pasto, cotizaciones y la importación del extracto del banco. Antes, reservas de venta y viajes, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, aguadas e instalaciones, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: **tema oscuro**, limpieza de archivos sueltos y rentabilidad por caravana. Antes, **planes** con prueba gratuita, topes y descarga completa de los datos, sin cobro. Antes, **mercado y fletes** entre organizaciones: publicar, ofertar, acordar y calificar, sin manejar plata. Antes, misiones de dron con conteo hecho por una persona. Antes, plan de cuentas propio con subcuentas, asiento manual, sumas y saldos, mayor y percepciones por impuesto. Antes, **importar el plano del campo** desde KML, KMZ, GeoJSON o una foto que se calca, y exportarlo. Antes, contratos de grano a fijar con análisis de calidad, disponibilidad de pasto, cotizaciones y la importación del extracto del banco. Antes, reservas de venta y viajes, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 838 de 838, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test`                                        | 866 de 866, con PostgreSQL 16 y PostGIS 3.4                       |
 | `pnpm test:e2e`                                    | 43 de 43 en Chromium: 29 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
@@ -55,7 +55,8 @@ No quedan fallas graves conocidas abiertas.
 - El video se sube y se cuenta desde la web, con señal; la app anota vuelos, muestra resultados y carga totales. Subir se corta al salir de la pantalla y se retoma eligiendo el mismo archivo. Se probó con un video dibujado de 10 segundos y archivos de dos partes, no con uno real de un dron.
 - Los videos no se convierten: si el navegador no reconoce el formato (por ejemplo, algunos H.265), se escribe el total a mano. Los que quedan a medio subir ocupan lugar del tope hasta borrarlos.
 - Subir y abrir papeles necesita señal; no hay cola de archivos sin conexión. La cámara no se probó en un teléfono.
-- Un archivo subido y no guardado como papel queda en el depósito: falta una limpieza periódica.
+- Un archivo subido y no guardado como papel se descarta solo a los 30 días. No se probó contra Supabase Storage.
+- La app toma el tema claro u oscuro del teléfono al abrirse: si se cambia con la app abierta, se ve al volver a abrirla. El tema no se probó en un teléfono.
 - El PDF de un reporte se genera al imprimir desde la web. En la app se lee y se comparte como texto.
 - La importación carga caravanas y pesadas, no eventos sanitarios, ni completa la electrónica de una caravana ya registrada.
 - El tacto por caravana en la manga no actualiza solo el resumen del rodeo: la pantalla ofrece registrarlo.
@@ -84,7 +85,7 @@ No quedan fallas graves conocidas abiertas.
 - Al calcar una foto del plano, el trabajo vive en esa pantalla hasta guardar: si se recarga, se pierde. No hay sugerencia automática de bordes, ni se leen PDF ni shapefiles. No se dividen ni unen potreros desde el mapa.
 - Los viajes no emiten guías ni DT-e.
 - Una reserva o un viaje creado sin señal se ve en la lista recién al sincronizar.
-- No hay rentabilidad por caravana, solo promedio por cabeza.
+- La rentabilidad por caravana mide engorde entre dos pesadas: usa el costo promedio de su rodeo, no gastos medidos por animal, y no suma compra, venta ni crías. Una caravana que cambió de rodeo entre pesadas queda sin cuenta, y la pantalla lo dice.
 - Reproducción y almacenamiento no tienen un origen automático: se asignan corrigiendo el tipo de costo.
 - El stock mínimo se avisa en Hoy, en Inventario y por voz; todavía no llega como aviso al teléfono.
 - Si los recuentos necesitan aprobación y hay una sola persona que puede darla, lo que ella cuenta queda esperando hasta sumar a otra o cambiar la regla.
