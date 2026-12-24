@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import Link from 'next/link';
 import { useState } from 'react';
 import {
@@ -112,7 +113,7 @@ export default function Livestock() {
               </p>
             </div>
           ) : (
-            <div className="scroll">
+            <Scroll>
               <table>
                 <thead>
                   <tr>
@@ -156,7 +157,7 @@ export default function Livestock() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </Scroll>
           )}
         </section>
       )}
@@ -177,7 +178,7 @@ export default function Livestock() {
               </p>
             </div>
           ) : (
-            <div className="scroll">
+            <Scroll>
               <table>
                 <thead>
                   <tr>
@@ -200,7 +201,7 @@ export default function Livestock() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </Scroll>
           )}
         </section>
       )}
@@ -237,7 +238,7 @@ function HerdSection({ herd }: { herd: Herd }) {
       {total === 0 ? (
         <p className="soft">Sin cabezas cargadas.</p>
       ) : (
-        <div className="scroll">
+        <Scroll>
           <table>
             <thead>
               <tr>
@@ -264,7 +265,7 @@ function HerdSection({ herd }: { herd: Herd }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       )}
       {repro && (repro.exposed > 0 || repro.checked > 0 || repro.born > 0) && (
         <p>

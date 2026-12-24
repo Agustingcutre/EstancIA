@@ -25,5 +25,5 @@
 - Conectar Supabase Auth con confirmación de correo obligatoria: aceptar invitaciones depende de que el correo sea de quien ingresa. Sumar MFA para propietario y administración.
 - Límite de pedidos compartido entre instancias.
 - Política de contenido (CSP) en la web.
-- Copias de seguridad y restauración ensayada, alertas y rotación de claves.
+- Copias de seguridad automáticas (el ensayo de restauración ya existe: `pnpm db:check-backup`), alertas y rotación de claves.
 - Revisión de seguridad externa.

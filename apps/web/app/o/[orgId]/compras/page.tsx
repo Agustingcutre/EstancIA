@@ -166,6 +166,7 @@ export default function Trade() {
           ))}
         </div>
       )}
+      <h2 className="unseen">{tabs.find(([id]) => id === tab)?.[1]}</h2>
       {tab === 'orders' &&
         (orders.length === 0 ? (
           <div className="empty">

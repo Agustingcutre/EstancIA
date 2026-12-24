@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import { useState } from 'react';
 import {
   ACTIVITY_LABELS,
@@ -215,7 +216,7 @@ export default function Costs() {
                 <CostChart rows={monthly(e, scope)} currency={currency} />
                 <details>
                   <summary>Ver los números</summary>
-                  <div className="scroll">
+                  <Scroll>
                     <table>
                       <thead>
                         <tr>
@@ -236,7 +237,7 @@ export default function Costs() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </Scroll>
                 </details>
               </>
             )}
@@ -315,7 +316,7 @@ export default function Costs() {
             {byActivity(r).length === 0 ? (
               <p className="soft">Aparece cuando un rodeo o un cultivo tiene costos o ventas.</p>
             ) : (
-              <div className="scroll">
+              <Scroll>
                 <table>
                   <thead>
                     <tr>
@@ -340,7 +341,7 @@ export default function Costs() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </Scroll>
             )}
             <p className="soft small">
               Resultado: ventas facturadas, menos compras y pases de hacienda, más el cambio de
@@ -387,7 +388,7 @@ export default function Costs() {
             <>
               <section className="stack">
                 <h2>Por rodeo</h2>
-                <div className="scroll">
+                <Scroll>
                   <table>
                     <thead>
                       <tr>
@@ -427,7 +428,7 @@ export default function Costs() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </Scroll>
                 <p className="soft small">
                   Kilos producidos: existencia final menos inicial, más salidas, menos entradas,
                   según las pesadas. No se estiman.
@@ -435,7 +436,7 @@ export default function Costs() {
               </section>
               <section className="stack">
                 <h2>En qué gasta cada rodeo</h2>
-                <div className="scroll">
+                <Scroll>
                   <table>
                     <thead>
                       <tr>
@@ -462,7 +463,7 @@ export default function Costs() {
                         ))}
                     </tbody>
                   </table>
-                </div>
+                </Scroll>
               </section>
               <div className="cols">
                 <Share
@@ -508,7 +509,7 @@ export default function Costs() {
           <>
             <section className="stack">
               <h2>Por cultivo</h2>
-              <div className="scroll">
+              <Scroll>
                 <table>
                   <thead>
                     <tr>
@@ -555,7 +556,7 @@ export default function Costs() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </Scroll>
               <p className="soft small">
                 El margen bruto resta los costos variables; el neto resta todos. El ingreso suma las
                 ventas, el grano que comió la hacienda y el cambio de lo guardado o entregado sin
@@ -565,7 +566,7 @@ export default function Costs() {
             </section>
             <section className="stack">
               <h2>En qué gasta cada cultivo</h2>
-              <div className="scroll">
+              <Scroll>
                 <table>
                   <thead>
                     <tr>
@@ -592,7 +593,7 @@ export default function Costs() {
                       ))}
                   </tbody>
                 </table>
-              </div>
+              </Scroll>
             </section>
           </>
         ))}

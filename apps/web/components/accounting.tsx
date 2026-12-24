@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import { useState } from 'react';
 import {
   chartEntries,
@@ -134,7 +135,7 @@ export function Accounting({ finance, today }: { finance: Finance; today: string
             <p>Sin asientos en ese período. Facturas, pagos y gastos se asientan solos.</p>
           </div>
         ) : (
-          <div className="scroll">
+          <Scroll>
             <table aria-label="Sumas y saldos">
               <thead>
                 <tr>
@@ -192,7 +193,7 @@ export function Accounting({ finance, today }: { finance: Finance; today: string
                 </tr>
               </tbody>
             </table>
-          </div>
+          </Scroll>
         )}
         <p className="soft small">
           Un saldo negativo es acreedor. Una anulación suma a los dos lados. Las cuentas de ingresos
@@ -214,7 +215,7 @@ export function Accounting({ finance, today }: { finance: Finance; today: string
               Cerrar
             </button>
           </div>
-          <div className="scroll">
+          <Scroll>
             <table aria-label={`Mayor de ${row.name}`}>
               <thead>
                 <tr>
@@ -247,7 +248,7 @@ export function Accounting({ finance, today }: { finance: Finance; today: string
                 })}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         </section>
       )}
       <section className="stack">
@@ -258,7 +259,7 @@ export function Accounting({ finance, today }: { finance: Finance; today: string
         <p className="soft">
           Poné los números y nombres que usa tu contador. Las subcuentas dividen ingresos y gastos.
         </p>
-        <div className="scroll">
+        <Scroll>
           <table className="mid" aria-label="Plan de cuentas">
             <tbody>
               {entries
@@ -293,7 +294,7 @@ export function Accounting({ finance, today }: { finance: Finance; today: string
                 ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       </section>
     </>
   );

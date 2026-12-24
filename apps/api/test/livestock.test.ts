@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { addDays, type Snapshot } from '@estancia/domain';
 import { reconcileCattle } from '../src/services/livestock.ts';
 import { reconcile } from '../src/services/stock.ts';
-import { Client, db, owner, today, world, type Reply, type World } from './helpers.ts';
+import { app, Client, db, owner, today, world, type Reply, type World } from './helpers.ts';
 
 let w: World;
 let vet: Client;
@@ -543,6 +543,44 @@ describe('calendario', () => {
         })
       ).status,
     ).toBe(400);
+  });
+});
+
+describe('muchos registros', () => {
+  it('un animal pesado hace tiempo no pierde su peso porque después se pesaron miles', async () => {
+    const enter = { herdId: herd, paddockId: p1, category: 'vaca', reason: 'opening' };
+    await run('cattle.enter', { ...enter, heads: 10, occurredOn: addDays(today, -90) });
+    const identify = (visualTag: string) =>
+      run('animal.identify', { herdId: herd, category: 'vaca', visualTag });
+    const [old, busy] = [await identify('VIEJA'), await identify('NUEVA')];
+    for (const [days, kilos] of [
+      [-80, '400'],
+      [-70, '410'],
+    ] as const)
+      await run('weight.record', { animalId: old, kilos, occurredOn: addDays(today, days) });
+    await run('weight.record', { animalId: busy, kilos: '500', occurredOn: today });
+    await owner.query(
+      `insert into app.weight_record (org_id, farm_id, animal_id, herd_id, category, heads, kilos, occurred_on, event_id)
+       select org_id, farm_id, animal_id, herd_id, category, heads, kilos, occurred_on, event_id
+         from app.weight_record, generate_series(1, 1200) where animal_id = $1`,
+      [busy],
+    );
+    const seen = (await see()).weights;
+    expect(seen.filter((x) => x.animalId === old).map((x) => Number(x.kilos))).toEqual([410, 400]);
+    expect(seen).toHaveLength(1002);
+  });
+
+  it('la sincronización viaja comprimida si quien la pide lo acepta', async () => {
+    const login = await app.request('/v1/auth/dev-login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: w.boss.email }),
+    });
+    const { token } = (await login.json()) as { token: string };
+    const r = await app.request(`/v1${w.base}/sync`, {
+      headers: { authorization: `Bearer ${token}`, 'accept-encoding': 'gzip' },
+    });
+    expect(r.headers.get('content-encoding')).toBe('gzip');
   });
 });
 

@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import {
   formatDate,
   formatQuantity,
@@ -256,7 +257,7 @@ export default function Grazing() {
       {closed.length > 0 && (
         <section className="stack">
           <h2>Encierres cerrados</h2>
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead>
                 <tr>
@@ -292,13 +293,13 @@ export default function Grazing() {
                 })}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         </section>
       )}
       {feedings.length > 0 && (
         <section className="stack">
           <h2>Últimas entregas</h2>
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead>
                 <tr>
@@ -327,7 +328,7 @@ export default function Grazing() {
                 })}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         </section>
       )}
       <section className="stack">

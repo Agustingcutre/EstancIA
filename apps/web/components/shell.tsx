@@ -223,7 +223,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <Ask value={(first) => setAsking(first ? { first } : {})}>
       <div className="shell">
-        <div className="side">
+        <aside className="side" aria-label="Menú">
           <Brand />
           <nav aria-label="Principal">
             <ul>
@@ -242,9 +242,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <button className="plain out" onClick={() => void signOut()}>
             Salir
           </button>
-        </div>
+        </aside>
         <div>
-          <div className="top">
+          <header className="top">
             {farms.length > 0 && (
               <select aria-label="Campo" value={farm?.id} onChange={(e) => setFarm(e.target.value)}>
                 {farms.map((f) => (
@@ -273,7 +273,7 @@ export function Shell({ children }: { children: ReactNode }) {
             >
               <Microphone size={20} weight="fill" aria-hidden /> Hablar con el asistente
             </button>
-          </div>
+          </header>
           <main>
             <Actions>{children}</Actions>
           </main>

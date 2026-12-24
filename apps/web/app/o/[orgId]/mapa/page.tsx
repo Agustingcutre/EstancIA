@@ -139,6 +139,7 @@ export default function MapPage() {
               <p>Todavía no hay potreros cargados.</p>
             </div>
           )}
+          <h2 className="unseen">Potreros</h2>
           <ul className="log">
             {paddocks.map((p) => (
               <li key={p.id} style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>

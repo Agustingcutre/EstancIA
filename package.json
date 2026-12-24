@@ -19,11 +19,13 @@
     "db:setup": "pnpm --filter @estancia/api db:setup",
     "db:migrate": "pnpm --filter @estancia/api db:migrate",
     "db:seed": "pnpm --filter @estancia/api db:seed",
+    "db:check-backup": "pnpm --filter @estancia/api db:check-backup",
     "dev:api": "pnpm --filter @estancia/api dev",
     "dev:web": "pnpm --filter @estancia/web dev",
     "dev:mobile": "pnpm --filter @estancia/mobile start"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^10.0.0",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",

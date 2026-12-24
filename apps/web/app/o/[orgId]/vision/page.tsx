@@ -208,7 +208,7 @@ export default function Vision() {
             <>
               <button
                 className={m.videos.some((v) => v.ready) ? 'plain' : undefined}
-                aria-label={`Subir video de ${label}`}
+                aria-label={`${m.videos.some((v) => v.ready) ? 'Subir otro video' : 'Subir video'}: ${label}`}
                 disabled={sending !== null || ready === false}
                 onClick={() => {
                   target.current = m.id;
@@ -219,7 +219,7 @@ export default function Vision() {
               </button>
               <button
                 className="plain"
-                aria-label={`Cargar conteo de ${label}`}
+                aria-label={`Cargar conteo a mano: ${label}`}
                 onClick={() => act('missionCount', { mission: m.id })}
               >
                 Cargar conteo a mano
@@ -287,6 +287,7 @@ export default function Vision() {
         </div>
       ) : (
         <>
+          <h2 className="unseen">Vuelos</h2>
           <ul className="missions">{own.map(card)}</ul>
           <section>
             <h2>Historia</h2>

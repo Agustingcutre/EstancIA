@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import { useState } from 'react';
 import {
   formatDate,
@@ -83,7 +84,7 @@ export function Vat({ finance, month }: { finance: Finance; month: string }) {
           const m = (v: string) => formatMoney(v, x.currency);
           const n = toCents(x.balance);
           return (
-            <div key={x.companyId + x.currency} className="scroll">
+            <Scroll key={x.companyId + x.currency}>
               <table aria-label={`IVA de ${x.company}`}>
                 <thead>
                   <tr>
@@ -126,12 +127,12 @@ export function Vat({ finance, month }: { finance: Finance; month: string }) {
                   )}
                 </tbody>
               </table>
-            </div>
+            </Scroll>
           );
         })
       )}
       {taxes.length > 0 && (
-        <div className="scroll">
+        <Scroll>
           <table aria-label="Percepciones y retenciones">
             <thead>
               <tr>
@@ -162,7 +163,7 @@ export function Vat({ finance, month }: { finance: Finance; month: string }) {
               })}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       )}
       {problem && (
         <p className="notice error" role="alert">

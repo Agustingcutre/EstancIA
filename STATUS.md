@@ -6,15 +6,18 @@
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 836 de 836, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 42 de 42 en Chromium: 28 de la web y 14 de la app en vista previa |
+| `pnpm test`                                        | 838 de 838, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 43 de 43 en Chromium: 29 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
-No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supabase. La integración continua corre en GitHub desde el pull request 1; su resultado se ve ahí.
+No se probó nada en un teléfono, con audio real ni con Supabase. La integración continua corre en GitHub, con PostgreSQL 17, desde el pull request 1; el resultado de cada commit se ve ahí.
 
 ## Fallas encontradas y corregidas en esta etapa
 
+- Con más de mil pesadas, un animal pesado hace tiempo figuraba sin peso, y los pedidos y ventas por facturar más viejos podían no aparecer.
+- La sincronización viajaba sin comprimir.
+- Las tablas anchas no se podían correr con el teclado, y algunos botones no decían lo mismo que se lee en pantalla.
 - "La vaca está a 2000 pesos el kilo según el mercado" se leía como una consulta al módulo Mercado.
 - En Mercado y en las otras pantallas con pestañas, la elegida no se distinguía.
 - El asiento manual proponía una cuenta ya elegida en cada renglón: ahora hay que elegirla.

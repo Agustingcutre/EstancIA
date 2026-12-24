@@ -118,7 +118,7 @@ export default function Plan() {
                   <span className="tag good">El de ustedes</span>
                 ) : (
                   <button
-                    aria-label={`Pasar al plan ${o.name}`}
+                    aria-label={`Cambiar a este plan: ${o.name}`}
                     onClick={() => act('planChoose', { plan: o.id })}
                   >
                     Cambiar a este

@@ -42,7 +42,7 @@ export function PlanScreen({ act }: { act: Act }) {
             ) : (
               <Button
                 title="Cambiar a este"
-                label={`Pasar al plan ${o.name}`}
+                label={`Cambiar a este plan: ${o.name}`}
                 onPress={() => act('planChoose', { plan: o.id })}
               />
             )}

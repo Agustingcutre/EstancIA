@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import { useEffect, useId, useState } from 'react';
 import {
   addMonths,
@@ -114,7 +115,7 @@ export function Cheques({ finance, today }: Props) {
       {done.length > 0 && (
         <section className="stack">
           <h2>Ya resueltos</h2>
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead>
                 <tr>
@@ -151,7 +152,7 @@ export function Cheques({ finance, today }: Props) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         </section>
       )}
     </>
@@ -554,7 +555,7 @@ export function Reconcile({ finance, today }: Props) {
           <p>No queda nada por conciliar en {account.name} hasta esa fecha.</p>
         </div>
       ) : (
-        <div className="scroll">
+        <Scroll>
           <table>
             <thead>
               <tr>
@@ -599,7 +600,7 @@ export function Reconcile({ finance, today }: Props) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       )}
       <div className="row between">
         <p className="num" aria-live="polite">

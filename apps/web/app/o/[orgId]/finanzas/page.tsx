@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import { useState } from 'react';
 import {
   accountTitle,
@@ -307,7 +308,7 @@ export default function Money() {
           {crops.length > 0 && (
             <section className="stack">
               <h2>Costo por cultivo</h2>
-              <div className="scroll">
+              <Scroll>
                 <table>
                   <thead>
                     <tr>
@@ -345,13 +346,13 @@ export default function Money() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </Scroll>
             </section>
           )}
           {pens.length > 0 && (
             <section className="stack">
               <h2>Costo de alimentación por encierre</h2>
-              <div className="scroll">
+              <Scroll>
                 <table>
                   <thead>
                     <tr>
@@ -377,7 +378,7 @@ export default function Money() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </Scroll>
             </section>
           )}
           <div className="cols">

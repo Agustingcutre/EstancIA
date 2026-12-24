@@ -148,6 +148,7 @@ export default function Documents() {
             </select>
           </div>
           {list.length === 0 && <p className="soft">Ningún papel coincide con la búsqueda.</p>}
+          <h2 className="unseen">Papeles</h2>
           <ul className="log wide">
             {list.map((d) => (
               <li key={d.id}>

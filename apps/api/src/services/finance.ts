@@ -183,7 +183,7 @@ export async function listOrders(ctx: TenantContext): Promise<Order[]> {
     .from(t.purchaseOrder)
     .where(standing(ctx, t.purchaseOrder.eventId))
     .orderBy(desc(t.purchaseOrder.orderedOn), desc(t.purchaseOrder.createdAt))
-    .limit(200);
+    .limit(1000);
   if (orders.length === 0) return [];
   const lines = await ctx.tx
     .select()
@@ -684,7 +684,7 @@ async function unbilledSales(ctx: TenantContext): Promise<Finance['unbilled']> {
       ),
     )
     .orderBy(desc(t.cattleMovement.occurredOn))
-    .limit(100);
+    .limit(1000);
   return rows.map(({ m, reservationId }) => ({
     reservationId,
     eventId: m.eventId,

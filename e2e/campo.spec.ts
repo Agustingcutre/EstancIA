@@ -1027,7 +1027,7 @@ test('plan: ver la prueba, preguntar, cambiar de plan y descargar todos los dato
     page.getByRole('button', { name: 'Descargar todos los datos' }).click(),
   ]);
   expect(file.suggestedFilename()).toMatch(/^estancia-\d{4}-\d\d-\d\d\.zip$/);
-  await page.getByRole('button', { name: 'Pasar al plan Ganadería' }).click();
+  await page.getByRole('button', { name: 'Cambiar a este plan: Ganadería' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cambiar de plan' }).click();
   await expect(page.getByRole('heading', { name: 'Plan Ganadería' })).toBeVisible();
   await page.getByRole('button', { name: 'Hablar con el asistente' }).click();

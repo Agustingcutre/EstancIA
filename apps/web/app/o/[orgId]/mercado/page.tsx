@@ -124,6 +124,7 @@ export default function Market() {
           </button>
         ))}
       </div>
+      <h2 className="unseen">{tabs.find(([id]) => id === tab)![1]}</h2>
       {tab === 'search' && (
         <>
           <div className="filters">

@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
@@ -169,7 +170,7 @@ function Sheet({ start, end, now }: { start: string; end: string; now: string })
               Bajar planilla
             </button>
           </div>
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead>
                 <tr>
@@ -195,7 +196,7 @@ function Sheet({ start, end, now }: { start: string; end: string; now: string })
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroll>
           <p className="small soft">{s.note}</p>
         </section>
       ))}

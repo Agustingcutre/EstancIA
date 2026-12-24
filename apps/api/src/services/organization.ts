@@ -280,6 +280,38 @@ export async function createItem(ctx: TenantContext, input: CreateItem, channel:
   return row!;
 }
 
+/**
+ * Las últimas mil pesadas y, además, las dos últimas de cada animal: con un tope solo por fecha,
+ * en un rodeo grande algunos animales figurarían sin peso.
+ */
+async function recentWeights(ctx: TenantContext) {
+  const w = t.weightRecord;
+  const newer = alias(w, 'newer');
+  const latest = sql`${w.occurredOn} desc, ${w.createdAt} desc`;
+  const ranked = ctx.tx
+    .select({
+      ...getTableColumns(w),
+      overall: sql<number>`row_number() over (order by ${latest})`.as('overall'),
+      own: sql<number>`row_number() over (partition by ${w.animalId} order by ${latest})`.as('own'),
+    })
+    .from(w)
+    .where(
+      and(
+        notExists(ctx.tx.select({ id: newer.id }).from(newer).where(eq(newer.correctsId, w.id))),
+        standing(ctx, w.eventId),
+      ),
+    )
+    .as('ranked');
+  const rows = await ctx.tx
+    .select()
+    .from(ranked)
+    .where(
+      sql`${ranked.overall} <= 1000 or (${ranked.animalId} is not null and ${ranked.own} <= 2)`,
+    )
+    .orderBy(ranked.overall);
+  return rows.map(({ overall: _, own: _own, ...row }) => row);
+}
+
 export async function snapshot(ctx: TenantContext, since?: string): Promise<SyncResponse> {
   ctx.require('farm.read');
   const { tx } = ctx;
@@ -299,7 +331,6 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
   const seesTasks = can(ctx.role, 'task.read');
   const costs = seesFinance(ctx) ? await stockCosts(ctx) : null;
   const occupied = seesCattle ? await occupancyByPaddock(ctx) : null;
-  const newer = alias(t.weightRecord, 'newer');
   const vet = alias(t.appUser, 'vet');
   const data: Snapshot = {
     revision,
@@ -348,24 +379,7 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
           .where(eq(t.animal.status, 'active'))
           .orderBy(asc(t.animal.visualTag))
       : [],
-    weights: seesCattle
-      ? await tx
-          .select()
-          .from(t.weightRecord)
-          .where(
-            and(
-              notExists(
-                tx
-                  .select({ id: newer.id })
-                  .from(newer)
-                  .where(eq(newer.correctsId, t.weightRecord.id)),
-              ),
-              standing(ctx, t.weightRecord.eventId),
-            ),
-          )
-          .orderBy(desc(t.weightRecord.occurredOn), desc(t.weightRecord.createdAt))
-          .limit(1000)
-      : [],
+    weights: seesCattle ? await recentWeights(ctx) : [],
     protocols: seesCattle
       ? (
           await tx

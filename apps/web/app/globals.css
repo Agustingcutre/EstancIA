@@ -277,6 +277,9 @@ details[open] > summary::before {
   min-height: 100dvh;
   display: grid;
   place-items: center;
+  align-content: stretch;
+  max-width: none;
+  gap: 0;
   padding: 24px;
   overflow: hidden;
 }
@@ -1344,4 +1347,14 @@ td > button.cell {
 }
 table.mid td {
   vertical-align: middle;
+}
+
+/* Solo para lectores de pantalla: ordena los títulos sin repetirlos a la vista. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

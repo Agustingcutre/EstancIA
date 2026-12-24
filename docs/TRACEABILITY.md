@@ -146,20 +146,22 @@ Pruebas: motor y permisos en `apps/api/test/costs.test.ts`, voz en `packages/ass
 
 ## Fases 2 a 7
 
-| Sección | Requisito                                                                                      | Fase | Dificultad | Estado                                                |
-| ------- | ---------------------------------------------------------------------------------------------- | :--: | :--------: | ----------------------------------------------------- |
-| 6       | Intérprete con modelo de lenguaje                                                              |  2   |     4      | bloqueado: proveedor                                  |
-| 5.6     | Contratos de grano y calidad de la mercadería                                                  |  4   |     3      | probado                                               |
-| 5.5     | Misiones, carga de video, conteo de una persona sobre el video y diferencia con el stock       |  3   |     4      | probado                                               |
-| 5.5     | Conteo automático                                                                              |  3   |     5      | bloqueado: videos contados y modelo validado          |
-| 5.5     | Estimación de peso                                                                             |  3   |     5+     | bloqueado: pesadas con imágenes                       |
-| 5.10    | Transporte, liquidaciones y reservas de venta                                                  |  4   |    3-4     | probado                                               |
-| 5.12    | Documentos y reportes: hechos. Envío automático por correo o WhatsApp: bloqueado por proveedor |  4   |     2      | parcial                                               |
-| 6       | WhatsApp                                                                                       |  4   |     3      | bloqueado: cuenta                                     |
-| 5.10    | Marketplace y fletes: publicar, ofertar, acordar, calificar, reclamar y moderar                |  5   |    3-4     | probado                                               |
-| 5.10    | Pago dentro del mercado o custodia de plata                                                    |  5   |     5      | bloqueado: proveedor autorizado y acuerdo legal       |
-| 5.11    | ARCA y SENASA                                                                                  |  5   |     5      | bloqueado: credenciales                               |
-| 8       | Planes, prueba gratuita, topes y descarga de todos los datos                                   |  6   |    3-4     | probado                                               |
-| 8       | Cobro de la suscripción                                                                        |  6   |    3-4     | bloqueado: precios, proveedor de pagos y autorización |
-| 10      | Rendimiento, restauración, auditoría de accesibilidad                                          |  6   |     3      | pendiente                                             |
-| 9       | Validación con productores y encargados                                                        |  7   |     5      | pendiente                                             |
+| Sección | Requisito                                                                                      | Fase | Dificultad | Estado                                                               |
+| ------- | ---------------------------------------------------------------------------------------------- | :--: | :--------: | -------------------------------------------------------------------- |
+| 6       | Intérprete con modelo de lenguaje                                                              |  2   |     4      | bloqueado: proveedor                                                 |
+| 5.6     | Contratos de grano y calidad de la mercadería                                                  |  4   |     3      | probado                                                              |
+| 5.5     | Misiones, carga de video, conteo de una persona sobre el video y diferencia con el stock       |  3   |     4      | probado                                                              |
+| 5.5     | Conteo automático                                                                              |  3   |     5      | bloqueado: videos contados y modelo validado                         |
+| 5.5     | Estimación de peso                                                                             |  3   |     5+     | bloqueado: pesadas con imágenes                                      |
+| 5.10    | Transporte, liquidaciones y reservas de venta                                                  |  4   |    3-4     | probado                                                              |
+| 5.12    | Documentos y reportes: hechos. Envío automático por correo o WhatsApp: bloqueado por proveedor |  4   |     2      | parcial                                                              |
+| 6       | WhatsApp                                                                                       |  4   |     3      | bloqueado: cuenta                                                    |
+| 5.10    | Marketplace y fletes: publicar, ofertar, acordar, calificar, reclamar y moderar                |  5   |    3-4     | probado                                                              |
+| 5.10    | Pago dentro del mercado o custodia de plata                                                    |  5   |     5      | bloqueado: proveedor autorizado y acuerdo legal                      |
+| 5.11    | ARCA y SENASA                                                                                  |  5   |     5      | bloqueado: credenciales                                              |
+| 8       | Planes, prueba gratuita, topes y descarga de todos los datos                                   |  6   |    3-4     | probado                                                              |
+| 8       | Cobro de la suscripción                                                                        |  6   |    3-4     | bloqueado: precios, proveedor de pagos y autorización                |
+| 10      | Accesibilidad de la web: revisión automática de todas las pantallas (`accesibilidad.spec.ts`)  |  6   |     3      | probado; falta la app y personas con lector de pantalla              |
+| 10      | Restauración: ensayo con comparación (`pnpm db:check-backup`)                                  |  6   |     3      | probado en local; copias automáticas, bloqueadas por infraestructura |
+| 10      | Rendimiento con años de datos (`measure-load.ts`)                                              |  6   |     3      | medido en local; falta en un teléfono y en la nube                   |
+| 9       | Validación con productores y encargados                                                        |  7   |     5      | pendiente                                                            |

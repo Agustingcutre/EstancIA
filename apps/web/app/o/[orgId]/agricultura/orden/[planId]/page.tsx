@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -73,7 +74,7 @@ export default function WorkOrder() {
         {plan.inputs.length === 0 ? (
           <p>Esta labor no lleva insumos.</p>
         ) : (
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead>
                 <tr>
@@ -101,7 +102,7 @@ export default function WorkOrder() {
                 })}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         )}
         <p className="small soft">
           Las dosis las indicó quien planificó la labor. EstancIA no recomienda productos ni dosis.

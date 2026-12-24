@@ -26,7 +26,7 @@ export async function listTrips(ctx: TenantContext): Promise<GrainTrip[]> {
     .leftJoin(t.dispatch, eq(t.dispatch.eventId, t.stockMovement.eventId))
     .where(and(eq(t.stockMovement.reason, 'delivery'), standing(ctx, t.stockMovement.eventId)))
     .orderBy(desc(t.stockMovement.occurredOn), desc(t.stockMovement.createdAt))
-    .limit(200);
+    .limit(1000);
   return rows.map(({ m, reservationId }) => ({
     eventId: m.eventId,
     farmId: m.farmId,

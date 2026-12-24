@@ -1,4 +1,5 @@
 'use client';
+import { Scroll } from '@/components/scroll';
 import Link from 'next/link';
 import { useState } from 'react';
 import {
@@ -325,7 +326,7 @@ export default function Farming() {
       {works.length > 0 && (
         <section className="stack">
           <h2>Labores hechas</h2>
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead>
                 <tr>
@@ -391,7 +392,7 @@ export default function Farming() {
                 })}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         </section>
       )}
       <section className="stack">

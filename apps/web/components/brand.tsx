@@ -91,8 +91,8 @@ export function Horizon({ timeZone }: { timeZone?: string }) {
 }
 
 export const Gate = ({ children }: { children: ReactNode }) => (
-  <div className="gate">
+  <main className="gate">
     <Horizon />
     {children}
-  </div>
+  </main>
 );

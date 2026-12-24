@@ -77,6 +77,7 @@ Versiones consultadas en los registros oficiales el 23/12/2026 y fijadas en `pnp
 | 71  | Terminar la prueba no frena la carga mientras no haya cobro. El freno existe, se prende en la base, y nunca alcanza a consultar ni a descargar                            | Sin forma de pagar, frenar dejaría a la gente sin salida                                                                                                  |
 | 72  | El uso se calcula de los registros: cabezas al día de corte y hectáreas de campañas en curso, sin contar dos veces un lote                                                | Se deriva, no se carga. Al cobrar de verdad habrá que congelarlo por mes                                                                                  |
 | 73  | Hasta cuándo está pago o en prueba lo escribe solo la plataforma; la base se lo impide a la aplicación                                                                    | Nadie puede activarse el plan solo                                                                                                                        |
+| 74  | La sincronización trae las últimas mil pesadas y además las dos últimas de cada animal                                                                                    | Con un tope solo por fecha, en un rodeo grande algunos animales figuraban sin peso                                                                        |
 
 ## Pendientes de decidir
 
