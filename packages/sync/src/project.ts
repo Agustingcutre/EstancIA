@@ -1,6 +1,7 @@
 import {
   addDays,
   addMoney,
+  countGap,
   dryKilos,
   findByCode,
   isOpen,
@@ -26,7 +27,7 @@ export function project(
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
   let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops } = base;
-  let { paddocks, feedings, penLots, orders, finance } = base;
+  let { paddocks, feedings, penLots, orders, finance, minimums } = base;
   const cash = (id: string, amount: string) =>
     (finance?.accounts ?? []).map((a) =>
       a.id === id ? { ...a, balance: addMoney(a.balance, amount) } : a,
@@ -64,6 +65,26 @@ export function project(
         const p = command.payload;
         const n = Number(p.quantity) * (command.type.endsWith('.receive') ? 1 : -1);
         move({ ...p, batchId: null }, n, p.occurredOn);
+        break;
+      }
+      case 'stock.transfer': {
+        const p = command.payload;
+        const key = { itemId: p.itemId, batchId: p.batchId ?? null };
+        move({ ...key, warehouseId: p.fromWarehouseId }, -Number(p.quantity), p.occurredOn);
+        move({ ...key, warehouseId: p.toWarehouseId }, Number(p.quantity), p.occurredOn);
+        break;
+      }
+      case 'stock.count': {
+        const p = command.payload;
+        move({ ...p, batchId: p.batchId ?? null }, countGap(p.counted, p.expected), p.occurredOn);
+        break;
+      }
+      case 'stock.minimum': {
+        const p = command.payload;
+        minimums = [
+          ...minimums.filter((m) => m.farmId !== p.farmId || m.itemId !== p.itemId),
+          ...(Number(p.quantity) > 0 ? [p] : []),
+        ];
         break;
       }
       case 'cattle.enter':
@@ -498,6 +519,7 @@ export function project(
     finance,
     cattle: cattle.filter((c) => c.heads !== 0),
     stock,
+    minimums,
     tasks,
     animals,
     weights,

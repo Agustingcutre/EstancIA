@@ -6,8 +6,8 @@
 
 | Comprobación                                              | Resultado                                                        |
 | --------------------------------------------------------- | ---------------------------------------------------------------- |
-| `pnpm test`                                               | 401 de 401, con PostgreSQL 16 y PostGIS 3.4                      |
-| `pnpm test:e2e`                                           | 20 de 20 en Chromium: 13 de la web y 7 de la app en vista previa |
+| `pnpm test`                                               | 427 de 427, con PostgreSQL 16 y PostGIS 3.4                      |
+| `pnpm test:e2e`                                           | 22 de 22 en Chromium: 14 de la web y 8 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check`        | Sin errores                                                      |
 | Compilación de JavaScript de la app para Android y iPhone | Correcta                                                         |
 
@@ -30,6 +30,8 @@ No quedan fallas graves conocidas abiertas.
 - **El costo por promedio ponderado está por confirmar con Agustín y su contador antes de usar datos reales** (decisión 23).
 - Finanzas no tiene notas de crédito, anticipos sin factura, cheques, conciliación bancaria, cierre de períodos, presupuesto ni plan de cuentas propio. Una factura se paga desde una cuenta de su misma moneda.
 - Imputar a un cultivo la factura de una labor que ya tenía costo lo cuenta dos veces: el formulario lo advierte.
+- El stock mínimo se avisa en Hoy, en Inventario y por voz; todavía no llega como aviso al teléfono.
+- Un traslado a otro campo se registra por pantalla, no por voz.
 - Las entregas en rollos o bolsones no tienen kilos, así que ese encierre queda sin consumo ni conversión.
 - Un rodeo creado sin señal se usa recién al sincronizar.
 
@@ -47,6 +49,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Traslados entre depósitos, stock mínimo y recuento; después, documentos y reportes.
+Documentos y reportes.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

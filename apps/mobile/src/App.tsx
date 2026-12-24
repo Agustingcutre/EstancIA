@@ -25,7 +25,7 @@ import {
   GrazingScreen,
   MachineryScreen,
   RainScreen,
-  SuppliesScreen,
+  StorageScreen,
 } from './fieldwork';
 import { MoneyScreen, OrdersScreen } from './money';
 import { Form } from './Form';
@@ -183,7 +183,7 @@ const MODULES = [
   ['Agricultura', 'crop.read'],
   ['Maquinaria', 'machine.read'],
   ['Lluvias', 'farm.read'],
-  ['Insumos', 'stock.read'],
+  ['Depósitos', 'stock.read'],
   ['Pedidos', 'stock.read'],
   ['Finanzas', 'finance.read'],
 ] as const;
@@ -341,7 +341,7 @@ function Main() {
     if (screen === 'Maquinaria') return <MachineryScreen act={act} onOpen={open} />;
     if (screen === 'Pastoreo y corrales') return <GrazingScreen act={act} />;
     if (screen === 'Agricultura') return <FarmingScreen act={act} onOpen={open} />;
-    if (screen === 'Insumos') return <SuppliesScreen act={act} />;
+    if (screen === 'Depósitos') return <StorageScreen act={act} />;
     if (screen === 'Pedidos') return <OrdersScreen act={act} />;
     if (screen === 'Finanzas') return <MoneyScreen act={act} />;
     if (screen === 'Sanidad') return <Health act={act} onOpen={open} />;

@@ -63,7 +63,7 @@ if (me.organizations.some((o) => o.isDemo)) {
   const warehouse = async (name: string) =>
     (await call<Id>('POST', `${o}/warehouses`, { farmId, name })).id;
   const north = await warehouse('Galpón norte');
-  await warehouse('Galpón sur');
+  const south = await warehouse('Galpón sur');
   const item = async (kind: string, name: string, unit: string) =>
     (await call<Id>('POST', `${o}/items`, { kind, name, unit })).id;
   const alfalfa = await item('forage', 'Rollo de alfalfa', 'rollo');
@@ -468,6 +468,15 @@ if (me.organizations.some((o) => o.isDemo)) {
       occurredOn: on(days),
       description,
     });
+  await send('stock.transfer', {
+    itemId: alfalfa,
+    fromWarehouseId: north,
+    toWarehouseId: south,
+    quantity: '25',
+    occurredOn: on(-1),
+  });
+  await send('stock.minimum', { farmId, itemId: alfalfa, quantity: '120' });
+  await send('stock.minimum', { farmId, itemId: fuel, quantity: '500' });
   await db.raiseAlerts();
   const admin = new pg.Client({ connectionString: ownerUrl });
   await admin.connect();

@@ -243,6 +243,11 @@ details[open] > summary::before {
   background: var(--warn-tint);
   color: var(--warn);
 }
+.bare {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 .tag {
   font-size: 13px;
   font-weight: 600;

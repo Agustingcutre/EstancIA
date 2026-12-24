@@ -197,6 +197,7 @@ export const ctx: AssistantContext = {
       { userId: id(91), name: 'Juan Pérez', role: 'rider' },
       { userId: id(92), name: 'Ana Gómez', role: 'veterinarian' },
     ],
+    minimums: [],
     batches: [
       { id: id(45), itemId: id(41), code: 'A12', expiresOn: '2027-03-01' },
       { id: id(46), itemId: id(41), code: 'V01', expiresOn: '2026-11-01' },

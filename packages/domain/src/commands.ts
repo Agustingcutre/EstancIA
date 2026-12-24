@@ -70,6 +70,7 @@ import {
   machineUnplanSchema,
 } from './machinery.ts';
 import { rainRecordSchema } from './rain.ts';
+import { stockCountSchema, stockMinimumSchema, stockTransferSchema } from './storage.ts';
 import { supplyConsumeSchema, supplyReceiveSchema } from './supplies.ts';
 import type { Permission } from './permissions.ts';
 
@@ -123,6 +124,9 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('forage.receive', forageReceiveSchema),
   command('forage.consume', forageConsumeSchema),
   command('stock.reverse', stockReverseSchema),
+  command('stock.transfer', stockTransferSchema),
+  command('stock.count', stockCountSchema),
+  command('stock.minimum', stockMinimumSchema),
   command('vet.receive', vetReceiveSchema),
   command('herd.create', herdCreateSchema),
   command('cattle.enter', cattleEnterSchema),
@@ -191,6 +195,10 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'forage.receive': 'stock.receive',
   'forage.consume': 'stock.consume',
   'stock.reverse': 'stock.correct',
+  'stock.transfer': 'stock.consume',
+  // Un recuento ajusta el saldo: lo registra quien puede corregirlo.
+  'stock.count': 'stock.correct',
+  'stock.minimum': 'item.write',
   'vet.receive': 'stock.receive',
   'herd.create': 'herd.write',
   'cattle.enter': 'cattle.write',

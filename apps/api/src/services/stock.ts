@@ -14,6 +14,7 @@ import {
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
+import { reverseRecord } from './history.ts';
 
 export async function balance(
   ctx: TenantContext,
@@ -228,6 +229,9 @@ export async function reverse(run: Run, p: Payload<'stock.reverse'>): Promise<Ou
       'not_reversible',
       'Esa entrada es de un pedido: anulá la recepción desde Compras y ventas',
     );
+  // Las dos puntas de un traslado se anulan juntas.
+  if (m.reason === 'transfer' || m.reason === 'count')
+    return reverseRecord(run, { eventId: m.eventId, reason: p.reason });
   if (farm.status === 'archived')
     throw new DomainError('farm_archived', 'El campo está archivado y no admite movimientos');
   if (m.reason === 'reversal')

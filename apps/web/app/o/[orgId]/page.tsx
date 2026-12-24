@@ -16,7 +16,7 @@ import { Horizon } from '@/components/brand';
 import { FormDialog, text } from '@/components/form';
 import { QuickActions } from '@/components/quick-actions';
 import { useAsk } from '@/components/shell';
-import { StockList } from '@/components/stock-list';
+import { LowStock, StockList } from '@/components/stock-list';
 import { Agenda } from '@/components/tasks';
 import { api } from '@/lib/api';
 import { useOrg } from '@/lib/org';
@@ -121,6 +121,7 @@ export default function Home() {
           </form>
         </div>
       </section>
+      <LowStock />
       <div className="cols">
         {allowed('task.read') ? (
           <section className="stack">

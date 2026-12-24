@@ -757,7 +757,13 @@ async function stockCosts(ctx: TenantContext) {
     .leftJoin(undo, eq(undo.reversesId, t.stockMovement.id))
     .leftJoin(t.purchaseOrderLine, eq(t.purchaseOrderLine.id, t.stockMovement.orderLineId))
     .leftJoin(t.purchaseOrder, eq(t.purchaseOrder.id, t.purchaseOrderLine.orderId))
-    .where(and(ne(t.stockMovement.reason, 'reversal'), sql`${undo.id} is null`))
+    .where(
+      and(
+        // Cambiar de depósito no cambia el costo.
+        notInArray(t.stockMovement.reason, ['reversal', 'transfer']),
+        sql`${undo.id} is null`,
+      ),
+    )
     .orderBy(asc(t.stockMovement.createdAt));
   const billed = await ctx.tx
     .select({
@@ -792,6 +798,7 @@ async function stockCosts(ctx: TenantContext) {
         occurredOn: r.m.occurredOn,
         quantity: Number(r.m.quantity),
         cost: Number(r.m.quantity) > 0 ? costOf(r) : null,
+        found: r.m.reason === 'count',
       })),
       rates,
     );

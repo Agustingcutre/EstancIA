@@ -12,6 +12,7 @@ type Collections =
   | 'people'
   | 'batches'
   | 'stock'
+  | 'minimums'
   | 'chutes'
   | 'rain'
   | 'machines'
@@ -95,6 +96,7 @@ export function contextFrom(
       tasks: local(s.tasks),
       people: s.people,
       batches: s.batches,
+      minimums: local(s.minimums),
       stock: s.stock.filter((x) => places.has(x.warehouseId)),
     },
   };

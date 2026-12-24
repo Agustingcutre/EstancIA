@@ -22,6 +22,8 @@ import { wholeOrg } from './organization.ts';
 import { balance } from './stock.ts';
 
 const REVERSIBLE: readonly CommandType[] = [
+  'stock.transfer',
+  'stock.count',
   'cattle.enter',
   'cattle.exit',
   'cattle.transfer',
@@ -68,6 +70,7 @@ const SHOWN = [
   'chute.close',
   'purchase.close',
   'partner.create',
+  'stock.minimum',
 ];
 
 /** Lo que solo ve quien accede a las finanzas de toda la organización. */
@@ -110,7 +113,7 @@ export async function listHistory(ctx: TenantContext, farmId: string): Promise<H
   const sees = (type: string) =>
     type.startsWith('rain')
       ? true
-      : type.startsWith('purchase') || type.startsWith('partner')
+      : type.startsWith('purchase') || type.startsWith('stock') || type.startsWith('partner')
         ? can(ctx.role, 'stock.read')
         : (MONEY_EVENTS as readonly string[]).includes(type)
           ? seesFinance(ctx)
@@ -278,6 +281,11 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
     .from(t.stockMovement)
     .where(eq(t.stockMovement.eventId, event.id));
 
+  if (event.type === 'stock.transfer' && stock.length < 2)
+    throw new DomainError(
+      'forbidden',
+      'Ese traslado llegó a un campo al que no tenés acceso: lo anula alguien que vea los dos',
+    );
   for (const m of stock)
     if (Number(m.quantity) > 0) {
       const now = await balance(ctx, m.warehouseId, m.itemId, m.batchId);

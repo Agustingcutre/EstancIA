@@ -5,6 +5,7 @@ import {
   formatQuantity,
   isSupply,
   relativeDay,
+  shortages,
   todayIn,
 } from '@estancia/domain';
 import { useOrg } from '@/lib/org';
@@ -53,6 +54,27 @@ export function StockList({ supplies = false }: { supplies?: boolean }) {
         );
       })}
     </ul>
+  );
+}
+
+/** Lo que hay que reponer. No muestra nada si no falta nada. */
+export function LowStock() {
+  const { data, farm, allowed } = useOrg();
+  if (!farm || !allowed('stock.read')) return null;
+  const low = shortages(data, farm.id, todayIn(farm.timezone));
+  if (low.length === 0) return null;
+  return (
+    <section className="notice warn stack" aria-label="Por debajo del mínimo">
+      <strong>Por debajo del mínimo</strong>
+      <ul className="bare">
+        {low.map(({ item, available, minimum }) => (
+          <li key={item.id}>
+            {item.name}: quedan <strong>{formatQuantity(available, item.unit)}</strong> de un mínimo
+            de {formatQuantity(minimum, item.unit)}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

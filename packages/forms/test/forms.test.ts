@@ -136,6 +136,34 @@ group('formularios de campo', () => {
   });
 });
 
+group('depósitos', () => {
+  const stored = {
+    ...data,
+    farms: [farm],
+    warehouses: [
+      { id: 'n', farmId: 'f', name: 'Norte' },
+      { id: 's', farmId: 'f', name: 'Sur' },
+    ],
+    items: [{ id: 'r', kind: 'forage', name: 'Rollo de alfalfa', unit: 'rollo' }],
+    stock: [
+      { warehouseId: 'n', itemId: 'r', batchId: null, quantity: '40.000', lastMovementOn: '' },
+    ],
+    batches: [],
+    minimums: [],
+  } as unknown as Snapshot;
+  const forms = specs({ data: stored, farm });
+  it('un traslado no ofrece el depósito de origen', () => {
+    const { fields } = resolve(forms.stockTransfer(), {});
+    expect(names(fields.find((f) => f.name === 'to'))).toEqual(['Sur']);
+  });
+  it('el recuento muestra la diferencia y pide motivo solo si la hay', () => {
+    const at = (counted: string) => resolve(forms.stockCount(), { counted }).fields;
+    expect(at('37').find((f) => f.name === 'counted')?.hint).toContain('faltan 3 rollos');
+    expect(at('37').some((f) => f.name === 'reason')).toBe(true);
+    expect(at('40').some((f) => f.name === 'reason')).toBe(false);
+  });
+});
+
 group('compras y finanzas', () => {
   const [line, exit] = ['l', 'e'];
   const money = {

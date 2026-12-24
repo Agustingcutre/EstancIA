@@ -15,6 +15,8 @@ export interface ValuedMove {
   quantity: number;
   /** Lo que costó la entrada completa. Null si nadie cargó el precio. */
   cost: { amount: number; currency: Currency } | null;
+  /** Sobrante de un recuento: no se compró, entra al costo vigente. */
+  found?: boolean;
 }
 export interface Rate {
   on: string;
@@ -61,6 +63,10 @@ export const weightedAverage: Method = (moves, rates) => {
       if (average === null) waiting.push(m);
       issued.set(m.id, average === null ? null : -m.quantity * average);
       stock = Math.max(0, stock + m.quantity);
+      continue;
+    }
+    if (m.found) {
+      stock += m.quantity;
       continue;
     }
     const cost = priced(m);

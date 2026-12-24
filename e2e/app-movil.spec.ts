@@ -285,3 +285,25 @@ test('finanzas sin señal: pago y gasto bajan el saldo y se registran al volver'
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
   await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
 });
+
+test('depósitos sin señal: un recuento ajusta el saldo y se registra al volver', async ({
+  page,
+}) => {
+  await prepare(page);
+  await page.getByRole('button', { name: 'Entrada de rollos' }).click();
+  await page.getByLabel(/Cantidad/).fill('20');
+  await page.getByRole('button', { name: 'Registrar entrada' }).click();
+  await expect(page.getByText('20 rollos', { exact: true })).toBeVisible();
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Depósitos' }).click();
+  await cut(page);
+  await page.getByRole('button', { name: 'Contar' }).click();
+  await page.getByLabel(/^Cuánto hay/).fill('18');
+  await page.getByLabel('Motivo de la diferencia').fill('Dos rollos podridos');
+  await page.getByRole('button', { name: 'Registrar recuento' }).click();
+  await expect(page.getByText('18 rollos', { exact: true })).toBeVisible();
+  await page.unroute('**/v1/**');
+  await pending(page);
+  await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
+  await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
+});

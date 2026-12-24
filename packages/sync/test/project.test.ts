@@ -142,6 +142,46 @@ describe('vista previa de lo cargado sin señal', () => {
     ).toBe('done'));
 });
 
+describe('depósitos sin señal', () => {
+  const line = (warehouseId: string, quantity: string) => ({
+    warehouseId,
+    itemId: 'r',
+    batchId: null,
+    quantity,
+    lastMovementOn: '2026-12-01',
+  });
+  const stored = {
+    ...base,
+    stock: [line('norte', '40')],
+    minimums: [{ farmId: 'f', itemId: 'r', quantity: '20' }],
+  } as unknown as Snapshot;
+  const after = (...list: [CommandBody['type'], object][]) =>
+    project(
+      stored,
+      list.map(([type, payload], i) => ({
+        commandId: String(i),
+        command: { type, payload } as unknown as CommandBody,
+      })),
+    );
+  it('un traslado mueve las dos puntas y el recuento posterior parte de ahí', () => {
+    const on = { itemId: 'r', occurredOn: '2026-12-23' };
+    const s = after(
+      ['stock.transfer', { ...on, fromWarehouseId: 'norte', toWarehouseId: 'sur', quantity: '15' }],
+      ['stock.count', { ...on, warehouseId: 'norte', expected: '25', counted: '23' }],
+    );
+    expect(s.stock.map((x) => [x.warehouseId, x.quantity])).toEqual([
+      ['norte', '23'],
+      ['sur', '15'],
+    ]);
+  });
+  it('un mínimo reemplaza al anterior y con cero desaparece', () => {
+    const set = (quantity: string) =>
+      after(['stock.minimum', { farmId: 'f', itemId: 'r', quantity }]).minimums;
+    expect(set('30')).toEqual([{ farmId: 'f', itemId: 'r', quantity: '30' }]);
+    expect(set('0')).toEqual([]);
+  });
+});
+
 describe('compras y finanzas sin señal', () => {
   const money = {
     ...base,

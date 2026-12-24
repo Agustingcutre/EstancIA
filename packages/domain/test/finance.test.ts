@@ -96,6 +96,18 @@ describe('valorización por promedio ponderado', () => {
     );
     expect(late.issued.get('s')).toBe(10);
   });
+  it('lo que sobra en un recuento entra al costo vigente y no lo vuelve parcial', () => {
+    const v = weightedAverage(
+      [
+        move('a', '2026-01-01', 10, 100),
+        { ...move('c', '2026-01-02', 2), found: true },
+        move('s', '2026-01-03', -12),
+      ],
+      [],
+    );
+    expect(v).toMatchObject({ unitCost: 10, incomplete: false });
+    expect(v.issued.get('s')).toBe(120);
+  });
   it('con dos monedas usa la cotización de cada fecha, y sin ella lo dice', () => {
     const moves = [move('a', '2026-01-01', 10, 1000), move('b', '2026-01-10', 10, 2, 'USD')];
     const rates = [

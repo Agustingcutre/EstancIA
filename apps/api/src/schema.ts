@@ -38,7 +38,13 @@ export const role = app.enum('role', ROLES);
 export const itemKind = app.enum('item_kind', ITEM_KINDS);
 export const unit = app.enum('unit', UNITS);
 export const channel = app.enum('channel', CHANNELS);
-export const reason = app.enum('movement_reason', ['receipt', 'consumption', 'reversal']);
+export const reason = app.enum('movement_reason', [
+  'receipt',
+  'consumption',
+  'reversal',
+  'transfer',
+  'count',
+]);
 
 const id = () => uuid('id').primaryKey().defaultRandom();
 const orgId = () => uuid('org_id').notNull();
@@ -155,6 +161,13 @@ export const stockBalance = app.table('stock_balance', {
   batchId: uuid('batch_id'),
   quantity: numeric('quantity').notNull(),
   lastMovementOn: date('last_movement_on').notNull(),
+});
+export const stockMinimum = app.table('stock_minimum', {
+  orgId: orgId(),
+  farmId: uuid('farm_id').notNull(),
+  itemId: uuid('item_id').notNull(),
+  quantity: numeric('quantity').notNull(),
+  eventId: uuid('event_id').notNull(),
 });
 export const proposal = app.table('proposal', {
   id: id(),

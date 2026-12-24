@@ -214,19 +214,18 @@ export class OfflineStore {
         pending: 0,
         lastMovementOn: s.lastMovementOn,
       });
-    for (const q of await this.queue()) {
-      if (q.status === 'rejected') continue;
-      if (q.command.type !== 'forage.receive' && q.command.type !== 'forage.consume') continue;
-      const { warehouseId, itemId, quantity } = q.command.payload;
-      const key = `${warehouseId}:${itemId}`;
+    // Lo pendiente es la diferencia con la copia proyectada: así cuenta igual para toda operación.
+    for (const p of (await this.projected())?.stock ?? []) {
+      if (p.batchId !== null) continue;
+      const key = `${p.warehouseId}:${p.itemId}`;
       const line = lines.get(key) ?? {
-        warehouseId,
-        itemId,
+        warehouseId: p.warehouseId,
+        itemId: p.itemId,
         confirmed: 0,
         pending: 0,
         lastMovementOn: null,
       };
-      line.pending += q.command.type === 'forage.receive' ? Number(quantity) : -Number(quantity);
+      line.pending = Math.round((Number(p.quantity) - line.confirmed) * 1000) / 1000;
       lines.set(key, line);
     }
     return [...lines.values()];

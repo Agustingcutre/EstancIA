@@ -34,7 +34,7 @@ import {
 import { decimal } from '@estancia/forms';
 import { ZodError } from 'zod';
 import { useSession } from './session';
-import { TaskList, useFarm, type Act } from './screens';
+import { LowStock, TaskList, useFarm, type Act } from './screens';
 import { Button, color, font, Heading, Notice, s, Tag, Title } from './ui';
 
 const kg = (v: string | number) => `${Number(v).toLocaleString('es-AR')} kg`;
@@ -498,44 +498,63 @@ export function FarmingScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) => 
   );
 }
 
-/** Combustible, repuestos e insumos agrícolas. */
-export function SuppliesScreen({ act }: { act: Act }) {
-  const { data, farm, allowed } = useFarm();
+/** Todo lo guardado, por depósito. */
+export function StorageScreen({ act }: { act: Act }) {
+  const { data, farm, today, allowed } = useFarm();
   if (!allowed('stock.read')) return <Notice>Tu rol no incluye el inventario.</Notice>;
   const places = data.warehouses.filter((w) => w.farmId === farm.id);
-  const ready = places.length > 0 && data.items.some((i) => isSupply(i.kind));
+  const supplies = places.length > 0 && data.items.some((i) => isSupply(i.kind));
+  const held = data.stock.filter((x) => places.some((p) => p.id === x.warehouseId));
+  const full = held.some((x) => Number(x.quantity) > 0);
   return (
     <>
-      <Title>Insumos</Title>
-      {!ready && (
-        <Notice>
-          Falta un depósito o un insumo en el catálogo. Se agregan desde la web, en Inventario.
-        </Notice>
+      <Title>Depósitos</Title>
+      <LowStock />
+      {places.length === 0 && (
+        <Notice>Falta un depósito en este campo. Se agrega desde la web, en Inventario.</Notice>
       )}
-      {ready && (
-        <View style={s.row}>
-          {allowed('stock.receive') && <Button title="Entrada" onPress={() => act('supplyIn')} />}
-          {allowed('stock.consume') && <Button title="Salida" onPress={() => act('supplyOut')} />}
-        </View>
-      )}
-      <View>
-        {data.stock.map((x) => {
-          const item = data.items.find((i) => i.id === x.itemId && isSupply(i.kind));
-          const place = places.find((w) => w.id === x.warehouseId);
-          return (
-            item &&
-            place && (
-              <View key={place.id + item.id} style={[s.line, s.between]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.label}>{item.name}</Text>
-                  <Text style={s.soft}>{place.name}</Text>
-                </View>
-                <Text style={s.heading}>{formatQuantity(x.quantity, item.unit)}</Text>
-              </View>
-            )
-          );
-        })}
+      <View style={s.row}>
+        {full && allowed('stock.consume') && data.warehouses.length > 1 && (
+          <Button title="Pasar a otro depósito" onPress={() => act('stockTransfer')} />
+        )}
+        {held.length > 0 && allowed('stock.correct') && (
+          <Button title="Contar" onPress={() => act('stockCount')} />
+        )}
+        {supplies && allowed('stock.receive') && (
+          <Button title="Entrada de insumos" onPress={() => act('supplyIn')} />
+        )}
+        {supplies && allowed('stock.consume') && (
+          <Button title="Salida de insumos" onPress={() => act('supplyOut')} />
+        )}
       </View>
+      {places.map((place) => {
+        const own = held.filter((x) => x.warehouseId === place.id && Number(x.quantity) > 0);
+        return (
+          <View key={place.id}>
+            <Heading>{place.name}</Heading>
+            {own.length === 0 && <Text style={s.soft}>No tiene nada guardado.</Text>}
+            {own.map((x) => {
+              const item = data.items.find((i) => i.id === x.itemId);
+              const batch = data.batches.find((b) => b.id === x.batchId);
+              return (
+                item && (
+                  <View key={item.id + (x.batchId ?? '')} style={[s.line, s.between]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.label}>{item.name}</Text>
+                      {batch && (
+                        <Text style={[s.soft, batch.expiresOn < today && { color: color.danger }]}>
+                          Lote {batch.code}, vence {relativeDay(batch.expiresOn, today)}
+                        </Text>
+                      )}
+                    </View>
+                    <Text style={s.heading}>{formatQuantity(x.quantity, item.unit)}</Text>
+                  </View>
+                )
+              );
+            })}
+          </View>
+        );
+      })}
     </>
   );
 }

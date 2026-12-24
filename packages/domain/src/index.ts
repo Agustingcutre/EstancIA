@@ -18,3 +18,4 @@ export * from './rain.ts';
 export * from './machinery.ts';
 export * from './farming.ts';
 export * from './supplies.ts';
+export * from './storage.ts';

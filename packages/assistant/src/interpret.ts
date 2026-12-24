@@ -15,6 +15,7 @@ import { Said } from './kit.ts';
 import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
 import { WORKED } from './field.ts';
+import { detectStorage, STORAGE_TOOLS } from './storage.ts';
 import { contentTokens, digitize, normalize, singular } from './text.ts';
 import { interpretTool } from './tools.ts';
 
@@ -148,7 +149,9 @@ const declineTopic = (topic: string): Interpretation => ({
 export function interpret(text: string, ctx: AssistantContext, draft?: Draft): Interpretation {
   const plain = normalize(text);
   if (CANCEL.test(plain)) return { kind: 'declined', text: 'Listo, no registré nada.' };
-  if (NEGATED.test(plain))
+  // Un motivo se guarda tal cual: "no se había cargado" no es una negativa.
+  const explaining = draft?.asking === 'reason';
+  if (!explaining && NEGATED.test(plain))
     return { kind: 'declined', text: 'Entendí que no hay que registrarlo. No guardé nada.' };
 
   if (IMPORT.test(plain))
@@ -157,7 +160,7 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
       text: 'Las planillas se importan desde la web, en Hacienda, Importar planilla. Ahí revisás cada fila antes de cargarla.',
     };
 
-  if (DOUBT.test(plain))
+  if (!explaining && DOUBT.test(plain))
     return {
       kind: 'declined',
       text: 'Cuando lo confirmes, decímelo y lo registro. No guardé nada.',
@@ -176,7 +179,9 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
   const penned =
     (draft !== undefined &&
       ((draft.intent in PEN_TOOLS && plain.split(' ').length <= 3) ||
+        draft.intent in STORAGE_TOOLS ||
         draft.intent in MONEY_TOOLS)) ||
+    detectStorage(new Said(text, plain, ctx), ctx) !== null ||
     detectMoney(new Said(text, plain, ctx), ctx) !== null ||
     detectPens(new Said(text, plain, ctx), ctx) !== null;
   const forage =

@@ -62,6 +62,7 @@ describe('aislamiento entre organizaciones', () => {
         'outbox',
         'stock_movement',
         'stock_balance',
+        'stock_minimum',
         'proposal',
         'invitation',
       ]) {

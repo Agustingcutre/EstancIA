@@ -15,6 +15,7 @@ import * as calendar from './calendar.ts';
 import * as chute from './chute.ts';
 import * as farming from './farming.ts';
 import * as finance from './finance.ts';
+import * as storage from './storage.ts';
 import * as grazing from './grazing.ts';
 import * as health from './health.ts';
 import { reverseRecord } from './history.ts';
@@ -87,6 +88,9 @@ const HANDLERS: Handlers = {
   'pen.close': grazing.closePen,
   'partner.create': finance.createPartner,
   'account.open': finance.openAccount,
+  'stock.transfer': storage.transferStock,
+  'stock.count': storage.countStock,
+  'stock.minimum': storage.setMinimum,
   'purchase.order': finance.createOrder,
   'purchase.receive': finance.receiveOrder,
   'purchase.close': finance.closeOrder,

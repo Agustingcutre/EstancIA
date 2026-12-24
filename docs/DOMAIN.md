@@ -107,6 +107,13 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 35. La alícuota de IVA la elige la persona; nunca viene puesta.
 36. EstancIA registra comprobantes. No emite facturas ante ARCA, no mueve dinero y no consulta bancos. El resultado del período no incluye el cambio de existencias, así que no se presenta como ganancia contable.
 
+### Depósitos
+
+37. Un traslado saca de un depósito y suma en otro en un solo hecho; la base exige que cierre en cero. Se anula entero, y entre campos hace falta acceso a los dos.
+38. Un recuento ajusta el saldo a lo contado, con motivo si hay diferencia. Si el saldo cambió mientras se contaba, no se aplica. Lo registra quien puede corregir el stock.
+39. El stock mínimo es por artículo y por campo, suma todos sus depósitos y no cuenta lotes vencidos.
+40. Un traslado no cambia el costo; lo que sobra en un recuento entra al costo vigente.
+
 ## De dónde salen las fechas del calendario
 
 | Fecha                                         | Origen                                                                                           |
@@ -130,33 +137,33 @@ Los controles con dron se alimentarán solos cuando exista ese módulo.
 
 ## Roles
 
-| Permiso                         | Prop. | Admin. | Encarg. | Recorr. | Vet. | Agrón. | Contrat. | Contador | Lectura |
-| ------------------------------- | :---: | :----: | :-----: | :-----: | :--: | :----: | :------: | :------: | :-----: |
-| Ver campos                      |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |    ✓     |    ✓    |
-| Archivar campos                 |   ✓   |        |         |         |      |        |          |          |         |
-| Crear campos, gestionar equipo  |   ✓   |   ✓    |         |         |      |        |          |          |         |
-| Potreros                        |   ✓   |   ✓    |    ✓    |         |      |   ✓    |          |          |         |
-| Depósitos y catálogo            |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
-| Ver stock                       |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |          |    ✓     |    ✓    |
-| Entradas y salidas              |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
-| Corregir                        |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
-| Ver costos y auditoría          |   ✓   |   ✓    |         |         |      |        |          |    ✓     |         |
-| Ver hacienda y sanidad          |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |          |    ✓     |    ✓    |
-| Rodeos                          |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
-| Entradas, salidas y nacimientos |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
-| Trasladar                       |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
-| Pesar                           |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |        |          |          |         |
-| Servicio, tacto y sangrado      |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |        |          |          |         |
-| Aplicar productos               |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |        |          |          |         |
-| Cargar protocolos               |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
-| Validar protocolos              |       |        |         |         |  ✓   |        |          |          |         |
-| Ver calendario                  |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |    ✓     |    ✓    |
-| Agendar y asignar               |   ✓   |   ✓    |    ✓    |         |  ✓   |   ✓    |          |    ✓     |         |
-| Cumplir tareas                  |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |          |         |
-| Configurar cálculos             |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
-| Anular registros                |   ✓   |   ✓    |    ✓    |         |  ✓   |   ✓    |          |    ✓     |         |
-| Proveedores y compradores       |   ✓   |   ✓    |    ✓    |         |      |        |          |    ✓     |         |
-| Pedidos y recepción             |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
-| Ver y cargar finanzas           |   ✓   |   ✓    |         |         |      |        |          |    ✓     |         |
+| Permiso                                | Prop. | Admin. | Encarg. | Recorr. | Vet. | Agrón. | Contrat. | Contador | Lectura |
+| -------------------------------------- | :---: | :----: | :-----: | :-----: | :--: | :----: | :------: | :------: | :-----: |
+| Ver campos                             |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |    ✓     |    ✓    |
+| Archivar campos                        |   ✓   |        |         |         |      |        |          |          |         |
+| Crear campos, gestionar equipo         |   ✓   |   ✓    |         |         |      |        |          |          |         |
+| Potreros                               |   ✓   |   ✓    |    ✓    |         |      |   ✓    |          |          |         |
+| Depósitos, catálogo y mínimos          |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
+| Ver stock                              |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |          |    ✓     |    ✓    |
+| Entradas, salidas y traslados de stock |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
+| Corregir y registrar recuentos         |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
+| Ver costos y auditoría                 |   ✓   |   ✓    |         |         |      |        |          |    ✓     |         |
+| Ver hacienda y sanidad                 |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |          |    ✓     |    ✓    |
+| Rodeos                                 |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
+| Entradas, salidas y nacimientos        |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
+| Trasladar                              |   ✓   |   ✓    |    ✓    |    ✓    |      |        |          |          |         |
+| Pesar                                  |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |        |          |          |         |
+| Servicio, tacto y sangrado             |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |        |          |          |         |
+| Aplicar productos                      |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |        |          |          |         |
+| Cargar protocolos                      |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
+| Validar protocolos                     |       |        |         |         |  ✓   |        |          |          |         |
+| Ver calendario                         |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |    ✓     |    ✓    |
+| Agendar y asignar                      |   ✓   |   ✓    |    ✓    |         |  ✓   |   ✓    |          |    ✓     |         |
+| Cumplir tareas                         |   ✓   |   ✓    |    ✓    |    ✓    |  ✓   |   ✓    |    ✓     |          |         |
+| Configurar cálculos                    |   ✓   |   ✓    |    ✓    |         |  ✓   |        |          |          |         |
+| Anular registros                       |   ✓   |   ✓    |    ✓    |         |  ✓   |   ✓    |          |    ✓     |         |
+| Proveedores y compradores              |   ✓   |   ✓    |    ✓    |         |      |        |          |    ✓     |         |
+| Pedidos y recepción                    |   ✓   |   ✓    |    ✓    |         |      |        |          |          |         |
+| Ver y cargar finanzas                  |   ✓   |   ✓    |         |         |      |        |          |    ✓     |         |
 
 Además, cada persona puede quedar limitada a algunos campos. En ese caso no ve finanzas, y los importes no aparecen en la historia ni en la auditoría. Anular exige también el permiso del módulo que cargó el registro.

@@ -15,7 +15,8 @@ import {
 import { useAct } from '@/components/actions';
 import { FormDialog, text } from '@/components/form';
 import { QuickActions } from '@/components/quick-actions';
-import { StockList, VetStock } from '@/components/stock-list';
+import { History } from '@/components/history';
+import { LowStock, StockList, VetStock } from '@/components/stock-list';
 import { api, messageOf } from '@/lib/api';
 import { useOrg } from '@/lib/org';
 
@@ -24,6 +25,7 @@ const CHANNEL = { web: 'web', mobile: 'celular', voice: 'voz', text: 'asistente'
 export default function Inventory() {
   const { orgId, farm, data, warehouses, allowed, refresh } = useOrg();
   const [movements, setMovements] = useState<Movement[] | null>(null);
+  const [shown, setShown] = useState(15);
   const [problem, setProblem] = useState<string | null>(null);
   const [open, setOpen] = useState<'warehouse' | 'item' | null>(null);
   const [kind, setKind] = useState<ItemKind>('forage');
@@ -43,6 +45,8 @@ export default function Inventory() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- carga asíncrona
   useEffect(() => void load(), [load, data.revision]);
 
+  const inPlace = data.stock.some((s) => warehouses.some((w) => w.id === s.warehouseId));
+
   if (!farm) return <p className="notice">Primero agregá un campo desde Hoy.</p>;
   return (
     <>
@@ -50,6 +54,17 @@ export default function Inventory() {
         <h1>Inventario</h1>
         <QuickActions />
       </div>
+      <LowStock />
+      {inPlace && (
+        <div className="row">
+          {allowed('stock.consume') && data.warehouses.length > 1 && (
+            <button onClick={() => act('stockTransfer')}>Pasar a otro depósito</button>
+          )}
+          {allowed('stock.correct') && (
+            <button onClick={() => act('stockCount')}>Registrar recuento</button>
+          )}
+        </div>
+      )}
       <div className="cols">
         <section className="stack">
           <h2>Forraje disponible</h2>
@@ -107,7 +122,7 @@ export default function Inventory() {
           </div>
         )}
         <ul className="log">
-          {movements?.map((m) => {
+          {movements?.slice(0, shown).map((m) => {
             const item = data.items.find((i) => i.id === m.itemId);
             const out = m.quantity.startsWith('-');
             return (
@@ -122,7 +137,9 @@ export default function Inventory() {
                     {item?.name}, {data.warehouses.find((w) => w.id === m.warehouseId)?.name}
                   </p>
                   <p className="soft small">
-                    {m.reason === 'reversal' ? 'Corrección de ' : ''}
+                    {m.reason === 'reversal' && 'Corrección de '}
+                    {m.reason === 'transfer' && 'Traslado de '}
+                    {m.reason === 'count' && 'Recuento de '}
                     {m.actorName}, por {CHANNEL[m.channel]}
                     {m.totalCost &&
                       `. Costo ${m.currency} ${Number(m.totalCost).toLocaleString('es-AR')}`}
@@ -133,7 +150,7 @@ export default function Inventory() {
                 {allowed('stock.correct') &&
                   !m.reversed &&
                   m.reason !== 'reversal' &&
-                  !(m.batchId && out) && (
+                  !(m.batchId && out && m.reason === 'consumption') && (
                     <button
                       className="plain act"
                       onClick={() => act('reverseStock', { movement: m.id })}
@@ -145,11 +162,23 @@ export default function Inventory() {
             );
           })}
         </ul>
+        {movements && movements.length > shown && (
+          <div>
+            <button onClick={() => setShown(shown + 50)}>Ver más movimientos</button>
+          </div>
+        )}
+      </section>
+      <section className="stack">
+        <h2>Recuentos y mínimos</h2>
+        <History only={['stock.count', 'stock.minimum']} />
       </section>
       <section className="stack">
         <div className="row between">
           <h2>Depósitos y catálogo</h2>
           <div className="row">
+            {allowed('item.write') && data.items.length > 0 && (
+              <button onClick={() => act('stockMinimum')}>Definir stock mínimo</button>
+            )}
             {allowed('warehouse.write') && (
               <button onClick={() => setOpen('warehouse')}>Agregar depósito</button>
             )}

@@ -28,6 +28,7 @@ const ctx: AssistantContext = {
     animals: [],
     weights: [],
     chutes: [],
+    minimums: [],
     rain: [],
     machines: [],
     campaigns: [],

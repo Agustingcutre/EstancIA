@@ -249,6 +249,9 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     batches: seesStock
       ? await tx.select().from(t.itemBatch).orderBy(asc(t.itemBatch.expiresOn))
       : [],
+    minimums: seesStock
+      ? await tx.select().from(t.stockMinimum).where(gt(t.stockMinimum.quantity, '0'))
+      : [],
     herds: seesCattle ? await tx.select().from(t.herd).orderBy(asc(t.herd.name)) : [],
     cattle: seesCattle
       ? await tx.select().from(t.cattleBalance).where(gt(t.cattleBalance.heads, 0))

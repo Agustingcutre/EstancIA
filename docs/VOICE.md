@@ -33,7 +33,7 @@ Orden en la web: proveedor contratado si está configurado, y si no el navegador
 - **Agricultura:** campañas, cultivos, labores planificadas y hechas, consultas.
 - **Pastoreo y corrales:** ocupación y descanso, días de pastoreo, entregas de alimento, abrir, cerrar y consultar encierres. La fórmula de una ración se carga en pantalla.
 - **Compras, ventas y finanzas:** agregar proveedores, pedir, recibir, cargar facturas, pagar, cobrar, registrar gastos, pasar entre cuentas y cargar la cotización; consultar deudas, saldos, gastos, costos y resultado. La factura de un pedido o de una salida de hacienda, y la recepción de un producto veterinario, se cargan en pantalla.
-- **Forraje e insumos:** entradas, salidas y saldo.
+- **Forraje e insumos:** entradas, salidas, saldo, traslados entre depósitos, recuentos, stock mínimo y qué falta reponer.
 
 Importar una planilla, validar un protocolo, anular un registro y configurar los cálculos no se hacen por voz: piden revisar datos en pantalla.
 

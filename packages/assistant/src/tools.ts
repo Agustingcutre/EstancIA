@@ -56,6 +56,7 @@ import {
 } from './kit.ts';
 import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
+import { detectStorage, STORAGE_TOOLS } from './storage.ts';
 import { contentTokens, digitize, normalize } from './text.ts';
 
 /** Decide qué herramienta corresponde. Null: no es de hacienda ni de calendario. */
@@ -149,6 +150,7 @@ export function interpretTool(
   const plain = normalize(raw);
   const fresh =
     detectChute(plain, raw, ctx) ??
+    detectStorage(new Said(raw, plain, ctx), ctx) ??
     detectMoney(new Said(raw, plain, ctx), ctx) ??
     detectPens(new Said(raw, plain, ctx), ctx) ??
     detectField(new Said(raw, plain, ctx), ctx) ??
@@ -159,7 +161,9 @@ export function interpretTool(
   if (open?.asking && fresh && plain.split(' ').length <= 3) intent = open.intent as Tool;
   // Con una opción elegida tal cual, el texto puede parecer otra orden.
   if (
-    ['task', 'protocol', 'line', 'bill', 'concept', 'vat', 'account'].includes(open?.asking ?? '')
+    ['reason', 'task', 'protocol', 'line', 'bill', 'concept', 'vat', 'account'].includes(
+      open?.asking ?? '',
+    )
   )
     intent = open!.intent as Tool;
   if (!intent) return null;
@@ -1266,4 +1270,5 @@ const TOOLS_BY_INTENT: Record<
   ...FIELD_TOOLS,
   ...PEN_TOOLS,
   ...MONEY_TOOLS,
+  ...STORAGE_TOOLS,
 };

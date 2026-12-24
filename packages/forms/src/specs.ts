@@ -19,6 +19,7 @@ import {
 } from '@estancia/domain';
 import { fieldSpecs } from './field.ts';
 import { moneySpecs } from './money.ts';
+import { storageSpecs } from './storage.ts';
 import { penSpecs } from './pens.ts';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
 
@@ -158,6 +159,7 @@ export function specs({
     ...fieldSpecs({ data, farm, newId }),
     ...penSpecs({ data, farm }),
     ...moneySpecs({ data, farm }),
+    ...storageSpecs({ data, farm }),
     receive: () => forage('forage.receive'),
     consume: () => forage('forage.consume'),
     vetReceive: () => ({

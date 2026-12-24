@@ -260,3 +260,42 @@ test('compras: pedido, recepción, factura, pago y libro diario', async ({ page 
   await page.getByRole('link', { name: 'Inventario' }).click();
   await expect(page.locator('.stock').first()).toContainText('40');
 });
+
+test('depósitos: pasar rollos, contar con diferencia y avisar por debajo del mínimo', async ({
+  page,
+}) => {
+  await onboard(page);
+  const form = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Entrada de rollos' }).click();
+  await form.getByLabel(/Cantidad/).fill('40');
+  await form.getByRole('button', { name: 'Registrar entrada' }).click();
+  await page.getByRole('button', { name: 'Pasar a otro depósito' }).click();
+  await form.getByLabel(/Cantidad/).fill('15');
+  await form.getByRole('button', { name: 'Registrar traslado' }).click();
+  await expect(page.locator('.stock .qty')).toHaveText([/25/, /15/]);
+
+  await page.getByRole('button', { name: 'Registrar recuento' }).click();
+  await form.getByLabel(/^Cuánto hay/).fill('23');
+  await expect(form.getByText(/faltan 2 rollos/)).toBeVisible();
+  await form.getByLabel('Motivo de la diferencia').fill('Se mojaron dos');
+  await form.getByRole('button', { name: 'Registrar recuento' }).click();
+  await expect(page.locator('.stock .qty')).toHaveText([/23/, /15/]);
+  await expect(
+    page.locator('.log').getByText(/faltan 2 rollos. Motivo: Se mojaron dos/),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  const say = async (what: string) => {
+    await box.getByLabel('Mensaje').fill(what);
+    await box.getByRole('button', { name: 'Enviar' }).click();
+  };
+  await say('Avisame cuando queden menos de 50 rollos de alfalfa');
+  await box.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(box.getByText('Listo, quedó registrado')).toBeVisible();
+  await say('¿Qué hay que comprar?');
+  await expect(box.getByText(/quedan 38 rollos y el mínimo es 50 rollos/)).toBeVisible();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('link', { name: 'Hoy' }).click();
+  await expect(page.getByRole('region', { name: 'Por debajo del mínimo' })).toContainText('38');
+});

@@ -16,6 +16,7 @@ import {
   isOpen,
   isOverdue,
   relativeDay,
+  shortages,
   TASK_AREA,
   TASK_LABELS,
   taskSupply,
@@ -272,8 +273,26 @@ export function Today({
           </Text>
         </View>
       )}
+      <LowStock />
       <Stock act={act} />
     </>
+  );
+}
+
+/** Lo que hay que reponer. No muestra nada si no falta nada. */
+export function LowStock() {
+  const { data, farm, today, allowed } = useFarm();
+  const low = allowed('stock.read') ? shortages(data, farm.id, today) : [];
+  if (low.length === 0) return null;
+  return (
+    <Notice tone="warn">
+      {`Por debajo del mínimo: ${low
+        .map(
+          (x) =>
+            `${x.item.name}, quedan ${formatQuantity(x.available, x.item.unit)} de ${formatQuantity(x.minimum, x.item.unit)}`,
+        )
+        .join('; ')}.`}
+    </Notice>
   );
 }
 

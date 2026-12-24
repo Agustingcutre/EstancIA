@@ -1,3 +1,4 @@
+import { minimumSchema } from './storage.ts';
 import { z } from 'zod';
 import { planningSettingsSchema, taskSchema } from './calendar.ts';
 import { ITEM_KINDS, UNITS } from './catalog.ts';
@@ -193,7 +194,7 @@ export const movementSchema = z.object({
   itemId: z.uuid(),
   batchId: z.uuid().nullable(),
   quantity: z.string(),
-  reason: z.enum(['receipt', 'consumption', 'reversal']),
+  reason: z.enum(['receipt', 'consumption', 'reversal', 'transfer', 'count']),
   occurredOn: z.string(),
   unitWeightKg: z.string().nullable(),
   totalCost: z.string().nullable(),
@@ -234,6 +235,7 @@ export const snapshotSchema = z.object({
   items: z.array(itemSchema),
   stock: z.array(stockSchema),
   batches: z.array(batchSchema),
+  minimums: z.array(minimumSchema),
   herds: z.array(herdSchema),
   cattle: z.array(cattleSchema),
   animals: z.array(animalSchema),
