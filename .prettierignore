@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+.next
+dist
+.expo
+node_modules
+docs/PRODUCT_SPEC.md
+next-env.d.ts
+test-results
+dist-native
+apps/web/public/maplibre-gl-worker.mjs

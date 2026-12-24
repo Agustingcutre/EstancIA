@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+nodeLinker: hoisted
+saveExact: true
+catalog:
+  react: 19.3.0
+  react-dom: 19.3.0
+  '@types/react': 19.3.4
+  typescript: 6.0.3
+  zod: 4.6.7

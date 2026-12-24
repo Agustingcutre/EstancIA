@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "EstancIA",
+    "slug": "estancia",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "bundleIdentifier": "local.estancia.app",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "local.estancia.app",
+      "allowBackup": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "EstancIA usa el micrófono para que registres tareas hablando."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "EstancIA usa el micrófono para que registres tareas hablando.",
+          "speechRecognitionPermission": "EstancIA convierte en texto lo que dictás para armar el registro.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as",
+            "com.google.android.tts"
+          ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "EstancIA usa la cámara para que guardes fotos de papeles.",
+          "photosPermission": false,
+          "microphonePermission": "EstancIA usa el micrófono para que registres tareas hablando."
+        }
+      ],
+      "expo-document-picker",
+      "expo-font",
+      "expo-notifications"
+    ]
+  }
+}
