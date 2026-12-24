@@ -130,6 +130,7 @@ import {
   marketReviewSchema,
   marketReportSchema,
 } from './market.ts';
+import { planCancelSchema, planChooseSchema, planResumeSchema } from './plans.ts';
 import { missionCountSchema, missionCreateSchema } from './missions.ts';
 import type { Permission } from './permissions.ts';
 
@@ -294,6 +295,9 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('market.deal', marketDealSchema),
   command('market.review', marketReviewSchema),
   command('market.report', marketReportSchema),
+  command('plan.choose', planChooseSchema),
+  command('plan.cancel', planCancelSchema),
+  command('plan.resume', planResumeSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
@@ -418,6 +422,9 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'market.deal': 'sale.write',
   'market.review': 'sale.write',
   'market.report': 'sale.write',
+  'plan.choose': 'org.manage',
+  'plan.cancel': 'org.manage',
+  'plan.resume': 'org.manage',
 };
 
 export const commandEnvelopeSchema = z.strictObject({

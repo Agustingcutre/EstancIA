@@ -1,17 +1,17 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, aguadas e instalaciones, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: **mercado y fletes** entre organizaciones: publicar, ofertar, acordar y calificar, sin manejar plata. Antes, misiones de dron con conteo hecho por una persona. Antes, plan de cuentas propio con subcuentas, asiento manual, sumas y saldos, mayor y percepciones por impuesto. Antes, **importar el plano del campo** desde KML, KMZ, GeoJSON o una foto que se calca, y exportarlo. Antes, contratos de grano a fijar con análisis de calidad, disponibilidad de pasto, cotizaciones y la importación del extracto del banco. Antes, reservas de venta y viajes, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, aguadas e instalaciones, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: **planes** con prueba gratuita, topes y descarga completa de los datos, sin cobro. Antes, **mercado y fletes** entre organizaciones: publicar, ofertar, acordar y calificar, sin manejar plata. Antes, misiones de dron con conteo hecho por una persona. Antes, plan de cuentas propio con subcuentas, asiento manual, sumas y saldos, mayor y percepciones por impuesto. Antes, **importar el plano del campo** desde KML, KMZ, GeoJSON o una foto que se calca, y exportarlo. Antes, contratos de grano a fijar con análisis de calidad, disponibilidad de pasto, cotizaciones y la importación del extracto del banco. Antes, reservas de venta y viajes, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 818 de 818, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 41 de 41 en Chromium: 27 de la web y 14 de la app en vista previa |
+| `pnpm test`                                        | 836 de 836, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 42 de 42 en Chromium: 28 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
-No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supabase. La integración continua todavía no corrió en GitHub: se activa con el pull request o con `main`.
+No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supabase. La integración continua corre en GitHub desde el pull request 1; su resultado se ve ahí.
 
 ## Fallas encontradas y corregidas en esta etapa
 
@@ -43,6 +43,8 @@ No quedan fallas graves conocidas abiertas.
 
 ## Límites conocidos
 
+- **No hay cobro ni precios definidos**, así que terminar la prueba no frena nada. El uso para facturar se recalcula al mirarlo: antes de cobrar hay que congelarlo por mes. No se cobra ni se mide el procesamiento de EstancIA Vision.
+- La copia de los datos sale en CSV con los nombres de columna de la base, sin los adjuntos ni los videos. Se arma en memoria: no se probó con una organización muy grande.
 - **El mercado no cobra, no retiene plata ni garantiza el cumplimiento**, y no adjunta comprobantes ni documentación: eso se arregla entre las partes. Un camión no publica rutas ni agenda, solo su zona y fechas.
 - Publicar, ofertar y acordar necesitan señal para que los demás lo vean. En la app, reclamos, cancelaciones, camiones y perfil están en la web. No avisa por push una oferta nueva: se ve en el menú y en Mercado.
 - Nadie está nombrado como moderador: hay que hacerlo en la base. Faltan los términos de uso.

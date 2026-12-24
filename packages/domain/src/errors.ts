@@ -22,6 +22,7 @@ export const ERROR_CODES = [
   'provider_not_configured',
   'provider_failed',
   'too_large',
+  'plan_limit',
   'rate_limited',
   'internal',
 ] as const;
@@ -54,6 +55,7 @@ const HTTP_STATUS: Record<
   provider_not_configured: 503,
   provider_failed: 502,
   too_large: 413,
+  plan_limit: 409,
   rate_limited: 429,
   internal: 500,
 };

@@ -27,6 +27,7 @@ import {
   type ErrorCode,
   type Polygon,
   type Role,
+  orgExportSchema,
 } from '@estancia/domain';
 
 /** Error que devolvió la API, con un mensaje listo para mostrar. */
@@ -119,6 +120,8 @@ export function createClient({
       call('POST', '/v1/invitations/accept', id, { token: invitation }),
     sync: (orgId: string, since?: string) =>
       call('GET', `${org(orgId)}/sync${since ? `?since=${since}` : ''}`, syncResponseSchema),
+    exportAll: (orgId: string) =>
+      call('GET', `${org(orgId)}/export`, orgExportSchema, undefined, undefined, 120_000),
     createFarm: (orgId: string, b: { companyId: string; name: string }) =>
       call('POST', `${org(orgId)}/farms`, id, b),
     archiveFarm: (orgId: string, farmId: string, b: { confirmName: string; reason: string }) =>

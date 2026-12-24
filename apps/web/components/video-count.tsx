@@ -49,14 +49,12 @@ export function VideoCount({
     if (marks.length >= MAX_MARKS) return setProblem('Llegaste al máximo de marcas de un conteo.');
     const box = e.currentTarget.getBoundingClientRect();
     const inside = (n: number) => Math.min(1, Math.max(0, n));
-    setMarks([
-      ...marks,
-      {
-        t: Math.round(v.currentTime * 100) / 100,
-        x: inside((e.clientX - box.left) / box.width),
-        y: inside((e.clientY - box.top) / box.height),
-      },
-    ]);
+    const mark = {
+      t: Math.round(v.currentTime * 100) / 100,
+      x: inside((e.clientX - box.left) / box.width),
+      y: inside((e.clientY - box.top) / box.height),
+    };
+    setMarks((before) => [...before, mark]);
   };
   const jump = (to: number) => {
     const v = player.current;

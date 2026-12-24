@@ -16,6 +16,7 @@ import * as chute from './chute.ts';
 import * as costs from './costs.ts';
 import { addDocument } from './documents.ts';
 import * as market from './market.ts';
+import * as plans from './plans.ts';
 import { countMission, createMission } from './missions.ts';
 import { deliverGrain, feedGrain } from './grain.ts';
 import * as farming from './farming.ts';
@@ -62,6 +63,9 @@ const HANDLERS: Handlers = {
   'market.deal': market.moveDeal,
   'market.review': market.review,
   'market.report': market.report,
+  'plan.choose': plans.choosePlan,
+  'plan.cancel': plans.cancelPlan,
+  'plan.resume': plans.resumePlan,
   'herd.create': livestock.createHerd,
   'cattle.enter': livestock.enter,
   'cattle.exit': livestock.exit,
@@ -195,6 +199,7 @@ export async function executeCommand(
       throw new DomainError('command_id_reused', 'Ese identificador ya se usó para otra operación');
     return { ...previous.result, replayed: true };
   }
+  await plans.checkPlan(ctx, command.type);
   const run: Run = {
     ctx,
     record: (farmId, summary, extra) =>

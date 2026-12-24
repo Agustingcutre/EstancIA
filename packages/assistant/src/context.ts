@@ -36,7 +36,8 @@ type Collections =
   | 'economics'
   | 'documents'
   | 'missions'
-  | 'market';
+  | 'market'
+  | 'plan';
 /** Lo que el asistente conoce, ya recortado al campo elegido y a lo que el rol puede ver. */
 export type FarmData = Pick<Snapshot, Collections> & {
   farmId: string;
@@ -115,6 +116,7 @@ export function contextFrom(
       documents: local(s.documents),
       missions: local(s.missions),
       market: s.market,
+      plan: s.plan,
       protocols: s.protocols,
       reproduction: s.reproduction.filter((r) => herds.some((h) => h.id === r.herdId)),
       tasks: local(s.tasks),

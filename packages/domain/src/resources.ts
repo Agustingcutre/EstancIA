@@ -3,6 +3,7 @@ import { economicsSchema } from './costs.ts';
 import { documentSchema } from './documents.ts';
 import { missionSchema } from './missions.ts';
 import { marketStateSchema } from './market.ts';
+import { planStateSchema } from './plans.ts';
 import { adjustmentSchema, minimumSchema } from './storage.ts';
 import { z } from 'zod';
 import { planningSettingsSchema, taskSchema } from './calendar.ts';
@@ -304,6 +305,7 @@ export const snapshotSchema = z.object({
   missions: z.array(missionSchema),
   /** Null si el rol o el acceso por campo no lo alcanzan. */
   market: marketStateSchema.nullable(),
+  plan: planStateSchema.nullable(),
   reproduction: z.array(reproStatusSchema),
   tasks: z.array(taskSchema),
   people: z.array(personSchema),
@@ -346,3 +348,10 @@ export type AuditEntry = z.infer<typeof auditSchema>;
 export type Snapshot = z.infer<typeof snapshotSchema>;
 export type SyncResponse = z.infer<typeof syncResponseSchema>;
 export type CommandResult = z.infer<typeof commandResultSchema>;
+
+/** Copia completa de los datos de una organización, con los nombres de columna de la base. */
+export const orgExportSchema = z.object({
+  at: z.string(),
+  tables: z.array(z.object({ name: z.string(), rows: z.array(z.record(z.string(), z.unknown())) })),
+});
+export type OrgExport = z.infer<typeof orgExportSchema>;

@@ -56,8 +56,6 @@ export const missionCountSchema = z
 /** Los videos viajan en partes: si se corta la señal, se sigue desde donde quedó. */
 export const PART_BYTES = 8 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 4 * 1024 ** 3;
-/** Tope de videos guardados por organización. */
-export const MAX_ORG_VIDEO_BYTES = 40 * 1024 ** 3;
 export const VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov' } as const;
 export type VideoType = keyof typeof VIDEO_TYPES;
 /** Por el contenido: MP4 y MOV empiezan con una caja `ftyp` que dice cuál es. */

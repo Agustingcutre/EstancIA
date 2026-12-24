@@ -59,6 +59,7 @@ import {
   kg,
 } from './kit.ts';
 import { detectMarket, MARKET_TOOLS } from './market.ts';
+import { detectPlans, PLAN_TOOLS } from './plans.ts';
 import { detectMissions, MISSION_TOOLS } from './missions.ts';
 import { detectDocuments, DOCUMENT_TOOLS } from './documents.ts';
 import { deliverReserved, detectSales, SALE_TOOLS } from './sales.ts';
@@ -168,6 +169,7 @@ export function interpretTool(
     detectChute(plain, raw, ctx) ??
     detectAccounting(new Said(raw, plain, ctx), ctx) ??
     detectContracts(new Said(raw, plain, ctx), ctx) ??
+    detectPlans(new Said(raw, plain, ctx)) ??
     detectMarket(new Said(raw, plain, ctx), ctx) ??
     detectMissions(new Said(raw, plain, ctx)) ??
     detectDocuments(new Said(raw, plain, ctx)) ??
@@ -1396,4 +1398,5 @@ const TOOLS_BY_INTENT: Record<
   ...DOCUMENT_TOOLS,
   ...MISSION_TOOLS,
   ...MARKET_TOOLS,
+  ...PLAN_TOOLS,
 };

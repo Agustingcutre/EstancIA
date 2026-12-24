@@ -5,7 +5,6 @@ import {
   formatDate,
   gapText,
   isOpen,
-  MAX_ORG_VIDEO_BYTES,
   MISSION_LABELS,
   partCount,
   partSize,
@@ -21,6 +20,7 @@ import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { Database, TenantContext } from '../db.ts';
 import type { FileStore } from '../files.ts';
 import * as t from '../schema.ts';
+import { checkVideoRoom } from './plans.ts';
 import { closeTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
 import { activeFarm, getHerd, getPaddock, notFuture, standing } from './livestock.ts';
@@ -273,15 +273,7 @@ export async function startVideo(ctx: TenantContext, missionId: string, p: Video
       ),
     );
   if (open) return progress(ctx, open);
-  const [used] = await ctx.tx
-    .select({ bytes: sql<string>`coalesce(sum(${v.bytes}), 0)::text` })
-    .from(v)
-    .where(isNull(v.removedAt));
-  if (Number(used!.bytes) + p.bytes > MAX_ORG_VIDEO_BYTES)
-    throw new DomainError(
-      'too_large',
-      'No queda lugar para ese video: el tope es de 40 GB por organización. Borrá alguno ya contado.',
-    );
+  await checkVideoRoom(ctx, p.bytes);
   const [row] = await ctx.tx
     .insert(v)
     .values({

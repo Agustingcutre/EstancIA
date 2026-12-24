@@ -31,6 +31,7 @@ import {
   meSchema,
   listingSchema,
   marketQuerySchema,
+  orgExportSchema,
   markSchema,
   moderationSchema,
   movementSchema,
@@ -51,6 +52,7 @@ import { listNotifications, markRead } from './services/calendar.ts';
 import { executeCommand } from './services/commands.ts';
 import { listEntries } from './services/costs.ts';
 import * as market from './services/market.ts';
+import { exportAll } from './services/exporting.ts';
 import * as missions from './services/missions.ts';
 import { linkDocument, openDocument, uploadFile } from './services/documents.ts';
 import { buildReport } from './services/report.ts';
@@ -621,6 +623,12 @@ export function createApp({
       response: z.array(listingSchema),
     },
     (c) => member(c, (ctx) => market.browse(ctx, marketQuerySchema.parse(c.req.query()))),
+  );
+  route(
+    'get',
+    `${o}/export`,
+    { summary: 'Todos los datos de la organización', response: orgExportSchema },
+    (c) => member(c, exportAll),
   );
   route(
     'get',

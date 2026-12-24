@@ -39,6 +39,7 @@ import {
   type VideoType,
   type MachineKind,
   type PaddockUse,
+  type PlanId,
   type MachineStatus,
   type Meter,
   type WorkKind,
@@ -94,6 +95,7 @@ export const invitation = app.table('invitation', {
   farmIds: uuid('farm_ids').array(),
   tokenHash: text('token_hash').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
   createdBy: uuid('created_by').notNull(),
 });
 export const farm = app.table('farm', {
@@ -1304,4 +1306,30 @@ export const marketNews = app.table('market_news', {
   byOrg: uuid('by_org').notNull(),
   summary: text('summary').notNull(),
   createdAt: createdAt(),
+});
+
+export const plan = app.table('plan', {
+  id: text('id').$type<PlanId>().primaryKey(),
+  name: text('name').notNull(),
+  about: text('about').notNull(),
+  crops: boolean('crops').notNull(),
+  maxUsers: integer('max_users').notNull(),
+  videoGb: integer('video_gb').notNull(),
+  basePrice: numeric('base_price', { precision: 12, scale: 2 }),
+  headPrice: numeric('head_price', { precision: 12, scale: 2 }),
+  hectarePrice: numeric('hectare_price', { precision: 12, scale: 2 }),
+  currency: text('currency').$type<Currency>().notNull(),
+});
+export const planPolicy = app.table('plan_policy', {
+  single: boolean('single').primaryKey(),
+  cutDay: integer('cut_day').notNull(),
+  enforced: boolean('enforced').notNull(),
+});
+export const subscription = app.table('subscription', {
+  orgId: uuid('org_id').primaryKey(),
+  planId: text('plan_id').$type<PlanId>().notNull(),
+  trialEnds: date('trial_ends').notNull(),
+  paidUntil: date('paid_until'),
+  cancelledOn: date('cancelled_on'),
+  cancelReason: text('cancel_reason'),
 });

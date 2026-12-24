@@ -24,6 +24,7 @@ import {
   Syringe,
   Tractor,
   UsersThree,
+  SealCheck,
   Warehouse,
 } from '@phosphor-icons/react';
 import { agenda, isOverdue, toAnswer, todayIn, type Notification } from '@estancia/domain';
@@ -155,6 +156,13 @@ export function useSections() {
         label: 'Equipo',
         icon: UsersThree,
         show: allowed('member.manage'),
+        count: 0,
+      },
+      {
+        href: `${base}/plan`,
+        label: 'Plan',
+        icon: SealCheck,
+        show: data.plan !== null,
         count: 0,
       },
       {

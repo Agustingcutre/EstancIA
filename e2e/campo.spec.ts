@@ -912,6 +912,8 @@ test('misión de dron: se anota por voz, se sube el video, se cuenta encima y se
 
   const video = page.locator('video');
   await expect(page.getByText('0:00 de 0:10')).toBeVisible();
+  // Las marcas se pueden poner recién cuando cargó la imagen.
+  await expect(page.locator('.film svg')).toBeVisible();
   const tap = async (x: number, y: number) => {
     const at = await video.boundingBox();
     await page.mouse.click(at!.x + at!.width * x, at!.y + at!.height * y);
@@ -1010,4 +1012,27 @@ test('mercado: dos empresas publican, negocian, acuerdan y se califican', async 
   await second.getByRole('button', { name: 'Mis datos' }).click();
   await expect(second.getByText('5 de 5, 1 calificación')).toBeVisible();
   await second.context().close();
+});
+
+test('plan: ver la prueba, preguntar, cambiar de plan y descargar todos los datos', async ({
+  page,
+}) => {
+  await onboard(page);
+  await page.getByRole('link', { name: 'Plan', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Plan Producción integral' })).toBeVisible();
+  await expect(page.getByText(/^Prueba gratuita hasta el/)).toBeVisible();
+  await expect(page.getByText(/Todavía no está definido/)).toBeVisible();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Descargar todos los datos' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toMatch(/^estancia-\d{4}-\d\d-\d\d\.zip$/);
+  await page.getByRole('button', { name: 'Pasar al plan Ganadería' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cambiar de plan' }).click();
+  await expect(page.getByRole('heading', { name: 'Plan Ganadería' })).toBeVisible();
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  await box.getByRole('textbox').fill('¿En qué plan estamos?');
+  await box.getByRole('textbox').press('Enter');
+  await expect(box.getByText(/Plan Ganadería\. Prueba gratuita/)).toBeVisible();
 });

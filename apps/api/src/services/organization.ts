@@ -1,6 +1,7 @@
 import { listDocuments } from './documents.ts';
 import { marketRevision, marketState, seesMarket } from './market.ts';
 import { listMissions } from './missions.ts';
+import { checkPlan, checkSeat, planState, seesPlan } from './plans.ts';
 import type { Outcome, Run } from './commands.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, gt, ne, notExists, sql, getTableColumns } from 'drizzle-orm';
@@ -85,6 +86,7 @@ export async function createFarm(
   ctx.require('farm.create');
   wholeOrg(ctx);
   await ctx.lock();
+  await checkPlan(ctx);
   const [row] = await ctx.tx
     .insert(t.farm)
     .values({ orgId: ctx.orgId, ...input })
@@ -146,6 +148,7 @@ export async function createPaddock(
 ) {
   ctx.require('paddock.write');
   await ctx.lock();
+  await checkPlan(ctx);
   await activeFarm(ctx, input.farmId);
   const r = await ctx.tx.execute<{ id: string }>(sql`
     insert into app.paddock (org_id, farm_id, name, boundary)
@@ -168,6 +171,7 @@ export async function updatePaddock(
 ) {
   ctx.require('paddock.write');
   await ctx.lock();
+  await checkPlan(ctx);
   const old = await ctx.tx.execute<{ farm_id: string; name: string; boundary: unknown }>(
     sql`select farm_id, name, st_asgeojson(boundary)::json as boundary from app.paddock where id = ${id}`,
   );
@@ -243,6 +247,7 @@ export async function createWarehouse(
 ) {
   ctx.require('warehouse.write');
   await ctx.lock();
+  await checkPlan(ctx);
   await activeFarm(ctx, input.farmId);
   const [row] = await ctx.tx
     .insert(t.warehouse)
@@ -261,6 +266,7 @@ export async function createWarehouse(
 export async function createItem(ctx: TenantContext, input: CreateItem, channel: Channel) {
   ctx.require('item.write');
   await ctx.lock();
+  await checkPlan(ctx);
   const [row] = await ctx.tx
     .insert(t.item)
     .values({ orgId: ctx.orgId, ...input })
@@ -388,6 +394,7 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     economics: costs && (await getEconomics(ctx, costs)),
     documents: await listDocuments(ctx),
     market: seesMarket(ctx) ? await marketState(ctx) : null,
+    plan: seesPlan(ctx) ? await planState(ctx) : null,
     missions: seesCattle ? await listMissions(ctx) : [],
     reproduction: seesCattle ? await reproStatus(ctx) : [],
     tasks: seesTasks ? await listTasks(ctx) : [],
@@ -456,6 +463,7 @@ export async function invite(
   checkRole(ctx, input.role);
   await ctx.lock();
   await checkFarms(ctx, input.farmIds);
+  await checkSeat(ctx);
   const token = randomBytes(24).toString('base64url');
   const expiresAt = new Date(Date.now() + 7 * 864e5);
   await ctx.tx.insert(t.invitation).values({
@@ -499,6 +507,7 @@ export async function updateMember(
   checkRole(ctx, current.role);
   checkRole(ctx, input.role);
   await checkFarms(ctx, input.farmIds);
+  if (input.active && !current.active) await checkSeat(ctx);
   const keepsControl = input.role === 'owner' && input.active && input.farmIds === null;
   if (current.role === 'owner' && !keepsControl) {
     const others = await ctx.tx

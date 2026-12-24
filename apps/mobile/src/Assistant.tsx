@@ -54,6 +54,7 @@ const OPEN = {
   reportes: 'el informe',
   vision: 'EstancIA Vision',
   mercado: 'Mercado',
+  plan: 'Plan',
 } as const;
 export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
   const { view, farm, enqueue, api, saved } = useSession();

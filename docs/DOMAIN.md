@@ -218,6 +218,13 @@ Registrar un vuelo cumple su control con dron y, si se repite, agenda el próxim
 - **Acuerdo:** uno por publicación. Se cumple cuando confirman los dos; un reclamo lo frena hasta que lo retira quien lo abrió o se cancela.
 - **Calificación:** solo sobre un acuerdo cumplido. Se denuncia igual que una publicación; retirar una u otra lo decide un moderador.
 
+## Planes
+
+- **Plan:** qué contrató la organización, aparte de los permisos de cada persona. Ganadería no incluye campañas, labores ni granos. Topes y precios viven en la base.
+- **Prueba:** dos meses desde que se crea la organización, con todo abierto.
+- **Tope de personas:** cuentan las activas y las invitaciones sin usar.
+- **Copia de los datos:** una planilla por tema, en un archivo comprimido. No depende del plan.
+
 ## Estados
 
 - **Propuesta:** pendiente → confirmada o cancelada. Vence a los 10 minutos.

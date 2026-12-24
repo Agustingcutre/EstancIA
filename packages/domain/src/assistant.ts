@@ -125,6 +125,8 @@ export const TOOLS = [
   'market.publish',
   'market.answer',
   'market.query',
+  'plan.choose',
+  'plan.query',
   'report.open',
 ] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -159,7 +161,7 @@ export const proposalSchema = z.object({
 
 /** Pantalla donde sigue lo que se pidió. La persona la abre con un botón. */
 export const openSchema = z.object({
-  screen: z.enum(['documentos', 'finanzas', 'reportes', 'vision', 'mercado']),
+  screen: z.enum(['documentos', 'finanzas', 'reportes', 'vision', 'mercado', 'plan']),
   from: z.string().optional(),
   to: z.string().optional(),
 });
