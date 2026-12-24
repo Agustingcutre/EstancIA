@@ -6,8 +6,8 @@
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 775 de 775, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 39 de 39 en Chromium: 25 de la web y 14 de la app en vista previa |
+| `pnpm test`                                        | 798 de 798, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 40 de 40 en Chromium: 26 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
@@ -41,6 +41,9 @@ No quedan fallas graves conocidas abiertas.
 
 ## Límites conocidos
 
+- **EstancIA Vision no cuenta ni pesa sola**: guarda el video y cuenta una persona sobre él. No hay modelo ni datos para probarlo.
+- El video se sube y se cuenta desde la web, con señal; la app anota vuelos, muestra resultados y carga totales. Subir se corta al salir de la pantalla y se retoma eligiendo el mismo archivo. Se probó con un video dibujado de 10 segundos y archivos de dos partes, no con uno real de un dron.
+- Los videos no se convierten: si el navegador no reconoce el formato (por ejemplo, algunos H.265), se escribe el total a mano. Los que quedan a medio subir ocupan lugar del tope hasta borrarlos.
 - Subir y abrir papeles necesita señal; no hay cola de archivos sin conexión. La cámara no se probó en un teléfono.
 - Un archivo subido y no guardado como papel queda en el depósito: falta una limpieza periódica.
 - El PDF de un reporte se genera al imprimir desde la web. En la app se lee y se comparte como texto.

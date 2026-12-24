@@ -91,11 +91,7 @@ describe('frases obligatorias de la especificación', () => {
     });
     expect(r.notices[0]).toContain('van en la factura');
   });
-  it('dron y gastos: no finge', () => {
-    expect(text('Cargá el video de dron de la recorrida de esta mañana')).toContain('Vision');
-    expect(
-      text('¿Cuántas cabezas contó el dron ayer y qué diferencia hay con nuestro stock?'),
-    ).toContain('Vision');
+  it('gastos: no finge', () => {
     expect(text('¿Cuánto gastamos en recría?')).toContain('finanzas');
   });
 });

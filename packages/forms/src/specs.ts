@@ -19,6 +19,7 @@ import {
   type Task,
 } from '@estancia/domain';
 import { fieldSpecs } from './field.ts';
+import { missionSpecs } from './missions.ts';
 import { documentSpecs } from './documents.ts';
 import { accountingSpecs } from './accounting.ts';
 import { costSpecs } from './costs.ts';
@@ -177,6 +178,7 @@ export function specs({
     ...accountingSpecs({ data, farm }),
     ...saleSpecs({ data, farm }),
     ...documentSpecs(data, farm, today),
+    ...missionSpecs(data, farm, today, newId),
     receive: () => forage('forage.receive'),
     consume: () => forage('forage.consume'),
     vetReceive: () => ({

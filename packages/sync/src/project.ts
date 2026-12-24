@@ -32,7 +32,7 @@ export function project(
 ): Snapshot {
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
-  let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops } = base;
+  let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops, missions } = base;
   let { grainTrips, grainTests } = base;
   let { paddocks, feedings, penLots, orders, finance, minimums, adjustments, reservations, hauls } =
     base;
@@ -221,6 +221,38 @@ export function project(
             },
             ...weights,
           ];
+        break;
+      }
+      case 'mission.create': {
+        const { missionId: id, taskId, ...p } = command.payload;
+        patch(taskId, { status: 'done', completedOn: p.flownOn });
+        missions = [
+          {
+            ...{ id, eventId: commandId, farmId: p.farmId, purpose: p.purpose, flownOn: p.flownOn },
+            ...{ paddockId: p.paddockId ?? null, herdId: p.herdId ?? null, note: p.note ?? null },
+            // El stock de ese día lo calcula el servidor con todos los movimientos.
+            ...{ by: '', stock: null, videos: [], counts: [] },
+          },
+          ...missions,
+        ];
+        break;
+      }
+      case 'mission.count': {
+        const p = command.payload;
+        missions = missions.map((m) =>
+          m.id === p.missionId
+            ? {
+                ...m,
+                counts: [
+                  {
+                    ...{ id: commandId, eventId: commandId, heads: p.heads, by: '' },
+                    ...{ videoId: p.videoId ?? null, marked: !!p.marks, note: p.note ?? null },
+                  },
+                  ...m.counts,
+                ],
+              }
+            : m,
+        );
         break;
       }
       case 'chute.open': {
@@ -769,6 +801,7 @@ export function project(
     animals,
     weights,
     chutes,
+    missions,
     rain,
     machines,
     works,

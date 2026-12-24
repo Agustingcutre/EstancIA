@@ -28,6 +28,7 @@ const RECORD: Partial<Record<TaskKind, { action: ActionName; label: string; need
     service: { action: 'service', label: 'Registrar servicio', needs: 'repro.write' },
     calving: { action: 'calving', label: 'Registrar nacimientos', needs: 'cattle.write' },
     weaning: { action: 'weaning', label: 'Registrar destete', needs: 'cattle.write' },
+    drone_check: { action: 'missionCreate', label: 'Registrar vuelo', needs: 'cattle.write' },
     weighing: { action: 'weigh', label: 'Registrar pesada', needs: 'weight.write' },
   };
 
@@ -131,6 +132,7 @@ export function recordFor(
   const preset: Values = {
     task: t.id,
     ...(t.herdId ? { herd: t.herdId } : {}),
+    ...(t.kind === 'drone_check' && t.paddockId ? { paddock: t.paddockId } : {}),
     ...(category ? { category } : {}),
     ...(protocol ? { protocol: protocol.id, kind: protocol.kind } : {}),
   };

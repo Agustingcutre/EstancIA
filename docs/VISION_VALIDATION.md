@@ -1,6 +1,8 @@
 # EstancIA Vision: cómo se va a validar
 
-**Estado: no iniciado (fase 3). No hay modelo, métricas ni resultados.** Este documento fija las condiciones antes de escribir código.
+**Estado: hay misiones, video y conteo hecho por personas. No hay modelo, métricas ni resultados automáticos.** Este documento fija las condiciones para sumarlos.
+
+Cada conteo sobre el video guarda dónde y cuándo se marcó cada animal. Con permiso escrito de quien sea dueño del video, esas marcas pueden servir de referencia para probar un modelo.
 
 ## Reglas
 

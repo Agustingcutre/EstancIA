@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { addDays, addMonths, campaignAt, todayIn, type Snapshot } from '@estancia/domain';
 import { createApp } from '../src/app.ts';
@@ -886,6 +887,30 @@ if (me.organizations.some((o) => o.isDemo)) {
     currency: 'USD',
     capitalRate: '4',
   });
+  // Dos vuelos inventados. El video es un dibujo animado: no se ve ningún campo ni animal real.
+  const seen = (await call<{ snapshot: Snapshot }>('GET', `${o}/sync`)).snapshot;
+  const headsIn = (id: string) =>
+    seen.cattle.filter((c) => c.paddockId === id).reduce((n, c) => n + c.heads, 0);
+  const fly = async (paddockId: string, days: number, note: string) => {
+    const missionId = crypto.randomUUID();
+    const where = { farmId, paddockId, purpose: 'count' };
+    await send('mission.create', { missionId, ...where, flownOn: on(days), note });
+    return missionId;
+  };
+  const flown = await fly(low, 0, 'Vuelo de demostración');
+  await send('mission.count', { missionId: flown, heads: headsIn(low) - 2 });
+  const filmed = await fly(p7, 0, 'Video dibujado, de demostración');
+  if (config.FILES_DIR) {
+    const film = await readFile(new URL('../../../e2e/fixtures/vuelo-demo.mp4', import.meta.url));
+    const { videoId } = await call<{ videoId: string }>('POST', `${o}/missions/${filmed}/videos`, {
+      ...{ name: 'vuelo-demo.mp4', bytes: film.length, seconds: 10, width: 640, height: 360 },
+    });
+    await app.request(`/v1${o}/videos/${videoId}/parts/0`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${token}` },
+      body: new Uint8Array(film),
+    });
+  }
   // Papeles inventados: el propio PDF dice que es de demostración.
   const page = 'BT /F1 18 Tf 60 760 Td (Documento de demostracion, sin validez) Tj ET';
   const pdf = `%PDF-1.4

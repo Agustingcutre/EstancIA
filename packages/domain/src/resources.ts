@@ -1,6 +1,7 @@
 import { grainTestRowSchema, grainTripSchema } from './contracts.ts';
 import { economicsSchema } from './costs.ts';
 import { documentSchema } from './documents.ts';
+import { missionSchema } from './missions.ts';
 import { adjustmentSchema, minimumSchema } from './storage.ts';
 import { z } from 'zod';
 import { planningSettingsSchema, taskSchema } from './calendar.ts';
@@ -299,6 +300,7 @@ export const snapshotSchema = z.object({
   /** Costos y rentabilidad. Mismo alcance que las finanzas. */
   economics: economicsSchema.nullable(),
   documents: z.array(documentSchema),
+  missions: z.array(missionSchema),
   reproduction: z.array(reproStatusSchema),
   tasks: z.array(taskSchema),
   people: z.array(personSchema),

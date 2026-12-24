@@ -67,6 +67,7 @@ export const ctx: AssistantContext = {
   data: {
     farmId: FARM,
     documents: [],
+    missions: [],
     supplies: [],
     grains: [],
     reservations: [],

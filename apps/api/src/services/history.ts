@@ -19,6 +19,7 @@ import { syncRotation, undoPen } from './grazing.ts';
 import { activeFarm, headsIn, moveAnimals, standing } from './livestock.ts';
 import { checkSwapUndo, syncPlans } from './machinery.ts';
 import { wholeOrg } from './organization.ts';
+import { checkMissionUndo } from './missions.ts';
 import { checkQuoteUndo } from './quotes.ts';
 import { checkContractUndo } from './contracts.ts';
 import { checkSaleUndo } from './sales.ts';
@@ -88,6 +89,8 @@ const REVERSIBLE: readonly CommandType[] = [
   'asset.retire',
   'budget.set',
   'document.add',
+  'mission.create',
+  'mission.count',
 ];
 const SHOWN = [
   ...REVERSIBLE,
@@ -328,6 +331,7 @@ export async function reverseRecord(run: Run, p: Payload<'record.reverse'>): Pro
   await checkSaleUndo(ctx, event);
   await checkContractUndo(ctx, event);
   await checkQuoteUndo(ctx, event);
+  await checkMissionUndo(ctx, event);
 
   const { kind, cropId } = event.payload as { kind?: string; cropId?: string };
   if (event.type === 'work.record' && kind === 'sowing') {

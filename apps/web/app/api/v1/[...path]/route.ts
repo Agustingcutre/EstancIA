@@ -13,7 +13,10 @@ async function forward(request: Request) {
     const r = await fetch(`${API_URL}${pathname.replace(/^\/api/, '')}${search}`, {
       method: request.method,
       headers,
-      body: request.method === 'GET' ? null : await request.arrayBuffer(),
+      body:
+        request.method === 'GET' || request.method === 'DELETE'
+          ? null
+          : await request.arrayBuffer(),
       cache: 'no-store',
     });
     return new Response(r.body, {
@@ -27,4 +30,4 @@ async function forward(request: Request) {
     );
   }
 }
-export { forward as GET, forward as POST, forward as PUT };
+export { forward as GET, forward as POST, forward as PUT, forward as DELETE };

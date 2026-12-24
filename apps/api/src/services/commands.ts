@@ -15,6 +15,7 @@ import * as calendar from './calendar.ts';
 import * as chute from './chute.ts';
 import * as costs from './costs.ts';
 import { addDocument } from './documents.ts';
+import { countMission, createMission } from './missions.ts';
 import { deliverGrain, feedGrain } from './grain.ts';
 import * as farming from './farming.ts';
 import * as finance from './finance.ts';
@@ -49,6 +50,8 @@ const HANDLERS: Handlers = {
   'stock.reverse': stock.reverse,
   'vet.receive': stock.receiveVeterinary,
   'document.add': addDocument,
+  'mission.create': createMission,
+  'mission.count': countMission,
   'herd.create': livestock.createHerd,
   'cattle.enter': livestock.enter,
   'cattle.exit': livestock.exit,

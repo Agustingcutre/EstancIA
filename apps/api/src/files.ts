@@ -1,12 +1,20 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { DomainError, type FileType } from '@estancia/domain';
 import type { Config } from './config.ts';
 
 /** Depósito privado de archivos. Nadie llega a él sin pasar por la API. */
 export interface FileStore {
   readonly configured: boolean;
-  put(path: string, bytes: Uint8Array<ArrayBuffer>, type: FileType): Promise<void>;
+  /** Repetir una subida deja lo mismo en el mismo lugar. */
+  put(
+    path: string,
+    bytes: Uint8Array<ArrayBuffer>,
+    type: FileType | 'application/octet-stream',
+  ): Promise<void>;
+  /** Si ya no está, no falla. */
+  remove(path: string): Promise<void>;
   get(path: string): Promise<Uint8Array<ArrayBuffer>>;
 }
 const failed = () =>
@@ -19,8 +27,12 @@ function folder(root: string): FileStore {
     configured: true,
     async put(path, bytes) {
       await mkdir(dirname(at(path)), { recursive: true });
-      await writeFile(at(path), bytes, { flag: 'wx', mode: 0o600 });
+      // Un corte a mitad de camino no deja un archivo incompleto con el nombre bueno.
+      const draft = `${at(path)}.${randomUUID()}`;
+      await writeFile(draft, bytes, { flag: 'wx', mode: 0o600 });
+      await rename(draft, at(path));
     },
+    remove: (path) => rm(at(path), { force: true }),
     get: async (path) => {
       try {
         return new Uint8Array(await readFile(at(path)));
@@ -49,7 +61,14 @@ function supabase(url: string, key: string, bucket: string): FileStore {
   return {
     configured: true,
     async put(path, bytes, type) {
-      await call(path, { method: 'POST', headers: { 'content-type': type }, body: bytes });
+      await call(path, {
+        method: 'POST',
+        headers: { 'content-type': type, 'x-upsert': 'true' },
+        body: bytes,
+      });
+    },
+    async remove(path) {
+      await call(path, { method: 'DELETE' });
     },
     get: async (path) => new Uint8Array(await (await call(path, {})).arrayBuffer()),
   };
@@ -69,5 +88,5 @@ export function createFileStore(
         'Guardar archivos está pendiente de configurar en este servidor.',
       ),
     );
-  return { configured: false, put: missing, get: missing };
+  return { configured: false, put: missing, get: missing, remove: missing };
 }

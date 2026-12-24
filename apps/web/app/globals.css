@@ -968,6 +968,48 @@ dialog form,
   height: 100%;
   pointer-events: none;
 }
+/* El video entra entero: contar con la imagen cortada dejaría animales afuera. */
+.film {
+  border-radius: var(--radius-panel);
+  background: var(--sunken);
+  overflow: hidden;
+}
+.film .trace {
+  position: relative;
+  margin: 0 auto;
+  min-height: 160px;
+}
+.film video,
+.film svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.film video {
+  cursor: crosshair;
+}
+.film svg {
+  pointer-events: none;
+}
+.missions {
+  border-top: 1px solid var(--line);
+}
+.missions > li {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+  gap: 12px;
+}
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--brand);
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--brand);
+}
 .split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;

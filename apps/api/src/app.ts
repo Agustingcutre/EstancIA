@@ -29,7 +29,11 @@ import {
   inviteSchema,
   memberSchema,
   meSchema,
+  markSchema,
   movementSchema,
+  PART_BYTES,
+  videoProgressSchema,
+  videoStartSchema,
   notificationSchema,
   syncResponseSchema,
   updateMemberSchema,
@@ -43,6 +47,7 @@ import * as org from './services/organization.ts';
 import { listNotifications, markRead } from './services/calendar.ts';
 import { executeCommand } from './services/commands.ts';
 import { listEntries } from './services/costs.ts';
+import * as missions from './services/missions.ts';
 import { linkDocument, openDocument, uploadFile } from './services/documents.ts';
 import { buildReport } from './services/report.ts';
 import { createFileStore, type FileStore } from './files.ts';
@@ -53,7 +58,7 @@ import { listMovements } from './services/stock.ts';
 import { createTranscriber, MAX_AUDIO_BYTES, sniffAudio, type Transcriber } from './speech.ts';
 
 type Env = { Variables: { userId: string; requestId: string } };
-type Method = 'get' | 'post' | 'put';
+type Method = 'get' | 'post' | 'put' | 'delete';
 
 export interface AppDeps {
   config: Config;
@@ -85,6 +90,10 @@ function limiter(max: number, windowMs: number) {
 }
 
 const OPEN_FILE = '/v1/files/';
+const OPEN_VIDEO = '/v1/videos/';
+const KEYS = [OPEN_FILE, OPEN_VIDEO];
+/** Rutas que reciben un archivo: cada una pone su propio tope. */
+const BINARY = /\/assistant\/audio$|\/files$|\/videos\/[^/]+\/parts\/[^/]+$/;
 
 export function createApp({
   config,
@@ -98,6 +107,7 @@ export function createApp({
   const auth = createAuth(config);
   const assistantLimit = limiter(60, 60_000);
   const uploadLimit = limiter(60, 60_000);
+  const partLimit = limiter(600, 60_000);
   const fileSecret =
     config.FILES_SECRET ?? config.AUTH_DEV_SECRET ?? randomBytes(32).toString('hex');
 
@@ -113,13 +123,13 @@ export function createApp({
       requestId: c.get('requestId'),
       method: c.req.method,
       // El enlace a un papel es una llave por unos minutos: no queda escrito.
-      path: c.req.path.startsWith(OPEN_FILE) ? OPEN_FILE : c.req.path,
+      path: KEYS.find((k) => c.req.path.startsWith(k)) ?? c.req.path,
       status: c.res.status,
       ms: Math.round(performance.now() - start),
     });
   });
   app.use('*', async (c, next) =>
-    c.req.path.endsWith('/assistant/audio') || c.req.path.endsWith('/files')
+    BINARY.test(c.req.path)
       ? next()
       : bodyLimit({
           maxSize: 512 * 1024,
@@ -522,6 +532,82 @@ export function createApp({
     c.header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`);
     c.header('referrer-policy', 'no-referrer');
     return c.body(f.bytes);
+  });
+  route(
+    'post',
+    `${o}/missions/{missionId}/videos`,
+    {
+      summary: 'Empezar a subir un video de dron, o retomar el mismo archivo si quedó a medias',
+      body: videoStartSchema,
+      response: videoProgressSchema,
+    },
+    async (c, body) => {
+      if (!files.configured)
+        throw new DomainError(
+          'provider_not_configured',
+          'Guardar videos está pendiente de configurar en este servidor.',
+        );
+      return member(c, (ctx) => missions.startVideo(ctx, uuidParam(c, 'missionId'), body));
+    },
+  );
+  const who = (c: Context<Env>) => ({ userId: c.get('userId'), orgId: uuidParam(c, 'orgId') });
+  route(
+    'put',
+    `${o}/videos/{videoId}/parts/{part}`,
+    {
+      summary:
+        'Una parte del video (cuerpo binario de 8 MB, la última más corta). Repetir es seguro.',
+      response: videoProgressSchema,
+    },
+    async (c) => {
+      partLimit(c.get('userId'));
+      await member(c, async (ctx) => ctx.require('cattle.write'));
+      const bytes = await binary(c, PART_BYTES, 'La parte es más grande que lo permitido');
+      const n = c.req.param('part') ?? '';
+      const part = /^\d{1,4}$/.test(n) ? Number(n) : -1;
+      return missions.savePart(db, files, who(c), uuidParam(c, 'videoId'), part, bytes);
+    },
+  );
+  route(
+    'delete',
+    `${o}/videos/{videoId}`,
+    { summary: 'Borrar un video. El conteo queda.', response: okSchema },
+    (c) => missions.removeVideo(db, files, who(c), uuidParam(c, 'videoId')),
+  );
+  route(
+    'post',
+    `${o}/videos/{videoId}/link`,
+    {
+      summary: 'Enlace para ver un video durante unas horas',
+      response: z.object({ token: z.string(), expiresAt: z.string() }),
+    },
+    (c) => member(c, (ctx) => missions.linkVideo(ctx, fileSecret, uuidParam(c, 'videoId'))),
+  );
+  route(
+    'get',
+    `${o}/mission-counts/{countId}/marks`,
+    { summary: 'Animales marcados en un conteo', response: z.array(markSchema) },
+    (c) => member(c, (ctx) => missions.countMarks(ctx, uuidParam(c, 'countId'))),
+  );
+  app.get(`${OPEN_VIDEO}:token`, async (c) => {
+    const v = await missions.readVideo(
+      db,
+      files,
+      fileSecret,
+      c.req.param('token'),
+      c.req.header('range'),
+    );
+    c.header('accept-ranges', 'bytes');
+    c.header('referrer-policy', 'no-referrer');
+    if (v.invalid) {
+      c.header('content-range', `bytes */${v.size}`);
+      return c.body(null, 416);
+    }
+    c.header('content-type', v.type);
+    c.header('content-disposition', `inline; filename="${v.name}"`);
+    c.header('content-length', String(v.end - v.start + 1));
+    if (v.partial) c.header('content-range', `bytes ${v.start}-${v.end}/${v.size}`);
+    return c.body(v.stream, v.partial ? 206 : 200);
   });
   route(
     'post',

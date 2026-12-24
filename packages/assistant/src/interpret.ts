@@ -58,7 +58,6 @@ const FORAGE_WORD = /\b(rollos?|fardos?|bolson(es)?|forrajes?|alfalfa|heno|silaj
 const FARMED = new RegExp(`${WORKED.source}|\\b(hectareas?|siembra|sembrar|cultivos?|rindio)\\b`);
 
 const OTHER_TOPICS: readonly (readonly [RegExp, string])[] = [
-  [/\b(dron|drone|video)\b/, 'EstancIA Vision'],
   [/\b(soja|maiz|trigo|girasol|sorgo|cebada)\b/, 'el stock de granos'],
   [
     /\b(vacun\w*|carbunclo|aftosa|brucelosis|antiparasit\w*|ivermectina)\b/,

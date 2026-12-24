@@ -53,9 +53,9 @@ export class Client {
     });
     return { status: r.status, body: await r.json() };
   }
-  async upload(path: string, bytes: Uint8Array<ArrayBuffer>): Promise<Reply> {
+  async upload(path: string, bytes: Uint8Array<ArrayBuffer>, method = 'POST'): Promise<Reply> {
     const r = await this.#app.request(`/v1${path}`, {
-      method: 'POST',
+      method,
       headers: { authorization: `Bearer ${this.#token}` },
       body: bytes,
     });

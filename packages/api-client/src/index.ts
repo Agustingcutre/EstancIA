@@ -9,6 +9,9 @@ import {
   pendingSchema,
   reportSchema,
   uploadedFileSchema,
+  markSchema,
+  videoProgressSchema,
+  type VideoStart,
   taxBillSchema,
   memberSchema,
   meSchema,
@@ -132,6 +135,27 @@ export function createClient({
         `${org(orgId)}/documents/${id}/link`,
         z.object({ token: z.string(), expiresAt: z.string() }),
       ),
+    startVideo: (orgId: string, missionId: string, b: VideoStart) =>
+      call('POST', `${org(orgId)}/missions/${missionId}/videos`, videoProgressSchema, b),
+    videoPart: (orgId: string, videoId: string, part: number, bytes: Blob) =>
+      call(
+        'PUT',
+        `${org(orgId)}/videos/${videoId}/parts/${part}`,
+        videoProgressSchema,
+        undefined,
+        bytes,
+        300_000,
+      ),
+    removeVideo: (orgId: string, videoId: string) =>
+      call('DELETE', `${org(orgId)}/videos/${videoId}`, ok),
+    videoLink: (orgId: string, videoId: string) =>
+      call(
+        'POST',
+        `${org(orgId)}/videos/${videoId}/link`,
+        z.object({ token: z.string(), expiresAt: z.string() }),
+      ),
+    countMarks: (orgId: string, countId: string) =>
+      call('GET', `${org(orgId)}/mission-counts/${countId}/marks`, z.array(markSchema)),
     report: (orgId: string, farmId: string, q: { from: string; to: string; currency: Currency }) =>
       call('GET', `${org(orgId)}/farms/${farmId}/report?${new URLSearchParams(q)}`, reportSchema),
     pending: (orgId: string, accountId: string) =>

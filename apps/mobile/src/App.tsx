@@ -29,6 +29,7 @@ import {
 } from './fieldwork';
 import { CostsScreen, type CostView } from './costs';
 import { SalesScreen } from './sales';
+import { VisionScreen } from './vision';
 import { DocumentsScreen, ReportsScreen, type Period } from './documents';
 import { MoneyScreen, OrdersScreen } from './money';
 import { Form } from './Form';
@@ -183,6 +184,7 @@ const MODULES = [
   ['Manga', 'cattle.read'],
   ['Pastoreo y corrales', 'cattle.read'],
   ['Sanidad', 'cattle.read'],
+  ['EstancIA Vision', 'cattle.read'],
   ['Agricultura', 'crop.read'],
   ['Maquinaria', 'machine.read'],
   ['Lluvias', 'farm.read'],
@@ -358,6 +360,7 @@ function Main() {
     if (screen === 'Finanzas') return <MoneyScreen act={act} />;
     if (screen === 'Costos') return <CostsScreen act={act} view={costView} setView={setCostView} />;
     if (screen === 'Documentos') return <DocumentsScreen act={act} />;
+    if (screen === 'EstancIA Vision') return <VisionScreen act={act} />;
     if (screen === 'Reportes') return <ReportsScreen start={period} />;
     if (screen === 'Sanidad') return <Health act={act} onOpen={open} />;
     return <Today act={act} onOpen={open} onTalk={() => go('Asistente')} />;
@@ -381,9 +384,14 @@ function Main() {
           onGo={({ screen: to, from, to: end }) => {
             setPeriod(from && end ? { from, to: end } : null);
             go(
-              ({ documentos: 'Documentos', finanzas: 'Finanzas', reportes: 'Reportes' } as const)[
-                to
-              ],
+              (
+                {
+                  documentos: 'Documentos',
+                  finanzas: 'Finanzas',
+                  reportes: 'Reportes',
+                  vision: 'EstancIA Vision',
+                } as const
+              )[to],
             );
           }}
         />

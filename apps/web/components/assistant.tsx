@@ -29,7 +29,12 @@ const EXAMPLES = [
 const hrefOf = (orgId: string, { screen, from, to }: OpenScreen) =>
   `/o/${orgId}/${screen}${from && to ? `?${new URLSearchParams({ from, to })}` : ''}`;
 
-const OPEN = { documentos: 'Documentos', finanzas: 'Finanzas', reportes: 'el informe' } as const;
+const OPEN = {
+  documentos: 'Documentos',
+  finanzas: 'Finanzas',
+  reportes: 'el informe',
+  vision: 'EstancIA Vision',
+} as const;
 export function Assistant({ onClose, first }: { onClose: () => void; first?: string }) {
   const { orgId, farm, refresh } = useOrg();
   const [log, setLog] = useState<Entry[]>([]);

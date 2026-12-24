@@ -48,7 +48,12 @@ const EXAMPLES = [
 ];
 
 /** Interpreta en el teléfono, así funciona igual con y sin señal. El servidor valida al recibir. */
-const OPEN = { documentos: 'Documentos', finanzas: 'Finanzas', reportes: 'el informe' } as const;
+const OPEN = {
+  documentos: 'Documentos',
+  finanzas: 'Finanzas',
+  reportes: 'el informe',
+  vision: 'EstancIA Vision',
+} as const;
 export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
   const { view, farm, enqueue, api, saved } = useSession();
   const [log, setLog] = useState<Entry[]>([]);

@@ -21,6 +21,7 @@ const ctx: AssistantContext = {
   data: {
     farmId: id(9),
     documents: [],
+    missions: [],
     supplies: [],
     grains: [],
     reservations: [],

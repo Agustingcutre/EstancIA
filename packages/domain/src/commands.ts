@@ -119,6 +119,7 @@ import {
 } from './storage.ts';
 import { supplyConsumeSchema, supplyReceiveSchema } from './supplies.ts';
 import { documentAddSchema } from './documents.ts';
+import { missionCountSchema, missionCreateSchema } from './missions.ts';
 import type { Permission } from './permissions.ts';
 
 /** Decimales como texto: nunca pasan por coma flotante antes de llegar a la base. */
@@ -271,6 +272,8 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('asset.retire', assetRetireSchema),
   command('budget.set', budgetSetSchema),
   command('document.add', documentAddSchema),
+  command('mission.create', missionCreateSchema),
+  command('mission.count', missionCountSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
@@ -383,6 +386,8 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'asset.retire': 'finance.write',
   'budget.set': 'finance.write',
   'document.add': 'document.write',
+  'mission.create': 'cattle.write',
+  'mission.count': 'cattle.write',
 };
 
 export const commandEnvelopeSchema = z.strictObject({

@@ -876,3 +876,66 @@ test('contabilidad: subcuenta propia, factura con percepciones, asiento y mayor'
     'Ajuste de prueba',
   );
 });
+
+const FLIGHT = 'e2e/fixtures/vuelo-demo.mp4';
+test('misión de dron: se anota por voz, se sube el video, se cuenta encima y se compara', async ({
+  page,
+}) => {
+  await ranch(page);
+  await herd(page);
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  const say = async (what: string) => {
+    await box.getByLabel('Mensaje').fill(what);
+    await box.getByRole('button', { name: 'Enviar' }).click();
+  };
+  await say('Cargá el video de dron de la recorrida de esta mañana en el lote 5');
+  await expect(box.getByText(/todavía no subí ni analicé nada/)).toBeVisible();
+  await box.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(box.getByText(/Misión de dron: contar hacienda en Lote 5/).last()).toBeVisible();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+
+  await page.getByRole('link', { name: 'EstancIA Vision' }).click();
+  await expect(page.getByText(/conteo automático todavía no está/)).toBeVisible();
+  const pick = async (file: Parameters<ReturnType<Page['locator']>['setInputFiles']>[0]) => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: /^Subir video/ }).click();
+    await (await chooser).setFiles(file);
+  };
+  await pick({ name: 'falso.mp4', mimeType: 'video/mp4', buffer: Buffer.from('no soy un video') });
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('MP4 o MOV');
+  await page.getByRole('button', { name: 'Borrar falso.mp4' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Borrar video' }).click();
+  await expect(page.getByText('falso.mp4', { exact: false })).toHaveCount(0);
+  await pick(FLIGHT);
+  await page.getByRole('button', { name: 'Contar', exact: true }).click();
+
+  const video = page.locator('video');
+  await expect(page.getByText('0:00 de 0:10')).toBeVisible();
+  const tap = async (x: number, y: number) => {
+    const at = await video.boundingBox();
+    await page.mouse.click(at!.x + at!.width * x, at!.y + at!.height * y);
+  };
+  for (const [x, y] of [[0.2, 0.3], [0.5, 0.5], [0.8, 0.4]] as const) await tap(x, y); // prettier-ignore
+  await expect(page.locator('.film circle')).toHaveCount(3);
+  // La marca cae donde se tocó.
+  const mark = await page.locator('.film circle').nth(1).boundingBox();
+  const film = await video.boundingBox();
+  expect(Math.abs(mark!.x + mark!.width / 2 - (film!.x + film!.width / 2))).toBeLessThan(2);
+  expect(Math.abs(mark!.y + mark!.height / 2 - (film!.y + film!.height / 2))).toBeLessThan(2);
+  await page.getByRole('button', { name: '+5 s' }).click();
+  await expect(page.getByText('0:05 de 0:10')).toBeVisible();
+  await expect(page.locator('.film circle')).toHaveCount(0);
+  for (const x of [0.1, 0.3, 0.5, 0.7, 0.9, 0.6]) await tap(x, 0.6);
+  await page.getByRole('button', { name: 'Deshacer la última marca' }).click();
+  await page.getByRole('button', { name: 'Guardar conteo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar conteo' }).click();
+  await expect(page.getByText(/8 contadas y 10 en el stock ese día\. 2 menos/)).toBeVisible();
+  await page.getByRole('button', { name: 'Ver marcas' }).click();
+  await expect(page.locator('.film circle')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Volver a las misiones' }).click();
+
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  await say('¿Cuántas cabezas contó el dron hoy y qué diferencia hay con nuestro stock?');
+  await expect(box.getByText(/contó 8 cabezas mirando el video.*había 10/)).toBeVisible();
+});

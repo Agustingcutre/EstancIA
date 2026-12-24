@@ -86,7 +86,9 @@ export const standing = (
     | typeof t.asset.eventId
     | typeof t.assetRetirement.eventId
     | typeof t.budgetLine.eventId
-    | typeof t.document.eventId,
+    | typeof t.document.eventId
+    | typeof t.mission.eventId
+    | typeof t.missionCount.eventId,
 ) =>
   notExists(
     ctx.tx

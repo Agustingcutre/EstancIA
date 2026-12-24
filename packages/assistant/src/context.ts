@@ -34,7 +34,8 @@ type Collections =
   | 'grainTests'
   | 'finance'
   | 'economics'
-  | 'documents';
+  | 'documents'
+  | 'missions';
 /** Lo que el asistente conoce, ya recortado al campo elegido y a lo que el rol puede ver. */
 export type FarmData = Pick<Snapshot, Collections> & {
   farmId: string;
@@ -111,6 +112,7 @@ export function contextFrom(
       finance: s.finance,
       economics: s.economics,
       documents: local(s.documents),
+      missions: local(s.missions),
       protocols: s.protocols,
       reproduction: s.reproduction.filter((r) => herds.some((h) => h.id === r.herdId)),
       tasks: local(s.tasks),

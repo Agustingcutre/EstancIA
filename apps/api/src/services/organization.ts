@@ -1,4 +1,5 @@
 import { listDocuments } from './documents.ts';
+import { listMissions } from './missions.ts';
 import type { Outcome, Run } from './commands.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, gt, ne, notExists, sql, getTableColumns } from 'drizzle-orm';
@@ -384,6 +385,7 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     finance: costs && (await getFinance(ctx, costs)),
     economics: costs && (await getEconomics(ctx, costs)),
     documents: await listDocuments(ctx),
+    missions: seesCattle ? await listMissions(ctx) : [],
     reproduction: seesCattle ? await reproStatus(ctx) : [],
     tasks: seesTasks ? await listTasks(ctx) : [],
     people: seesTasks

@@ -201,7 +201,14 @@ La posición de un mes es el IVA de las ventas menos el de las compras, por fech
 | Pagos y cobros                                | Vencimiento de la factura. Se cumple al quedar saldada                                           |
 | Pesadas, dron, vencimientos administrativos   | Las agenda una persona, con repetición opcional                                                  |
 
-Los controles con dron se alimentarán solos cuando exista ese módulo.
+Registrar un vuelo cumple su control con dron y, si se repite, agenda el próximo.
+
+## Misiones de dron
+
+- **Misión:** un vuelo con fecha, lugar (potrero, rodeo o todo el campo) y objetivo. Tiene videos y conteos.
+- **Video:** viaja en partes de 8 MB, cada una con su huella. Queda listo cuando están todas. Borrarlo libera el espacio; el conteo queda.
+- **Conteo:** lo hace una persona, sobre el video (una marca por animal, con momento y posición) o en el terreno. Vale el último; anularlo devuelve el anterior.
+- **Diferencia:** contadas menos las cabezas que había en ese lugar al terminar el día del vuelo. Sale de los movimientos cada vez que se mira: no se guarda y nunca cambia el stock.
 
 ## Estados
 
