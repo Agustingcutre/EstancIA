@@ -6,7 +6,7 @@
 
 | Comprobación                                       | Resultado                                                        |
 | -------------------------------------------------- | ---------------------------------------------------------------- |
-| `pnpm test`                                        | 490 de 490, con PostgreSQL 16 y PostGIS 3.4                      |
+| `pnpm test`                                        | 493 de 493, con PostgreSQL 16 y PostGIS 3.4                      |
 | `pnpm test:e2e`                                    | 24 de 24 en Chromium: 15 de la web y 9 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                      |
 | Compilación de la app para la vista previa web     | Correcta                                                         |
@@ -19,6 +19,7 @@ No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supa
 - El reparto general le cargaba al cultivo una parte del alimento de la hacienda.
 - Pasar hacienda de un rodeo a otro, o cargarla al empezar, figuraba como ganancia o pérdida.
 - El capital en hacienda quedaba viejo si se había vendido todo.
+- El orden de los depósitos en Inventario podía cambiar entre una lectura y otra.
 - Los controles del simulador no tenían nombre para un lector de pantalla.
 
 No quedan fallas graves conocidas abiertas.
@@ -31,6 +32,8 @@ No quedan fallas graves conocidas abiertas.
 - **El costo por promedio ponderado está por confirmar con Agustín y su contador antes de usar datos reales** (decisión 23).
 - Finanzas no tiene notas de crédito, anticipos sin factura, cheques, conciliación bancaria, cierre de períodos ni plan de cuentas propio. Una factura se paga desde una cuenta de su misma moneda.
 - Un gasto cargado dos veces se avisa en Costos, pero no se descuenta solo.
+- El IVA del mes sale de las facturas: no cuenta saldos anteriores, retenciones ni percepciones, y no se presenta ante ARCA.
+- No hay pantalla para sumar una segunda empresa a la organización.
 - Los costos no se ajustan por inflación. Los precios de referencia y la cotización se cargan a mano.
 - Lo cosechado y no vendido no figura como ingreso. No hay rentabilidad por caravana, solo promedio por cabeza.
 - Reproducción y almacenamiento no tienen un origen automático: se asignan corrigiendo el tipo de costo.
@@ -53,6 +56,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-IVA por período (la parte impositiva del Anexo A que no necesita credenciales). Después, documentos y reportes.
+Documentos y reportes.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

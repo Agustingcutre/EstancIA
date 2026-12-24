@@ -7,6 +7,10 @@ import {
   owed,
   pendingOf,
   relativeDay,
+  monthName,
+  negate,
+  toCents,
+  vatPosition,
   type Bill,
 } from '@estancia/domain';
 import { useFarm, type Act } from './screens';
@@ -79,6 +83,8 @@ export function MoneyScreen({ act }: { act: Act }) {
   const due = finance.bills
     .filter((b) => !isPaid(b))
     .sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'));
+  const month = today.slice(0, 7);
+  const vat = vatPosition(finance.vat, month);
   const row = (b: Bill) => (
     <View key={b.id} style={[s.line, { gap: 6 }]}>
       <Text style={s.label}>{data.partners.find((p) => p.id === b.partnerId)?.name ?? ''}</Text>
@@ -127,6 +133,27 @@ export function MoneyScreen({ act }: { act: Act }) {
         <Heading>Por pagar y por cobrar</Heading>
         {due.length === 0 && <Text style={s.body}>No hay facturas pendientes.</Text>}
         {due.map(row)}
+      </View>
+      <View>
+        <Heading>{`IVA de ${monthName(month)}`}</Heading>
+        {vat.length === 0 && <Text style={s.body}>Sin facturas este mes.</Text>}
+        {vat.map((x) => {
+          const back = toCents(x.balance) < 0n;
+          return (
+            <View key={x.companyId + x.currency} style={[s.line, { gap: 4 }]}>
+              <Text style={s.label}>
+                {`${formatMoney(back ? negate(x.balance) : x.balance, x.currency)} ${back ? 'a favor' : 'a pagar'}`}
+              </Text>
+              <Text style={s.soft}>
+                {`${x.company}: ventas ${formatMoney(x.debit, x.currency)}, compras ${formatMoney(x.credit, x.currency)}`}
+              </Text>
+            </View>
+          );
+        })}
+        <Text style={s.soft}>
+          Según las facturas cargadas. No es la declaración: faltan saldos anteriores, retenciones y
+          percepciones.
+        </Text>
       </View>
       {write && data.partners.length > 0 && (
         <Button

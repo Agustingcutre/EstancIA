@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CATEGORIES } from './livestock.ts';
 import {
   addMoney,
+  negate,
   CURRENCIES,
   fromCents,
   moneySchema,
@@ -315,6 +316,19 @@ export const financeSchema = z.object({
       cropId: nullableId,
     }),
   ),
+  /** IVA de las facturas en pie, por la fecha del comprobante. Todas, no solo las que se listan. */
+  vat: z.array(
+    z.object({
+      month: z.string(),
+      companyId: uuid,
+      company: z.string(),
+      direction: z.enum(DIRECTIONS),
+      vatRate: z.string(),
+      currency,
+      net: z.string(),
+      vat: z.string(),
+    }),
+  ),
   rate: z.object({ on: z.string(), arsPerUsd: z.string(), source: z.string() }).nullable(),
   /** Ventas de hacienda que ya salieron y no tienen comprobante. */
   unbilled: z.array(
@@ -341,6 +355,21 @@ export const journalSchema = z.object({
   currency,
   amount: z.string(),
 });
+/** Renglón del listado de facturas de un mes, para el contador. */
+export const taxBillSchema = z.object({
+  issuedOn: z.string(),
+  direction: z.enum(DIRECTIONS),
+  number: z.string().nullable(),
+  partner: z.string(),
+  taxId: z.string().nullable(),
+  company: z.string(),
+  currency,
+  net: z.string(),
+  vat: z.string(),
+  other: z.string(),
+  total: z.string(),
+});
+export type TaxBill = z.infer<typeof taxBillSchema>;
 export type Partner = z.infer<typeof partnerSchema>;
 export type Order = z.infer<typeof orderSchema>;
 export type MoneyAccount = z.infer<typeof moneyAccountSchema>;
@@ -365,6 +394,42 @@ export function addCosts(...list: Cost[]): Cost {
     USD: sumMoney(list.map((c) => c.USD)),
     missing: list.reduce((n, c) => n + c.missing, 0),
   };
+}
+/**
+ * Posición de IVA de cada empresa y moneda: débito de las ventas menos crédito de las compras.
+ * No es la declaración jurada: faltan saldos anteriores, retenciones, percepciones y prorrateos.
+ */
+export function vatPosition(rows: readonly Finance['vat'][number][], from: string, to = from) {
+  const inside = rows.filter((r) => r.month >= from && r.month <= to);
+  return [...Map.groupBy(inside, (r) => `${r.companyId} ${r.currency}`).values()].map((list) => {
+    const of = (d: Direction) => sumMoney(list.filter((r) => r.direction === d).map((r) => r.vat));
+    const [debit, credit] = [of('sale'), of('purchase')];
+    return {
+      companyId: list[0]!.companyId,
+      company: list[0]!.company,
+      currency: list[0]!.currency,
+      debit,
+      credit,
+      balance: addMoney(debit, negate(credit)),
+      rows: DIRECTIONS.toReversed().flatMap((direction) =>
+        VAT_RATES.toReversed().flatMap((rate) => {
+          const same = list.filter(
+            (r) => r.direction === direction && Number(r.vatRate) === Number(rate),
+          );
+          return same.length === 0
+            ? []
+            : [
+                {
+                  direction,
+                  rate,
+                  net: sumMoney(same.map((r) => r.net)),
+                  vat: sumMoney(same.map((r) => r.vat)),
+                },
+              ];
+        }),
+      ),
+    };
+  });
 }
 export const pendingOf = (l: { quantity: string; received: string }) =>
   String(Math.max(0, Math.round((Number(l.quantity) - Number(l.received)) * 1000) / 1000));

@@ -116,6 +116,10 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 35. La alícuota de IVA la elige la persona; nunca viene puesta.
 36. EstancIA registra comprobantes. No emite facturas ante ARCA, no mueve dinero y no consulta bancos. El resultado del período no incluye el cambio de existencias, así que no se presenta como ganancia contable.
 
+### IVA
+
+La posición de un mes es el IVA de las ventas menos el de las compras, por fecha de factura, por empresa y por moneda. El redondeo es por renglón, igual que en cada factura. No es la declaración jurada: no cuenta saldos anteriores, retenciones, percepciones ni prorrateos, y un gasto sin factura no da crédito.
+
 ### Depósitos
 
 37. Un traslado saca de un depósito y suma en otro en un solo hecho; la base exige que cierre en cero. Se anula entero, y entre campos hace falta acceso a los dos.

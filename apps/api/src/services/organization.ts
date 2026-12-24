@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, desc, eq, gt, ne, notExists, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, ne, notExists, sql, getTableColumns } from 'drizzle-orm';
 import {
   can,
   canAssignRole,
@@ -247,7 +247,14 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     })),
     warehouses: await tx.select().from(t.warehouse).orderBy(asc(t.warehouse.name)),
     items: seesStock ? await tx.select().from(t.item).orderBy(asc(t.item.name)) : [],
-    stock: seesStock ? await tx.select().from(t.stockBalance) : [],
+    stock: seesStock
+      ? await tx
+          .select(getTableColumns(t.stockBalance))
+          .from(t.stockBalance)
+          .innerJoin(t.item, eq(t.item.id, t.stockBalance.itemId))
+          .innerJoin(t.warehouse, eq(t.warehouse.id, t.stockBalance.warehouseId))
+          .orderBy(asc(t.item.name), asc(t.warehouse.name), asc(t.stockBalance.batchId))
+      : [],
     batches: seesStock
       ? await tx.select().from(t.itemBatch).orderBy(asc(t.itemBatch.expiresOn))
       : [],
@@ -256,7 +263,15 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
       : [],
     herds: seesCattle ? await tx.select().from(t.herd).orderBy(asc(t.herd.name)) : [],
     cattle: seesCattle
-      ? await tx.select().from(t.cattleBalance).where(gt(t.cattleBalance.heads, 0))
+      ? await tx
+          .select()
+          .from(t.cattleBalance)
+          .where(gt(t.cattleBalance.heads, 0))
+          .orderBy(
+            asc(t.cattleBalance.herdId),
+            asc(t.cattleBalance.category),
+            asc(t.cattleBalance.paddockId),
+          )
       : [],
     animals: seesCattle
       ? await tx

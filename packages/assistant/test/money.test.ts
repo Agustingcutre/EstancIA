@@ -46,6 +46,22 @@ const finance: Finance = {
     result('2026-12', 'freight', '20000.00'),
     result('2026-12', 'cattle_sale', '4000000.00'),
   ],
+  vat: (
+    [
+      ['2026-12', 'sale', '10.5', '4000000.00', '420000.00'],
+      ['2026-12', 'purchase', '21', '100000.00', '21000.00'],
+      ['2026-11', 'purchase', '21', '70000.00', '14700.00'],
+    ] as const
+  ).map(([month, direction, vatRate, net, vat]) => ({
+    month,
+    direction,
+    vatRate,
+    net,
+    vat,
+    companyId: id(340),
+    company: 'Empresa Demo',
+    currency: 'ARS' as const,
+  })),
   rate: null,
   unbilled: [],
   itemCosts: [{ itemId: FUEL, currency: 'ARS', unitCost: '1250.5000', incomplete: true }],
@@ -276,6 +292,14 @@ describe('consultas de plata', () => {
   });
   it('un cultivo que no está cargado no se contesta con el total del campo', () => {
     expect(text('¿Cuánto ganamos con el girasol?')).toContain('Todavía no hay girasol');
+  });
+  it('IVA del mes: débito menos crédito, y dice que no es la declaración', () => {
+    const r = text('¿Cuánto IVA tenemos que pagar este mes?');
+    expect(r).toContain('débito $\u00a0420.000 por ventas, menos crédito $\u00a021.000');
+    expect(r).toContain('$\u00a0399.000 a pagar');
+    expect(r).toContain('No es la declaración');
+    expect(text('¿Cómo quedó el IVA en noviembre?')).toContain('$\u00a014.700 a favor');
+    expect(text('¿Cuánto IVA hay en octubre?')).toContain('No hay facturas cargadas');
   });
   it('no inventa la cotización', () => {
     expect(text('¿A cuánto está el dólar?')).toContain('no las consulto en línea');

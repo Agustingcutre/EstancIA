@@ -6,6 +6,7 @@ import {
   historySchema,
   costEntrySchema,
   journalSchema,
+  taxBillSchema,
   memberSchema,
   meSchema,
   movementSchema,
@@ -113,6 +114,8 @@ export function createClient({
     history: (orgId: string, farmId: string) =>
       call('GET', `${org(orgId)}/farms/${farmId}/history`, z.array(historySchema)),
     costs: (orgId: string) => call('GET', `${org(orgId)}/costs`, z.array(costEntrySchema)),
+    taxBills: (orgId: string, month: string) =>
+      call('GET', `${org(orgId)}/tax-bills/${month}`, z.array(taxBillSchema)),
     journal: (orgId: string) => call('GET', `${org(orgId)}/journal`, z.array(journalSchema)),
     notifications: (orgId: string) =>
       call('GET', `${org(orgId)}/notifications`, z.array(notificationSchema)),

@@ -28,6 +28,7 @@ import {
   type Entry,
   type Finance,
   type JournalLine,
+  type TaxBill,
   type Order,
   type Partner,
   type Payload,
@@ -896,6 +897,32 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
     .where(inArray(j.account, [...EXPENSES, ...INCOMES]))
     .groupBy(month, j.account, j.currency, j.farmId, j.herdId, j.cropId)
     .having(sql`sum(${j.amount}) <> 0`);
+  const issued = sql<string>`to_char(${t.bill.issuedOn}, 'YYYY-MM')`;
+  const vat = await tx
+    .select({
+      month: issued,
+      companyId: t.company.id,
+      company: t.company.name,
+      direction: t.bill.direction,
+      vatRate: t.billLine.vatRate,
+      currency: t.bill.currency,
+      net: sql<string>`sum(${t.billLine.net})::text`,
+      // El redondeo es por renglón, igual que el total de cada factura.
+      vat: sql<string>`sum(round(${t.billLine.net} * ${t.billLine.vatRate} / 100, 2))::text`,
+    })
+    .from(t.bill)
+    .innerJoin(t.billLine, eq(t.billLine.billId, t.bill.id))
+    .innerJoin(t.farm, eq(t.farm.id, t.bill.farmId))
+    .innerJoin(t.company, eq(t.company.id, t.farm.companyId))
+    .where(standing(ctx, t.bill.eventId))
+    .groupBy(
+      issued,
+      t.company.id,
+      t.company.name,
+      t.bill.direction,
+      t.billLine.vatRate,
+      t.bill.currency,
+    );
   const works = await tx.select().from(t.farmWork).where(standing(ctx, t.farmWork.eventId));
   const cropCosts = [...Map.groupBy(works, (w) => w.cropId)].map(([cropId, list]) => ({
     cropId,
@@ -927,6 +954,7 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
       ...r,
       amount: INCOMES.includes(r.account) ? negate(r.amount) : r.amount,
     })),
+    vat,
     rate: costs.rate,
     unbilled: await unbilledSales(ctx),
     itemCosts: costs.itemCosts,
@@ -948,6 +976,34 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
 }
 
 /** Libro diario, para mirarlo o llevárselo al contador. */
+/** Todas las facturas en pie de un mes, sin el tope de la pantalla de Finanzas. */
+export async function listTaxBills(ctx: TenantContext, month: string): Promise<TaxBill[]> {
+  ctx.require('finance.read');
+  wholeOrg(ctx);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+    throw new DomainError('validation', 'El mes va como 2026-12');
+  const b = t.bill;
+  return ctx.tx
+    .select({
+      issuedOn: b.issuedOn,
+      direction: b.direction,
+      number: b.number,
+      partner: t.partner.name,
+      taxId: t.partner.taxId,
+      company: t.company.name,
+      currency: b.currency,
+      net: b.net,
+      vat: b.vat,
+      other: b.other,
+      total: b.total,
+    })
+    .from(b)
+    .innerJoin(t.partner, eq(t.partner.id, b.partnerId))
+    .innerJoin(t.farm, eq(t.farm.id, b.farmId))
+    .innerJoin(t.company, eq(t.company.id, t.farm.companyId))
+    .where(and(standing(ctx, b.eventId), sql`to_char(${b.issuedOn}, 'YYYY-MM') = ${month}`))
+    .orderBy(asc(b.issuedOn), asc(b.createdAt));
+}
 export async function listJournal(ctx: TenantContext): Promise<JournalLine[]> {
   ctx.require('finance.read');
   wholeOrg(ctx);

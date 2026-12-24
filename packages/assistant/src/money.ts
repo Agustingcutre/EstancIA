@@ -19,7 +19,9 @@ import {
   pendingOf,
   relativeDay,
   sumMoney,
+  negate,
   toCents,
+  vatPosition,
   totalOwed,
   UNIT_LABELS,
   type Bill,
@@ -137,7 +139,7 @@ export function detectMoney(said: Said, ctx: AssistantContext): Tool | null {
     )
       return null;
     if (
-      /\b(deb(emos|o|en|e)|adeud\w*|deudas?|saldos?|gast(amos|e|o|os)|factur\w*|cobr(ar|amos|e)|plata|dinero|efectivo|margen|rentabilidad|gan(amos|ancias?)|resultado|dolar|cuesta|costo|costos|sale el (kilo|litro|rollo)|vendimos)\b/.test(
+      /\b(iva|deb(emos|o|en|e)|adeud\w*|deudas?|saldos?|gast(amos|e|o|os)|factur\w*|cobr(ar|amos|e)|plata|dinero|efectivo|margen|rentabilidad|gan(amos|ancias?)|resultado|dolar|cuesta|costo|costos|sale el (kilo|litro|rollo)|vendimos)\b/.test(
         plain,
       )
     )
@@ -866,6 +868,27 @@ function query(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
         ? `La última cotización cargada es ${formatMoney(f.rate.arsPerUsd, 'ARS')}, del ${formatDate(f.rate.on)}, según ${f.rate.source}. No consulto cotizaciones en línea.`
         : 'No hay ninguna cotización cargada, y no las consulto en línea. Decime por ejemplo "dólar a 1500 según Banco Nación".',
     );
+  if (/\biva\b/.test(asked)) {
+    const month = ctx.today.slice(0, 7);
+    const p = periodSaid(asked, ctx.today) ?? { from: month, to: month, name: 'este mes' };
+    const list = vatPosition(f.vat, p.from, p.to);
+    if (list.length === 0) return answer(`No hay facturas cargadas ${p.name}, así que no hay IVA.`);
+    const many = new Set(list.map((x) => x.companyId)).size > 1;
+    const said = list.map((x) => {
+      const m = (v: string) => formatMoney(v, x.currency);
+      const n = toCents(x.balance);
+      const end =
+        n > 0n
+          ? `da ${m(x.balance)} a pagar`
+          : n < 0n
+            ? `da ${m(negate(x.balance))} a favor`
+            : 'da cero';
+      return `${many ? `${x.company}: ` : ''}débito ${m(x.debit)} por ventas, menos crédito ${m(x.credit)} por compras, ${end}`;
+    });
+    return answer(
+      `IVA ${p.name}, según las facturas cargadas: ${said.join('. ')}. No es la declaración: no cuenta saldos anteriores, retenciones ni percepciones. Revisalo con tu contador.`,
+    );
+  }
   if (/\b(deb(emos|o|en|e)|adeud\w*|deudas?|(por|que) cobrar|(por|que) pagar)\b/.test(asked)) {
     const direction: Direction = /\b(nos (deben?|adeud\w*)|cobrar)\b/.test(asked)
       ? 'sale'

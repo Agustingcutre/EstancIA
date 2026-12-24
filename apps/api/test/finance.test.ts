@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addDays, sumMoney, type Role, type Snapshot } from '@estancia/domain';
+import { addDays, sumMoney, vatPosition, type Role, type Snapshot } from '@estancia/domain';
 import { owner, today, world, type Client, type World } from './helpers.ts';
 
 let w: World;
@@ -366,6 +366,70 @@ describe('costos', () => {
   });
 });
 
+describe('IVA por mes', () => {
+  const month = ago(3).slice(0, 7);
+  const position = async () => vatPosition((await money()).vat, month);
+  it('ventas menos compras por alícuota, y anular una factura la saca', async () => {
+    expect(await position()).toEqual([]);
+    await run('bill.record', bill());
+    await run(
+      'bill.record',
+      bill({
+        number: 'A-2',
+        lines: [
+          { account: 'fuel', net: '0.15', vatRate: '10.5' },
+          { account: 'fuel', net: '0.15', vatRate: '10.5' },
+          { account: 'taxes', net: '500', vatRate: '0' },
+        ],
+      }),
+    );
+    // Cada renglón redondea a $ 0,02: coincide con lo que dice la factura.
+    expect(await position()).toMatchObject([
+      { debit: '0.00', credit: '21000.04', balance: '-21000.04', currency: 'ARS' },
+    ]);
+    const billed = (await money()).bills.map((b) => b.vat);
+    expect(sumMoney(billed)).toBe('21000.04');
+    await run(
+      'bill.record',
+      bill({
+        direction: 'sale',
+        number: 'B-1',
+        lines: [{ account: 'cattle_sale', net: '1000000', vatRate: '10.5' }],
+      }),
+    );
+    const [p] = await position();
+    expect(p).toMatchObject({ debit: '105000.00', balance: '83999.96' });
+    expect(p!.rows.map((r) => [r.direction, r.rate, r.vat])).toEqual([
+      ['sale', '10.5', '105000.00'],
+      ['purchase', '21', '21000.00'],
+      ['purchase', '10.5', '0.04'],
+      ['purchase', '0', '0.00'],
+    ]);
+    expect(await undo('bill.record')).toBe('ok');
+    expect(await position()).toMatchObject([{ debit: '0.00' }]);
+  });
+  it('pesos y dólares van aparte, igual que cada empresa', async () => {
+    await run('bill.record', bill());
+    await run('bill.record', bill({ number: 'E-1', currency: 'USD' }));
+    // Todavía no hay pantalla para sumar una segunda empresa: se crea en la base.
+    const { rows } = await owner.query(
+      `insert into app.company (org_id, name)
+       select org_id, 'Otra empresa' from app.farm where id = $1 returning id`,
+      [w.farmId],
+    );
+    const companyId = rows[0].id as string;
+    const farmId = await make('farms', { companyId, name: 'Campo dos' });
+    await run('bill.record', bill({ number: 'A-7', farmId }));
+    const all = await position();
+    expect(all.map((x) => x.credit)).toEqual(['21000.00', '21000.00', '21000.00']);
+    expect(new Set(all.map((x) => x.companyId)).size).toBe(2);
+    const list = await w.boss.must('GET', `${w.base}/tax-bills/${month}`);
+    expect(list).toHaveLength(3);
+    expect(list[0]).toMatchObject({ partner: 'Agro del Sur', vat: '21000.00' });
+    expect((await w.boss.get(`${w.base}/tax-bills/diciembre`)).status).toBe(400);
+  });
+});
+
 describe('quién ve y quién toca', () => {
   const join = (role: Role, farmIds?: string[]): Promise<Client> => w.join(role, farmIds);
   it('el recorredor recibe pedidos sin ver precios ni finanzas', async () => {
@@ -378,6 +442,7 @@ describe('quién ve y quién toca', () => {
     expect(await code('purchase.receive', receive(line.id, '5'), rider)).toBe('ok');
     expect(await code('bill.record', bill({ number: 'A-9' }), rider)).toBe('forbidden');
     expect((await rider.get(`${w.base}/journal`)).status).toBe(403);
+    expect((await rider.get(`${w.base}/tax-bills/${today.slice(0, 7)}`)).status).toBe(403);
     expect(await undo('bill.record')).toBe('ok');
     const seen = JSON.stringify(await history(rider));
     expect(seen).toContain('Pedido a Agro del Sur');
@@ -414,6 +479,8 @@ describe('quién ve y quién toca', () => {
     expect((await see()).finance!.bills).toEqual([]);
     expect((await see()).partners).toEqual([]);
     expect((await w.boss.get(`${mine.base}/journal`)).status).not.toBe(200);
+    expect((await w.boss.get(`${mine.base}/tax-bills/${today.slice(0, 7)}`)).status).not.toBe(200);
+    expect((await see()).finance!.vat).toEqual([]);
     expect(await code('purchase.order', order({ farmId: other.farmId }))).toBe('not_found');
   });
   it('la base rechaza un asiento que no cierra', async () => {

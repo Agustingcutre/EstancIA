@@ -32,7 +32,7 @@ Orden en la web: proveedor contratado si está configurado, y si no el navegador
 - **Maquinaria:** altas, estado, lecturas, mantenimiento programado y hecho, consultas.
 - **Agricultura:** campañas, cultivos, labores planificadas y hechas, consultas.
 - **Pastoreo y corrales:** ocupación y descanso, días de pastoreo, entregas de alimento, abrir, cerrar y consultar encierres. La fórmula de una ración se carga en pantalla.
-- **Compras, ventas y finanzas:** agregar proveedores, pedir, recibir, cargar facturas, pagar, cobrar, registrar gastos, pasar entre cuentas y cargar la cotización; consultar deudas, saldos, gastos, costos y resultado. La factura de un pedido o de una salida de hacienda, y la recepción de un producto veterinario, se cargan en pantalla.
+- **Compras, ventas y finanzas:** agregar proveedores, pedir, recibir, cargar facturas, pagar, cobrar, registrar gastos, pasar entre cuentas y cargar la cotización; consultar deudas, saldos, gastos, IVA del mes, costos y resultado. La factura de un pedido o de una salida de hacienda, y la recepción de un producto veterinario, se cargan en pantalla.
 - **Costos y rentabilidad:** costo por kilo, cabeza, ternero, hectárea y tonelada; rodeo y actividad con mejor resultado; precio para un margen; qué aumentó; capital inmovilizado; desvíos, proyección y escenarios ("¿y si la hacienda baja 10 por ciento y el alimento sube 20?"). También carga precios de referencia, presupuesto, centros, repartos, bienes y supuestos de oportunidad, y corrige una imputación. Cada respuesta dice con qué cuenta se hizo y qué falta.
 - **Forraje e insumos:** entradas, salidas, saldo, traslados entre depósitos, recuentos, stock mínimo y qué falta reponer.
 

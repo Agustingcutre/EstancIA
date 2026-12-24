@@ -253,6 +253,10 @@ test('compras: pedido, recepción, factura, pago y libro diario', async ({ page 
   await form.getByRole('button', { name: 'Registrar pago' }).click();
   await expect(figure(page, 'Banco de prueba')).toHaveText('$ 1.685.000');
   await expect(page.getByText('No hay facturas pendientes')).toBeVisible();
+  await expect(page.getByRole('table', { name: /^IVA de/ })).toContainText(/A favor\$\s315\.000/);
+  const taxes = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar facturas del mes' }).click();
+  expect((await taxes).suggestedFilename()).toMatch(/^iva-\d{4}-\d\d\.csv$/);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Descargar libro diario' }).click();
   expect((await download).suggestedFilename()).toMatch(/^libro-diario-.*\.csv$/);

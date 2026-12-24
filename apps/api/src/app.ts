@@ -19,6 +19,7 @@ import {
   historySchema,
   costEntrySchema,
   journalSchema,
+  taxBillSchema,
   inviteSchema,
   memberSchema,
   meSchema,
@@ -36,7 +37,7 @@ import * as org from './services/organization.ts';
 import { listNotifications, markRead } from './services/calendar.ts';
 import { executeCommand } from './services/commands.ts';
 import { listEntries } from './services/costs.ts';
-import { listJournal } from './services/finance.ts';
+import { listJournal, listTaxBills } from './services/finance.ts';
 import { listHistory } from './services/history.ts';
 import { listMovements } from './services/stock.ts';
 import { createTranscriber, MAX_AUDIO_BYTES, sniffAudio, type Transcriber } from './speech.ts';
@@ -313,6 +314,12 @@ export function createApp({
   );
   route('get', `${o}/journal`, { summary: 'Libro diario', response: z.array(journalSchema) }, (c) =>
     member(c, listJournal),
+  );
+  route(
+    'get',
+    `${o}/tax-bills/{month}`,
+    { summary: 'Facturas de un mes con su IVA', response: z.array(taxBillSchema) },
+    (c) => member(c, (ctx) => listTaxBills(ctx, c.req.param('month') ?? '')),
   );
   route(
     'get',

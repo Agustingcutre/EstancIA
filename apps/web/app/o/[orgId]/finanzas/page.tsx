@@ -26,7 +26,9 @@ import {
 } from '@estancia/domain';
 import { useAct } from '@/components/actions';
 import { History } from '@/components/history';
+import { Vat } from '@/components/vat';
 import { api, messageOf } from '@/lib/api';
+import { downloadCsv } from '@/lib/csv';
 import { useOrg } from '@/lib/org';
 
 const both = (rows: readonly { currency: Currency; amount: string }[]) =>
@@ -57,7 +59,9 @@ export default function Money() {
   const today = todayIn(farm.timezone);
   const write = allowed('finance.write');
   const partner = (id: string) => data.partners.find((p) => p.id === id)?.name ?? '';
-  const months = [...new Set([today.slice(0, 7), ...finance.results.map((r) => r.month)])]
+  const months = [
+    ...new Set([today.slice(0, 7), ...[...finance.results, ...finance.vat].map((r) => r.month)]),
+  ]
     .sort()
     .reverse();
   const shown = month ?? months[0]!;
@@ -106,30 +110,20 @@ export default function Money() {
   const download = async () => {
     try {
       const journal = await api.journal(orgId);
-      // Una celda que empieza con =, +, - o @ se ejecutaría como fórmula al abrirla.
-      const cell = (v: string) => `"${(/^[=+\-@\t]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
       const amount = (v: string) => v.replace('.', ',');
-      const csv = [
-        'Fecha;Asiento;Cuenta;Nombre de la cuenta;Detalle;Moneda;Debe;Haber',
-        ...journal.map((l) =>
-          [
-            formatDate(l.occurredOn),
-            cell(l.summary),
-            LEDGER[l.account].number,
-            cell(LEDGER[l.account].name),
-            cell(l.detail ?? ''),
-            l.currency,
-            l.amount.startsWith('-') ? '' : amount(l.amount),
-            l.amount.startsWith('-') ? amount(l.amount.slice(1)) : '',
-          ].join(';'),
-        ),
-      ].join('\r\n');
-      const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `libro-diario-${today}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadCsv(`libro-diario-${today}.csv`, [
+        ['Fecha', 'Asiento', 'Cuenta', 'Nombre de la cuenta', 'Detalle', 'Moneda', 'Debe', 'Haber'],
+        ...journal.map((l) => [
+          formatDate(l.occurredOn),
+          l.summary,
+          LEDGER[l.account].number,
+          LEDGER[l.account].name,
+          l.detail ?? '',
+          l.currency,
+          l.amount.startsWith('-') ? '' : amount(l.amount),
+          l.amount.startsWith('-') ? amount(l.amount.slice(1)) : '',
+        ]),
+      ]);
       setProblem(null);
     } catch (e) {
       setProblem(messageOf(e));
@@ -269,6 +263,7 @@ export default function Money() {
           </p>
         </section>
       </div>
+      <Vat finance={finance} month={shown} />
       {crops.length > 0 && (
         <section className="stack">
           <h2>Costo por cultivo</h2>
