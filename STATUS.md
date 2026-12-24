@@ -1,13 +1,13 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, labores, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, labores, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 522 de 522, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 26 de 26 en Chromium: 16 de la web y 10 de la app en vista previa |
+| `pnpm test`                                        | 552 de 552, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 27 de 27 en Chromium: 17 de la web y 10 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
@@ -35,7 +35,10 @@ No quedan fallas graves conocidas abiertas.
 - El tacto por caravana en la manga no actualiza solo el resumen del rodeo: la pantalla ofrece registrarlo.
 - El cambio de horómetro no está contemplado y los costos de labores no se cargan por voz.
 - **El costo por promedio ponderado está por confirmar con Agustín y su contador antes de usar datos reales** (decisión 23).
-- Finanzas no tiene notas de crédito, anticipos sin factura, cheques, conciliación bancaria, cierre de períodos ni plan de cuentas propio. Una factura se paga desde una cuenta de su misma moneda.
+- Finanzas no tiene plan de cuentas propio ni importa el extracto del banco: se concilia a mano. Una factura se paga desde una cuenta de su misma moneda.
+- Una nota de crédito no saca mercadería del depósito: la devolución física de insumos no tiene todavía un registro propio.
+- Las retenciones y percepciones se cargan, no se calculan. Un anticipo con cheque se carga en pantalla, no por voz.
+- Cerrar un mes frena los asientos, no los registros productivos: un consumo cargado tarde todavía cambia el costo de ese mes.
 - Un gasto cargado dos veces se avisa en Costos, pero no se descuenta solo.
 - El IVA del mes sale de las facturas: no cuenta saldos anteriores, retenciones ni percepciones, y no se presenta ante ARCA.
 - No hay pantalla para sumar una segunda empresa a la organización.
@@ -62,6 +65,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Finanzas pendientes: notas de crédito, anticipos, cheques, conciliación y cierre de períodos.
+Aprobación de ajustes de stock por otra persona, tareas recurrentes y lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

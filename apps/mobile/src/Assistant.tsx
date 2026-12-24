@@ -48,6 +48,7 @@ const EXAMPLES = [
 ];
 
 /** Interpreta en el teléfono, así funciona igual con y sin señal. El servidor valida al recibir. */
+const OPEN = { documentos: 'Documentos', finanzas: 'Finanzas', reportes: 'el informe' } as const;
 export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
   const { view, farm, enqueue, api, saved } = useSession();
   const [log, setLog] = useState<Entry[]>([]);
@@ -281,10 +282,7 @@ export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
             )}
             {e.open && (
               <View style={s.row}>
-                <Button
-                  title={e.open.screen === 'documentos' ? 'Abrir Documentos' : 'Abrir el informe'}
-                  onPress={() => onGo(e.open!)}
-                />
+                <Button title={`Abrir ${OPEN[e.open.screen]}`} onPress={() => onGo(e.open!)} />
               </View>
             )}
             {e.reply?.kind === 'operation' && (

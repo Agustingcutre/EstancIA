@@ -1,8 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
-  addMoney,
-  balanced,
   billTotals,
   can,
   DomainError,
@@ -17,15 +15,12 @@ import {
   negate,
   owed,
   pendingOf,
-  sumMoney,
   toCents,
-  todayIn,
   valuate,
   type Bill,
   type Category,
   type Cost,
   type Currency,
-  type Entry,
   type Finance,
   type JournalLine,
   type TaxBill,
@@ -39,70 +34,30 @@ import * as t from '../schema.ts';
 import { addTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
 import { activeFarm, getHerd, notFuture, standing } from './livestock.ts';
+import {
+  closedThrough,
+  counts,
+  enoughCash,
+  getAccount,
+  getPartner,
+  openPeriod,
+  paidOn,
+  pastOnly,
+  post,
+  syncDue,
+} from './ledger.ts';
 import { wholeOrg } from './organization.ts';
 import { balance, ensureBatch, getItem, getWarehouse } from './stock.ts';
+import {
+  checkTreasuryUndo,
+  listCheques,
+  listCredits,
+  pendingCounts,
+  touchedBills,
+} from './treasury.ts';
 
-const OPEN = ['open', 'in_progress', 'blocked'] as const;
 export const seesFinance = (ctx: TenantContext) =>
   can(ctx.role, 'finance.read') && ctx.farmIds === null;
-
-async function getPartner(ctx: TenantContext, id: string) {
-  const [row] = await ctx.tx.select().from(t.partner).where(eq(t.partner.id, id));
-  if (!row) throw new DomainError('not_found', 'No encontré esa persona o empresa');
-  return row;
-}
-async function getAccount(ctx: TenantContext, id: string) {
-  const [row] = await ctx.tx
-    .select()
-    .from(t.moneyAccount)
-    .where(and(eq(t.moneyAccount.id, id), eq(t.moneyAccount.active, true)));
-  if (!row) throw new DomainError('not_found', 'No encontré esa cuenta');
-  return row;
-}
-/** Las cuentas no son de un campo: se usa el día más adelantado de los campos. */
-export async function today(ctx: TenantContext) {
-  const farms = await ctx.tx.select({ timezone: t.farm.timezone }).from(t.farm);
-  return (
-    farms
-      .map((f) => todayIn(f.timezone))
-      .sort()
-      .at(-1) ?? todayIn('UTC')
-  );
-}
-export async function pastOnly(ctx: TenantContext, on: string) {
-  if (on > (await today(ctx))) throw new DomainError('validation', 'La fecha no puede ser futura');
-}
-const balanceOf = async (ctx: TenantContext, accountId: string) =>
-  (
-    await ctx.tx
-      .select({ total: sql<string>`coalesce(sum(${t.journalLine.amount}), 0)::text` })
-      .from(t.journalLine)
-      .where(eq(t.journalLine.moneyAccountId, accountId))
-  )[0]!.total;
-/** De una caja no puede salir más efectivo del que hay. Un banco puede quedar en descubierto. */
-async function enoughCash(
-  ctx: TenantContext,
-  account: typeof t.moneyAccount.$inferSelect,
-  out: string,
-) {
-  if (account.kind !== 'cash') return;
-  const has = await balanceOf(ctx, account.id);
-  if (toCents(has) < toCents(out))
-    throw new DomainError(
-      'validation',
-      `En ${account.name} hay ${formatMoney(has, account.currency)}: no alcanza para ${formatMoney(out, account.currency)}`,
-      { available: has },
-    );
-}
-
-/** Única forma de escribir en el libro diario. */
-async function post(ctx: TenantContext, eventId: string, occurredOn: string, entries: Entry[]) {
-  const lines = entries.filter((e) => toCents(e.amount) !== 0n);
-  if (!balanced(lines)) throw new Error('El asiento no cierra en cero');
-  await ctx.tx
-    .insert(t.journalLine)
-    .values(lines.map((e) => ({ orgId: ctx.orgId, eventId, occurredOn, ...e })));
-}
 
 export async function createPartner(run: Run, p: Payload<'partner.create'>): Promise<Outcome> {
   const { ctx } = run;
@@ -140,6 +95,20 @@ export async function openAccount(run: Run, p: Payload<'account.open'>): Promise
     ]);
   return { refId: row!.id, balance: null, summary };
 }
+
+/** Lo que las notas de crédito en pie le sacaron a cada renglón de factura. */
+export const creditedLines = (ctx: TenantContext) =>
+  ctx.tx
+    .select({
+      lineId: t.creditNoteLine.billLineId,
+      net: sql<string>`sum(${t.creditNoteLine.net})`.as('credited_net'),
+      quantity: sql<string | null>`sum(${t.creditNoteLine.quantity})`.as('credited_quantity'),
+    })
+    .from(t.creditNoteLine)
+    .innerJoin(t.creditNote, eq(t.creditNote.id, t.creditNoteLine.noteId))
+    .where(standing(ctx, t.creditNote.eventId))
+    .groupBy(t.creditNoteLine.billLineId)
+    .as('credited');
 
 // ------------------------------------------------------------------------------------ Compras
 
@@ -215,14 +184,16 @@ export async function listOrders(ctx: TenantContext): Promise<Order[]> {
     .from(t.stockMovement)
     .where(isNotNull(t.stockMovement.orderLineId))
     .groupBy(t.stockMovement.orderLineId);
+  const back = creditedLines(ctx);
   const billed = seesFinance(ctx)
     ? await ctx.tx
         .select({
           id: t.billLine.orderLineId,
-          total: sql<string>`sum(${t.billLine.quantity})::text`,
+          total: sql<string>`sum(${t.billLine.quantity} - coalesce(${back.quantity}, 0))::text`,
         })
         .from(t.billLine)
         .innerJoin(t.bill, eq(t.bill.id, t.billLine.billId))
+        .leftJoin(back, eq(back.lineId, t.billLine.id))
         .where(and(isNotNull(t.billLine.orderLineId), standing(ctx, t.bill.eventId)))
         .groupBy(t.billLine.orderLineId)
     : [];
@@ -465,96 +436,6 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
   return { refId: row!.id, balance: null, summary };
 }
 
-const paidOn = async (ctx: TenantContext, billId: string) =>
-  sumMoney(
-    (
-      await ctx.tx
-        .select({ amount: t.payment.amount })
-        .from(t.payment)
-        .where(and(eq(t.payment.billId, billId), standing(ctx, t.payment.eventId)))
-    ).map((x) => x.amount),
-  );
-/** El vencimiento se cumple al saldar la factura, y vuelve si se anula un pago. */
-async function syncDue(ctx: TenantContext, billId: string, eventId: string, on: string) {
-  const [b] = await ctx.tx.select().from(t.bill).where(eq(t.bill.id, billId));
-  const settled = toCents(owed({ total: b!.total, paid: await paidOn(ctx, billId) })) <= 0n;
-  await ctx.tx
-    .update(t.task)
-    .set(
-      settled
-        ? { status: 'done', completedOn: on, statusReason: null, closedEventId: eventId }
-        : { status: 'open', completedOn: null, statusReason: null, closedEventId: null },
-    )
-    .where(
-      and(
-        eq(t.task.billId, billId),
-        settled ? inArray(t.task.status, [...OPEN]) : eq(t.task.status, 'done'),
-      ),
-    );
-}
-
-export async function recordPayment(run: Run, p: Payload<'payment.record'>): Promise<Outcome> {
-  const { ctx } = run;
-  wholeOrg(ctx);
-  const [b] = await ctx.tx
-    .select()
-    .from(t.bill)
-    .where(and(eq(t.bill.id, p.billId), standing(ctx, t.bill.eventId)));
-  if (!b) throw new DomainError('not_found', 'No encontré esa factura');
-  await pastOnly(ctx, p.occurredOn);
-  const partner = await getPartner(ctx, b.partnerId);
-  const account = await getAccount(ctx, p.accountId);
-  if (account.currency !== b.currency)
-    throw new DomainError(
-      'validation',
-      `La factura está en ${b.currency === 'ARS' ? 'pesos' : 'dólares'} y ${account.name} no. Elegí una cuenta en esa moneda, o pasá antes el dinero de una cuenta a otra.`,
-    );
-  const rest = owed({ total: b.total, paid: await paidOn(ctx, b.id) });
-  if (toCents(p.amount) > toCents(rest))
-    throw new DomainError(
-      'validation',
-      toCents(rest) === 0n
-        ? 'Esa factura ya está saldada'
-        : `De esa factura quedan ${formatMoney(rest, b.currency)}`,
-      { owed: rest },
-    );
-  const sale = b.direction === 'sale';
-  if (!sale) await enoughCash(ctx, account, p.amount);
-  const left = addMoney(rest, negate(p.amount));
-  const summary = `${sale ? `Cobro a ${partner.name}` : `Pago a ${partner.name}`}: ${formatMoney(p.amount, b.currency)} ${sale ? 'en' : 'desde'} ${account.name}, ${formatDate(p.occurredOn)}. ${toCents(left) === 0n ? 'Factura saldada' : `Quedan ${formatMoney(left, b.currency)}`}`;
-  const eventId = await run.record(b.farmId, summary);
-  const [row] = await ctx.tx
-    .insert(t.payment)
-    .values({
-      orgId: ctx.orgId,
-      billId: b.id,
-      accountId: account.id,
-      currency: b.currency,
-      amount: p.amount,
-      occurredOn: p.occurredOn,
-      note: p.note || null,
-      eventId,
-    })
-    .returning({ id: t.payment.id });
-  const common = { currency: b.currency, farmId: b.farmId };
-  await post(ctx, eventId, p.occurredOn, [
-    {
-      ...common,
-      account: 'cash',
-      amount: sale ? p.amount : negate(p.amount),
-      moneyAccountId: account.id,
-    },
-    {
-      ...common,
-      account: sale ? 'receivable' : 'payable',
-      amount: sale ? negate(p.amount) : p.amount,
-      partnerId: partner.id,
-    },
-  ]);
-  await syncDue(ctx, b.id, eventId, p.occurredOn);
-  return { refId: row!.id, balance: null, summary };
-}
-
 export async function recordExpense(run: Run, p: Payload<'expense.record'>): Promise<Outcome> {
   const { ctx } = run;
   wholeOrg(ctx);
@@ -647,9 +528,10 @@ export async function checkFinanceUndo(
     if (toCents(await paidOn(ctx, b!.id)) > 0n)
       throw new DomainError(
         'not_reversible',
-        'Esa factura tiene pagos registrados. Anulá primero los pagos.',
+        'Esa factura tiene pagos o notas de crédito. Anulá primero eso.',
       );
   }
+  await checkTreasuryUndo(ctx, event);
   if (event.type === 'account.open') {
     const [account] = await ctx.tx
       .select()
@@ -662,7 +544,12 @@ export async function checkFinanceUndo(
         and(eq(t.journalLine.moneyAccountId, account!.id), ne(t.journalLine.eventId, event.id)),
       )
       .limit(1);
-    if (other)
+    const [drawn] = await ctx.tx
+      .select({ id: t.cheque.id })
+      .from(t.cheque)
+      .where(eq(t.cheque.accountId, account!.id))
+      .limit(1);
+    if (other || drawn)
       throw new DomainError(
         'not_reversible',
         'Esa cuenta ya tiene movimientos: no se puede anular',
@@ -680,6 +567,7 @@ export async function undoFinance(
     .from(t.journalLine)
     .where(eq(t.journalLine.eventId, event.id));
   if (lines.length > 0) {
+    await openPeriod(ctx, lines[0]!.occurredOn);
     for (const l of lines)
       if (l.moneyAccountId && toCents(l.amount) > 0n)
         await enoughCash(ctx, await getAccount(ctx, l.moneyAccountId), l.amount);
@@ -696,10 +584,8 @@ export async function undoFinance(
       .update(t.moneyAccount)
       .set({ active: false })
       .where(eq(t.moneyAccount.eventId, event.id));
-  if (event.type === 'payment.record') {
-    const { billId, occurredOn } = event.payload as Payload<'payment.record'>;
-    await syncDue(ctx, billId, reversalEventId, occurredOn);
-  }
+  for (const billId of await touchedBills(ctx, event))
+    await syncDue(ctx, billId, reversalEventId, lines[0]!.occurredOn);
 }
 
 // ----------------------------------------------------------------------------------- Consultas
@@ -711,7 +597,13 @@ async function unbilledSales(ctx: TenantContext): Promise<Finance['unbilled']> {
   const billed = ctx.tx
     .select({ id: sql<string>`${t.bill.exitEventId}`.as('exit_id') })
     .from(t.bill)
-    .where(and(isNotNull(t.bill.exitEventId), standing(ctx, t.bill.eventId)));
+    .where(
+      and(
+        isNotNull(t.bill.exitEventId),
+        standing(ctx, t.bill.eventId),
+        sql`not app.fully_credited(${t.bill.id})`,
+      ),
+    );
   const rows = await ctx.tx
     .select()
     .from(t.cattleMovement)
@@ -766,16 +658,21 @@ export async function stockCosts(ctx: TenantContext) {
       ),
     )
     .orderBy(asc(t.stockMovement.createdAt));
+  const back = creditedLines(ctx);
+  const left = sql`sum(${t.billLine.quantity} - coalesce(${back.quantity}, 0))`;
   const billed = await ctx.tx
     .select({
       id: t.billLine.orderLineId,
       currency: t.bill.currency,
-      price: sql<string>`(sum(${t.billLine.net}) / sum(${t.billLine.quantity}))::text`,
+      // Con lo que bajaron las notas de crédito.
+      price: sql<string>`(sum(${t.billLine.net} - coalesce(${back.net}, 0)) / ${left})::text`,
     })
     .from(t.billLine)
     .innerJoin(t.bill, eq(t.bill.id, t.billLine.billId))
+    .leftJoin(back, eq(back.lineId, t.billLine.id))
     .where(and(isNotNull(t.billLine.orderLineId), standing(ctx, t.bill.eventId)))
-    .groupBy(t.billLine.orderLineId, t.bill.currency);
+    .groupBy(t.billLine.orderLineId, t.bill.currency)
+    .having(sql`${left} > 0`);
   const rates = await ctx.tx
     .select()
     .from(t.fxRate)
@@ -850,7 +747,7 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
   const payments = await tx
     .select({ id: t.payment.billId, total: sql<string>`sum(${t.payment.amount})::text` })
     .from(t.payment)
-    .where(standing(ctx, t.payment.eventId))
+    .where(and(isNotNull(t.payment.billId), counts(ctx, t.payment)))
     .groupBy(t.payment.billId);
   const paid = new Map(payments.map((p) => [p.id, p.total]));
   const rows = await tx
@@ -876,10 +773,20 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
           )
           .orderBy(asc(t.billLine.seq))
       : [];
+  const back = new Map((await tx.select().from(creditedLines(ctx))).map((x) => [x.lineId, x.net]));
+  const notes = await tx
+    .select({ id: t.creditNote.billId, total: sql<string>`sum(${t.creditNote.total})::text` })
+    .from(t.creditNote)
+    .where(standing(ctx, t.creditNote.eventId))
+    .groupBy(t.creditNote.billId);
+  const credited = new Map(notes.map((n) => [n.id, n.total]));
   const bills: Bill[] = shown.map((b) => ({
     ...b,
     paid: paid.get(b.id) ?? '0.00',
-    lines: lines.filter((l) => l.billId === b.id),
+    credited: credited.get(b.id) ?? '0.00',
+    lines: lines
+      .filter((l) => l.billId === b.id)
+      .map((l) => ({ ...l, credited: back.get(l.id) ?? '0.00' })),
   }));
   const j = t.journalLine;
   const month = sql<string>`to_char(${j.occurredOn}, 'YYYY-MM')`;
@@ -923,6 +830,41 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
       t.billLine.vatRate,
       t.bill.currency,
     );
+  // Las notas de crédito restan en el mes en que se emitieron.
+  const noted = sql<string>`to_char(${t.creditNote.issuedOn}, 'YYYY-MM')`;
+  const vatBack = await tx
+    .select({
+      month: noted,
+      companyId: t.company.id,
+      company: t.company.name,
+      direction: t.bill.direction,
+      vatRate: t.billLine.vatRate,
+      currency: t.bill.currency,
+      net: sql<string>`(-sum(${t.creditNoteLine.net}))::text`,
+      vat: sql<string>`(-sum(round(${t.creditNoteLine.net} * ${t.billLine.vatRate} / 100, 2)))::text`,
+    })
+    .from(t.creditNote)
+    .innerJoin(t.creditNoteLine, eq(t.creditNoteLine.noteId, t.creditNote.id))
+    .innerJoin(t.billLine, eq(t.billLine.id, t.creditNoteLine.billLineId))
+    .innerJoin(t.bill, eq(t.bill.id, t.creditNote.billId))
+    .innerJoin(t.farm, eq(t.farm.id, t.bill.farmId))
+    .innerJoin(t.company, eq(t.company.id, t.farm.companyId))
+    .where(standing(ctx, t.creditNote.eventId))
+    .groupBy(
+      noted,
+      t.company.id,
+      t.company.name,
+      t.bill.direction,
+      t.billLine.vatRate,
+      t.bill.currency,
+    );
+  const due = await tx
+    .select({ currency: j.currency, amount: sql<string>`(-sum(${j.amount}))::text` })
+    .from(j)
+    .where(eq(j.account, 'withheld_due'))
+    .groupBy(j.currency)
+    .having(sql`sum(${j.amount}) <> 0`);
+  const pending = await pendingCounts(ctx);
   const works = await tx.select().from(t.farmWork).where(standing(ctx, t.farmWork.eventId));
   const cropCosts = [...Map.groupBy(works, (w) => w.cropId)].map(([cropId, list]) => ({
     cropId,
@@ -948,13 +890,19 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
     accounts: accounts.map((a) => ({
       ...a,
       balance: balances.find((b) => b.id === a.id)?.total ?? '0.00',
+      reconciledOn: pending.get(a.id)?.until ?? null,
+      pending: pending.get(a.id)?.count ?? 0,
     })),
     bills,
+    credits: await listCredits(ctx),
+    cheques: await listCheques(ctx),
+    withheldDue: due,
+    closedThrough: (await closedThrough(ctx))?.slice(0, 7) ?? null,
     results: results.map((r) => ({
       ...r,
       amount: INCOMES.includes(r.account) ? negate(r.amount) : r.amount,
     })),
-    vat,
+    vat: [...vat, ...vatBack],
     rate: costs.rate,
     unbilled: await unbilledSales(ctx),
     itemCosts: costs.itemCosts,
@@ -975,23 +923,26 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
   };
 }
 
-/** Libro diario, para mirarlo o llevárselo al contador. */
-/** Todas las facturas en pie de un mes, sin el tope de la pantalla de Finanzas. */
+/** Todas las facturas y notas de crédito en pie de un mes, sin el tope de la pantalla de Finanzas. */
 export async function listTaxBills(ctx: TenantContext, month: string): Promise<TaxBill[]> {
   ctx.require('finance.read');
   wholeOrg(ctx);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
     throw new DomainError('validation', 'El mes va como 2026-12');
-  const b = t.bill;
-  return ctx.tx
+  const [b, n] = [t.bill, t.creditNote];
+  const who = {
+    direction: b.direction,
+    partner: t.partner.name,
+    taxId: t.partner.taxId,
+    company: t.company.name,
+    currency: b.currency,
+  };
+  const bills = await ctx.tx
     .select({
+      ...who,
+      kind: sql<'bill'>`'bill'`,
       issuedOn: b.issuedOn,
-      direction: b.direction,
       number: b.number,
-      partner: t.partner.name,
-      taxId: t.partner.taxId,
-      company: t.company.name,
-      currency: b.currency,
       net: b.net,
       vat: b.vat,
       other: b.other,
@@ -1003,7 +954,27 @@ export async function listTaxBills(ctx: TenantContext, month: string): Promise<T
     .innerJoin(t.company, eq(t.company.id, t.farm.companyId))
     .where(and(standing(ctx, b.eventId), sql`to_char(${b.issuedOn}, 'YYYY-MM') = ${month}`))
     .orderBy(asc(b.issuedOn), asc(b.createdAt));
+  const notes = await ctx.tx
+    .select({
+      ...who,
+      kind: sql<'credit'>`'credit'`,
+      issuedOn: n.issuedOn,
+      number: n.number,
+      net: sql<string>`(-${n.net})::text`,
+      vat: sql<string>`(-${n.vat})::text`,
+      other: sql<string>`(-${n.other})::text`,
+      total: sql<string>`(-${n.total})::text`,
+    })
+    .from(n)
+    .innerJoin(b, eq(b.id, n.billId))
+    .innerJoin(t.partner, eq(t.partner.id, b.partnerId))
+    .innerJoin(t.farm, eq(t.farm.id, b.farmId))
+    .innerJoin(t.company, eq(t.company.id, t.farm.companyId))
+    .where(and(standing(ctx, n.eventId), sql`to_char(${n.issuedOn}, 'YYYY-MM') = ${month}`))
+    .orderBy(asc(n.issuedOn), asc(n.createdAt));
+  return [...bills, ...notes].sort((x, y) => x.issuedOn.localeCompare(y.issuedOn));
 }
+/** Libro diario, para mirarlo o llevárselo al contador. */
 export async function listJournal(ctx: TenantContext): Promise<JournalLine[]> {
   ctx.require('finance.read');
   wholeOrg(ctx);

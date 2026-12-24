@@ -377,7 +377,11 @@ function Main() {
           key={farm?.id}
           onGo={({ screen: to, from, to: end }) => {
             setPeriod(from && end ? { from, to: end } : null);
-            go(to === 'documentos' ? 'Documentos' : 'Reportes');
+            go(
+              ({ documentos: 'Documentos', finanzas: 'Finanzas', reportes: 'Reportes' } as const)[
+                to
+              ],
+            );
           }}
         />
       ) : (

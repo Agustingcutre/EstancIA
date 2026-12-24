@@ -60,6 +60,7 @@ import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
 import { detectStorage, STORAGE_TOOLS } from './storage.ts';
 import { contentTokens, digitize, normalize } from './text.ts';
+import { detectTreasury, TREASURY_TOOLS } from './treasury.ts';
 
 /** Decide qué herramienta corresponde. Null: no es de hacienda ni de calendario. */
 function detect(plain: string, raw: string): Tool | null {
@@ -155,6 +156,7 @@ export function interpretTool(
     detectDocuments(new Said(raw, plain, ctx)) ??
     detectCosts(new Said(raw, plain, ctx), ctx) ??
     detectStorage(new Said(raw, plain, ctx), ctx) ??
+    detectTreasury(new Said(raw, plain, ctx), ctx) ??
     detectMoney(new Said(raw, plain, ctx), ctx) ??
     detectPens(new Said(raw, plain, ctx), ctx) ??
     detectField(new Said(raw, plain, ctx), ctx) ??
@@ -165,9 +167,19 @@ export function interpretTool(
   if (open?.asking && fresh && plain.split(' ').length <= 3) intent = open.intent as Tool;
   // Con una opción elegida tal cual, el texto puede parecer otra orden.
   if (
-    ['reason', 'task', 'protocol', 'line', 'bill', 'concept', 'vat', 'account'].includes(
-      open?.asking ?? '',
-    ) ||
+    [
+      'reason',
+      'task',
+      'protocol',
+      'line',
+      'bill',
+      'concept',
+      'vat',
+      'account',
+      'tax',
+      'cheque',
+      'due',
+    ].includes(open?.asking ?? '') ||
     (open &&
       open.intent in COST_TOOLS &&
       ['entry', 'target', 'asset', 'source', 'name', 'activity', 'month'].includes(
@@ -1279,6 +1291,7 @@ const TOOLS_BY_INTENT: Record<
   ...FIELD_TOOLS,
   ...PEN_TOOLS,
   ...MONEY_TOOLS,
+  ...TREASURY_TOOLS,
   ...COST_TOOLS,
   ...STORAGE_TOOLS,
   ...DOCUMENT_TOOLS,

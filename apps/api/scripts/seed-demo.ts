@@ -468,6 +468,30 @@ if (me.organizations.some((o) => o.isDemo)) {
     amount: '12000000',
     occurredOn: on(-2),
   });
+  // Lo que falta de la venta entra con un cheque; al proveedor se le paga con uno propio.
+  await send('payment.record', {
+    billId: sale,
+    cheque: { number: '30012', bank: 'Banco ficticio', dueOn: on(0) },
+    amount: '8000000',
+    occurredOn: on(-1),
+  });
+  await send('payment.record', {
+    billId: freight,
+    accountId: bank,
+    cheque: { number: '1001', dueOn: on(6) },
+    amount: '200000',
+    withholdings: [{ tax: 'income', amount: '6000' }],
+    occurredOn: on(-1),
+  });
+  await send('credit.advance', {
+    farmId,
+    direction: 'purchase',
+    partnerId: supplier,
+    currency: 'ARS',
+    accountId: bank,
+    amount: '500000',
+    occurredOn: on(-1),
+  });
   for (const [category, amount, description, days] of [
     ['machinery', '85000', 'Correas y filtros', -4],
     ['labor', '120000', 'Jornales de alambrado', -2],

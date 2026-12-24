@@ -11,12 +11,10 @@ import {
   formatMoney,
   formatQuantity,
   INCOMES,
-  isPaid,
   ITEM_KIND_LABELS,
   LEDGER,
   lineTotal,
   moneySchema,
-  owed,
   pendingOf,
   todayIn,
   UNIT_LABELS,
@@ -472,62 +470,6 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
             ...(v.other ? { otherTaxes: decimal(v.other) } : {}),
             lines: billLines({ ...v, direction: sale ? 'sale' : 'purchase' }),
             ...(sale && v.exit ? { exitEventId: v.exit } : {}),
-            ...note(v),
-          },
-        }),
-      };
-    },
-    payment: (preset: Values) => {
-      const sale = preset.direction === 'sale';
-      const open = (finance?.bills ?? []).filter(
-        (b) => b.direction === (sale ? 'sale' : 'purchase') && !isPaid(b),
-      );
-      return {
-        title: sale ? 'Registrar un cobro' : 'Registrar un pago',
-        submit: sale ? 'Registrar cobro' : 'Registrar pago',
-        more: 'Agregar una nota',
-        intro: 'Queda anotado. EstancIA no mueve dinero de ninguna cuenta real.',
-        initial: { date: today },
-        fields: (v) => {
-          const b = open.find((x) => x.id === v.bill) ?? open[0];
-          return [
-            {
-              name: 'bill',
-              label: 'Factura',
-              type: 'select',
-              options: open.map((x) => ({
-                value: x.id,
-                label: `${partnerName(x.partnerId)}${x.number ? `, ${x.number}` : ''}, del ${formatDate(x.issuedOn)}`,
-              })),
-            },
-            {
-              name: 'amount',
-              label: 'Importe',
-              type: 'decimal',
-              half: true,
-              hint: b && `Quedan ${formatMoney(owed(b), b.currency)}`,
-            },
-            DATE,
-            {
-              name: 'account',
-              label: sale ? 'Entra en' : 'Sale de',
-              type: 'select',
-              options: accountOptions(b?.currency),
-              hint:
-                b && accountOptions(b.currency).length === 0
-                  ? `No hay una cuenta en ${CURRENCY_LABELS[b.currency].toLowerCase()}: agregala primero`
-                  : undefined,
-            },
-            NOTE,
-          ];
-        },
-        build: (v) => ({
-          type: 'payment.record',
-          payload: {
-            billId: v.bill,
-            accountId: v.account,
-            amount: decimal(v.amount),
-            occurredOn: v.date,
             ...note(v),
           },
         }),

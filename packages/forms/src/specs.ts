@@ -21,6 +21,7 @@ import { fieldSpecs } from './field.ts';
 import { documentSpecs } from './documents.ts';
 import { costSpecs } from './costs.ts';
 import { moneySpecs } from './money.ts';
+import { treasurySpecs } from './treasury.ts';
 import { storageSpecs } from './storage.ts';
 import { penSpecs } from './pens.ts';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
@@ -161,6 +162,7 @@ export function specs({
     ...fieldSpecs({ data, farm, newId }),
     ...penSpecs({ data, farm }),
     ...moneySpecs({ data, farm }),
+    ...treasurySpecs({ data, farm }),
     ...costSpecs({ data, farm }),
     ...storageSpecs({ data, farm }),
     ...documentSpecs(data, farm, today),

@@ -62,62 +62,68 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 
 ## Fases 4 y 5: compras, ventas y finanzas
 
-| Requisito                                     | Entidad       | Comando o herramienta de voz                                    | Pantalla              | Prueba                                                  | Estado                                        |
-| --------------------------------------------- | ------------- | --------------------------------------------------------------- | --------------------- | ------------------------------------------------------- | --------------------------------------------- |
-| Proveedores y compradores                     | Partner       | `partner.create`                                                | Compras y ventas      | `finance.test.ts`, `campo.spec.ts`                      | probado                                       |
-| Pedido, recepción parcial y cierre            | PurchaseOrder | `purchase.*`                                                    | Compras y ventas, app | `finance.test.ts`, `money.test.ts`, `campo.spec.ts`     | probado                                       |
-| Facturas de compra y venta                    | Bill          | `bill.record`                                                   | Compras y ventas      | `finance.test.ts`, `money.test.ts`, `campo.spec.ts`     | probado                                       |
-| Pagos, cobros y vencimientos en el calendario | Payment, Task | `payment.record`, consulta                                      | Finanzas, Calendario  | `finance.test.ts`, `campo.spec.ts`, `app-movil.spec.ts` | probado                                       |
-| Cajas, bancos, gastos y pases                 | Account       | `account.open` (formulario), `expense.record`, `money.transfer` | Finanzas              | `finance.test.ts`, `app-movil.spec.ts`                  | probado                                       |
-| Libro diario por partida doble                | JournalEntry  | `journal`                                                       | Finanzas, CSV         | `finance.test.ts`, `campo.spec.ts`                      | probado                                       |
-| Costo por cultivo, encierre e insumo          | derivado      | consulta                                                        | Finanzas              | `finance.test.ts`                                       | probado; método por confirmar con el contador |
-| Cotización del dólar                          | FxRate        | `fx.record`                                                     | Finanzas              | `finance.test.ts`                                       | probado, manual                               |
+| Requisito                                     | Entidad            | Comando o herramienta de voz                                    | Pantalla              | Prueba                                                   | Estado                                        |
+| --------------------------------------------- | ------------------ | --------------------------------------------------------------- | --------------------- | -------------------------------------------------------- | --------------------------------------------- |
+| Proveedores y compradores                     | Partner            | `partner.create`                                                | Compras y ventas      | `finance.test.ts`, `campo.spec.ts`                       | probado                                       |
+| Pedido, recepción parcial y cierre            | PurchaseOrder      | `purchase.*`                                                    | Compras y ventas, app | `finance.test.ts`, `money.test.ts`, `campo.spec.ts`      | probado                                       |
+| Facturas de compra y venta                    | Bill               | `bill.record`                                                   | Compras y ventas      | `finance.test.ts`, `money.test.ts`, `campo.spec.ts`      | probado                                       |
+| Pagos, cobros y vencimientos en el calendario | Payment, Task      | `payment.record`, consulta                                      | Finanzas, Calendario  | `finance.test.ts`, `campo.spec.ts`, `app-movil.spec.ts`  | probado                                       |
+| Cajas, bancos, gastos y pases                 | Account            | `account.open` (formulario), `expense.record`, `money.transfer` | Finanzas              | `finance.test.ts`, `app-movil.spec.ts`                   | probado                                       |
+| Libro diario por partida doble                | JournalEntry       | `journal`                                                       | Finanzas, CSV         | `finance.test.ts`, `campo.spec.ts`                       | probado                                       |
+| Costo por cultivo, encierre e insumo          | derivado           | consulta                                                        | Finanzas              | `finance.test.ts`                                        | probado; método por confirmar con el contador |
+| Cotización del dólar                          | FxRate             | `fx.record`                                                     | Finanzas              | `finance.test.ts`                                        | probado, manual                               |
+| Notas de crédito                              | CreditNote         | `bill.credit`                                                   | Compras y ventas      | `treasury.test.ts`, `campo.spec.ts`                      | probado                                       |
+| Anticipos y saldos a favor                    | PartnerCredit      | `credit.advance`, `credit.refund`, `payment.record`             | Finanzas              | `treasury.test.ts`                                       | probado                                       |
+| Cheques propios y de terceros, con rechazo    | Cheque, ChequeMove | `payment.record`, `cheque.move`, `treasury.query`               | Finanzas, Calendario  | `treasury.test.ts`, `campo.spec.ts`                      | probado                                       |
+| Retenciones hechas y sufridas                 | Withholding        | `payment.record`, `tax.pay`                                     | Finanzas              | `treasury.test.ts`                                       | probado; se cargan, no se calculan            |
+| Conciliación con el extracto                  | Reconciliation     | `bank.reconcile`                                                | Finanzas              | `treasury.test.ts`, `campo.spec.ts`, `app-movil.spec.ts` | probado, a mano; sin conexión con bancos      |
+| Cierre de meses                               | PeriodClose        | `period.close`                                                  | Finanzas              | `treasury.test.ts`, `campo.spec.ts`                      | probado                                       |
 
 ## Costos y rentabilidad (Anexo A)
 
 Pruebas: motor y permisos en `apps/api/test/costs.test.ts`, voz en `packages/assistant/test/costs.test.ts`, formularios en `forms.test.ts`, recorridos en `campo.spec.ts` y `app-movil.spec.ts`.
 
-| Requisito                                                      | Entidad                | Comando o herramienta de voz   | Pantalla             | Estado                                                         |
-| -------------------------------------------------------------- | ---------------------- | ------------------------------ | -------------------- | -------------------------------------------------------------- |
-| A.1 Por rodeo, categoría y potrero; por kilo y por ternero     | derivado               | consulta                       | Costos, Ganadería    | probado                                                        |
-| A.1 Por animal                                                 | derivado               | consulta                       | Costos, Ganadería    | parcial: promedio por cabeza, no por caravana                  |
-| A.1 Cría, recría, invernada y feedlot                          | CostUnit               | `cost.unit`                    | Costos, Supuestos    | probado                                                        |
-| A.1 Tipos de costo                                             | derivado               | `cost.correct`                 | Costos, Resumen      | probado; reproducción se asigna corrigiendo el tipo            |
-| A.1 Rentabilidad y proyección                                  | derivado               | consulta                       | Costos               | probado; por animal, pendiente                                 |
-| A.2 Por hectárea, lote, cultivo, campaña y tonelada            | derivado               | consulta                       | Costos, Agricultura  | probado                                                        |
-| A.2 Maquinaria propia y contratada, cosecha y flete            | derivado               | consulta                       | Costos, Agricultura  | probado; almacenamiento se asigna corrigiendo el tipo          |
-| A.2 Margen bruto y resultado por campaña                       | derivado               | consulta                       | Costos, Agricultura  | probado; lo cosechado sin vender no suma                       |
-| A.3 Centros jerárquicos y reparto                              | CostCenter, CostRule   | `cost.center`, `cost.rule`     | Costos, Supuestos    | probado                                                        |
-| A.3 Directos, indirectos, fijos, variables, devengado y pagado | derivado               | `cost.correct`                 | Costos, Resumen      | probado                                                        |
-| A.3 Amortizaciones                                             | Asset                  | `asset.create`, `asset.retire` | Costos, Supuestos    | probado                                                        |
-| A.3 Pesos y dólares, inventarios                               | FxRate, ReferencePrice | `cost.price`                   | Costos               | probado; precios y cotización manuales                         |
-| A.3 Costo de oportunidad aparte                                | OpportunityCost        | `cost.opportunity`             | Costos, Supuestos    | probado                                                        |
-| A.3 Comparación entre períodos                                 | derivado               | consulta                       | Costos, Resumen      | probado; sin ajuste por inflación                              |
-| A.4 Imputación automática sin duplicar                         | derivado               | ninguno: sale del hecho        | Costos, Imputaciones | probado; los repetidos se avisan                               |
-| A.4 Corrección con permiso y rastro                            | CostCorrection         | `cost.correct`                 | Costos, Imputaciones | probado                                                        |
-| A.5 Las siete preguntas del anexo                              | derivado               | consulta                       | Asistente            | probado con texto; falta audio real                            |
-| A.6 Simulador que no guarda                                    | ninguna                | consulta                       | Costos, Simulador    | probado                                                        |
-| A.6 Presupuesto, desvíos y aviso                               | BudgetLine             | `budget.set`                   | Costos, Hoy          | probado; el aviso al teléfono, pendiente                       |
-| Gestión impositiva: IVA por mes y listado de facturas          | derivado de Bill       | consulta                       | Finanzas             | probado; ARCA bloqueado, retenciones y percepciones pendientes |
+| Requisito                                                      | Entidad                | Comando o herramienta de voz   | Pantalla             | Estado                                                |
+| -------------------------------------------------------------- | ---------------------- | ------------------------------ | -------------------- | ----------------------------------------------------- |
+| A.1 Por rodeo, categoría y potrero; por kilo y por ternero     | derivado               | consulta                       | Costos, Ganadería    | probado                                               |
+| A.1 Por animal                                                 | derivado               | consulta                       | Costos, Ganadería    | parcial: promedio por cabeza, no por caravana         |
+| A.1 Cría, recría, invernada y feedlot                          | CostUnit               | `cost.unit`                    | Costos, Supuestos    | probado                                               |
+| A.1 Tipos de costo                                             | derivado               | `cost.correct`                 | Costos, Resumen      | probado; reproducción se asigna corrigiendo el tipo   |
+| A.1 Rentabilidad y proyección                                  | derivado               | consulta                       | Costos               | probado; por animal, pendiente                        |
+| A.2 Por hectárea, lote, cultivo, campaña y tonelada            | derivado               | consulta                       | Costos, Agricultura  | probado                                               |
+| A.2 Maquinaria propia y contratada, cosecha y flete            | derivado               | consulta                       | Costos, Agricultura  | probado; almacenamiento se asigna corrigiendo el tipo |
+| A.2 Margen bruto y resultado por campaña                       | derivado               | consulta                       | Costos, Agricultura  | probado; lo cosechado sin vender no suma              |
+| A.3 Centros jerárquicos y reparto                              | CostCenter, CostRule   | `cost.center`, `cost.rule`     | Costos, Supuestos    | probado                                               |
+| A.3 Directos, indirectos, fijos, variables, devengado y pagado | derivado               | `cost.correct`                 | Costos, Resumen      | probado                                               |
+| A.3 Amortizaciones                                             | Asset                  | `asset.create`, `asset.retire` | Costos, Supuestos    | probado                                               |
+| A.3 Pesos y dólares, inventarios                               | FxRate, ReferencePrice | `cost.price`                   | Costos               | probado; precios y cotización manuales                |
+| A.3 Costo de oportunidad aparte                                | OpportunityCost        | `cost.opportunity`             | Costos, Supuestos    | probado                                               |
+| A.3 Comparación entre períodos                                 | derivado               | consulta                       | Costos, Resumen      | probado; sin ajuste por inflación                     |
+| A.4 Imputación automática sin duplicar                         | derivado               | ninguno: sale del hecho        | Costos, Imputaciones | probado; los repetidos se avisan                      |
+| A.4 Corrección con permiso y rastro                            | CostCorrection         | `cost.correct`                 | Costos, Imputaciones | probado                                               |
+| A.5 Las siete preguntas del anexo                              | derivado               | consulta                       | Asistente            | probado con texto; falta audio real                   |
+| A.6 Simulador que no guarda                                    | ninguna                | consulta                       | Costos, Simulador    | probado                                               |
+| A.6 Presupuesto, desvíos y aviso                               | BudgetLine             | `budget.set`                   | Costos, Hoy          | probado; el aviso al teléfono, pendiente              |
+| Gestión impositiva: IVA por mes y listado de facturas          | derivado de Bill       | consulta                       | Finanzas             | probado; ARCA bloqueado, percepciones pendientes      |
 
 ## Fases 2 a 7
 
-| Sección | Requisito                                                                                              | Fase | Dificultad | Estado                          |
-| ------- | ------------------------------------------------------------------------------------------------------ | :--: | :--------: | ------------------------------- |
-| 6       | Intérprete con modelo de lenguaje                                                                      |  2   |     4      | bloqueado: proveedor            |
-| 5.7     | Aprobación de ajustes por otra persona, conversiones de unidad, reporte de uso y valoración            |  4   |     3      | pendiente                       |
-| 5.6     | Órdenes de labor, margen neto por lote y stock de granos                                               |  4   |    3-4     | pendiente                       |
-| 5.8     | Infraestructura y cambio de horómetro                                                                  |  4   |     3      | pendiente                       |
-| 5.2     | Disponibilidad de pasto                                                                                |  2   |     3      | pendiente                       |
-| 5.5     | Misiones, carga de video y conteo                                                                      |  3   |     4      | pendiente                       |
-| 5.5     | Estimación de peso                                                                                     |  3   |     5+     | bloqueado: pesadas con imágenes |
-| 5.7     | Cotizaciones de proveedores, notas de crédito, anticipos                                               |  4   |     3      | pendiente                       |
-| 5.10    | Transporte, liquidaciones y reservas de venta                                                          |  4   |    3-4     | pendiente                       |
-| 5.12    | Documentos y reportes: hechos. Envío automático por correo o WhatsApp: bloqueado por proveedor         |  4   |     2      | parcial                         |
-| 6       | WhatsApp                                                                                               |  4   |     3      | bloqueado: cuenta               |
-| 5.11    | Cheques, conciliación bancaria, cierre de períodos, plan de cuentas propio, retenciones y percepciones |  5   |     5      | pendiente                       |
-| 5.10    | Marketplace y fletes                                                                                   |  5   |    3-4     | pendiente                       |
-| 5.11    | ARCA y SENASA                                                                                          |  5   |     5      | bloqueado: credenciales         |
-| 8       | Planes, prueba gratuita, cuotas, cobro                                                                 |  6   |    3-4     | pendiente                       |
-| 10      | Rendimiento, restauración, auditoría de accesibilidad                                                  |  6   |     3      | pendiente                       |
-| 9       | Validación con productores y encargados                                                                |  7   |     5      | pendiente                       |
+| Sección | Requisito                                                                                      | Fase | Dificultad | Estado                          |
+| ------- | ---------------------------------------------------------------------------------------------- | :--: | :--------: | ------------------------------- |
+| 6       | Intérprete con modelo de lenguaje                                                              |  2   |     4      | bloqueado: proveedor            |
+| 5.7     | Aprobación de ajustes por otra persona, conversiones de unidad, reporte de uso y valoración    |  4   |     3      | pendiente                       |
+| 5.6     | Órdenes de labor, margen neto por lote y stock de granos                                       |  4   |    3-4     | pendiente                       |
+| 5.8     | Infraestructura y cambio de horómetro                                                          |  4   |     3      | pendiente                       |
+| 5.2     | Disponibilidad de pasto                                                                        |  2   |     3      | pendiente                       |
+| 5.5     | Misiones, carga de video y conteo                                                              |  3   |     4      | pendiente                       |
+| 5.5     | Estimación de peso                                                                             |  3   |     5+     | bloqueado: pesadas con imágenes |
+| 5.7     | Cotizaciones de proveedores, devolución física de mercadería                                   |  4   |     3      | pendiente                       |
+| 5.10    | Transporte, liquidaciones y reservas de venta                                                  |  4   |    3-4     | pendiente                       |
+| 5.12    | Documentos y reportes: hechos. Envío automático por correo o WhatsApp: bloqueado por proveedor |  4   |     2      | parcial                         |
+| 6       | WhatsApp                                                                                       |  4   |     3      | bloqueado: cuenta               |
+| 5.11    | Plan de cuentas propio, importar el extracto, percepciones discriminadas                       |  5   |     5      | pendiente                       |
+| 5.10    | Marketplace y fletes                                                                           |  5   |    3-4     | pendiente                       |
+| 5.11    | ARCA y SENASA                                                                                  |  5   |     5      | bloqueado: credenciales         |
+| 8       | Planes, prueba gratuita, cuotas, cobro                                                         |  6   |    3-4     | pendiente                       |
+| 10      | Rendimiento, restauración, auditoría de accesibilidad                                          |  6   |     3      | pendiente                       |
+| 9       | Validación con productores y encargados                                                        |  7   |     5      | pendiente                       |

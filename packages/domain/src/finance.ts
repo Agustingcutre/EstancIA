@@ -32,8 +32,14 @@ export const LEDGER = {
   receivable: { number: '1.2', name: 'Cuentas por cobrar', group: 'asset' },
   vat_credit: { number: '1.3', name: 'IVA crédito fiscal', group: 'asset' },
   other_taxes: { number: '1.4', name: 'Percepciones y otros tributos', group: 'asset' },
+  credit_given: { number: '1.5', name: 'Saldos a favor con proveedores', group: 'asset' },
+  cheques_held: { number: '1.6', name: 'Cheques en cartera', group: 'asset' },
+  withheld_credit: { number: '1.7', name: 'Retenciones sufridas', group: 'asset' },
   payable: { number: '2.1', name: 'Cuentas por pagar', group: 'liability' },
   vat_debit: { number: '2.2', name: 'IVA débito fiscal', group: 'liability' },
+  credit_owed: { number: '2.3', name: 'Saldos a favor de clientes', group: 'liability' },
+  cheques_issued: { number: '2.4', name: 'Cheques emitidos', group: 'liability' },
+  withheld_due: { number: '2.5', name: 'Retenciones a depositar', group: 'liability' },
   equity: { number: '3.1', name: 'Saldos iniciales', group: 'equity' },
   exchange: { number: '3.2', name: 'Cambio de moneda', group: 'equity' },
   cattle_sale: { number: '4.1', name: 'Venta de hacienda', group: 'income' },
@@ -175,13 +181,169 @@ export const billRecordSchema = z
     path: ['exitEventId'],
     message: 'Solo una venta se vincula con una salida de hacienda',
   });
-export const paymentRecordSchema = z.strictObject({
+/** Corrige renglones de una factura. La factura no se edita. */
+export const billCreditSchema = z.strictObject({
   billId: uuid,
+  number: z.string().trim().max(30).optional(),
+  issuedOn: date,
+  otherTaxes: moneySchema.optional(),
+  reason: z.string().trim().min(3, 'Contá por qué se emitió').max(300),
+  lines: z
+    .array(
+      z.strictObject({
+        lineId: uuid,
+        net: moneySchema,
+        /** Lo devuelto de un pedido. */
+        quantity: amount.optional(),
+      }),
+    )
+    .min(1, 'Elegí qué renglón corrige')
+    .max(20)
+    .refine((l) => new Set(l.map((x) => x.lineId)).size === l.length, 'Hay un renglón repetido'),
+});
+
+export const WITHHOLDINGS = ['income', 'vat', 'gross_income', 'social'] as const;
+export type Withholding = (typeof WITHHOLDINGS)[number];
+export const WITHHOLDING_LABELS: Record<Withholding, string> = {
+  income: 'Ganancias',
+  vat: 'IVA',
+  gross_income: 'Ingresos Brutos',
+  social: 'Seguridad social',
+};
+/**
+ * Con qué se paga o se cobra. Cuenta sola: dinero. Cuenta y cheque: un cheque propio de esa cuenta.
+ * Cheque solo: uno de terceros que se recibe. `chequeId`: uno de terceros que se entrega.
+ */
+const medium = {
+  accountId: uuid.optional(),
+  cheque: z
+    .strictObject({
+      number: z
+        .string()
+        .trim()
+        .regex(/^\d{1,20}$/, 'Escribí el número del cheque'),
+      /** Fecha de pago. */
+      dueOn: date,
+      bank: z.string().trim().min(2, 'Escribí el banco').max(60).optional(),
+    })
+    .optional(),
+  chequeId: uuid.optional(),
+};
+type Medium = { accountId?: unknown; cheque?: { bank?: unknown } | undefined; chequeId?: unknown };
+const oneMedium = (v: Medium & { creditId?: unknown }) =>
+  [v.accountId ?? v.cheque, v.chequeId, v.creditId].filter((x) => x !== undefined).length === 1;
+const chequeOf = (v: Medium) =>
+  !v.cheque || (v.accountId === undefined) === (v.cheque.bank !== undefined);
+const ONE_MEDIUM = { path: ['accountId'], message: 'Elegí con qué se paga' };
+const CHEQUE_OF = {
+  path: ['cheque'],
+  message: 'Un cheque propio sale de una cuenta; uno de terceros lleva el banco',
+};
+export const paymentRecordSchema = z
+  .strictObject({
+    billId: uuid,
+    ...medium,
+    /** Un anticipo o saldo a favor que se aplica. */
+    creditId: uuid.optional(),
+    /** Lo que se entregó o entró, sin las retenciones. */
+    amount: moneySchema,
+    withholdings: z
+      .array(
+        z.strictObject({
+          tax: z.enum(WITHHOLDINGS),
+          amount: moneySchema,
+          certificate: z.string().trim().max(40).optional(),
+        }),
+      )
+      .max(4)
+      .refine((l) => new Set(l.map((x) => x.tax)).size === l.length, 'Hay una retención repetida')
+      .optional(),
+    occurredOn: date,
+    note,
+  })
+  .refine(oneMedium, ONE_MEDIUM)
+  .refine(chequeOf, CHEQUE_OF);
+/** Dinero entregado o recibido sin factura todavía. */
+export const creditAdvanceSchema = z
+  .strictObject({
+    farmId: uuid,
+    direction: z.enum(DIRECTIONS),
+    partnerId: uuid,
+    currency,
+    ...medium,
+    amount: moneySchema,
+    occurredOn: date,
+    note,
+  })
+  .refine(oneMedium, ONE_MEDIUM)
+  .refine(chequeOf, CHEQUE_OF);
+/** Un saldo a favor que se devuelve en dinero. */
+export const creditRefundSchema = z.strictObject({
+  creditId: uuid,
   accountId: uuid,
   amount: moneySchema,
   occurredOn: date,
   note,
 });
+export const CHEQUE_STATES = [
+  'issued',
+  'cleared',
+  'held',
+  'deposited',
+  'endorsed',
+  'rejected',
+] as const;
+export type ChequeState = (typeof CHEQUE_STATES)[number];
+export const CHEQUE_STATE_LABELS: Record<ChequeState, string> = {
+  issued: 'Entregado, sin debitar',
+  cleared: 'Debitado',
+  held: 'En cartera',
+  deposited: 'Depositado',
+  endorsed: 'Entregado a otro',
+  rejected: 'Rechazado',
+};
+export const chequeMoveSchema = z
+  .strictObject({
+    chequeId: uuid,
+    to: z.enum(['cleared', 'deposited', 'rejected']),
+    /** Dónde se depositó. */
+    accountId: uuid.optional(),
+    occurredOn: date,
+    note,
+  })
+  .refine((v) => (v.to === 'deposited') === (v.accountId !== undefined), {
+    path: ['accountId'],
+    message: 'Elegí dónde se depositó',
+  });
+export const TAX_PAYMENTS = ['withheld', 'vat'] as const;
+export const TAX_PAYMENT_LABELS = {
+  withheld: 'Retenciones que hicimos',
+  vat: 'IVA',
+} as const;
+/** Lo que se le paga al fisco por saldos que ya están en el libro: no es un gasto nuevo. */
+export const taxPaySchema = z.strictObject({
+  concept: z.enum(TAX_PAYMENTS, 'Elegí qué se pagó'),
+  accountId: uuid,
+  amount: moneySchema,
+  occurredOn: date,
+  note,
+});
+export const bankReconcileSchema = z.strictObject({
+  accountId: uuid,
+  until: date,
+  /** El saldo del extracto a esa fecha. Puede ser descubierto. */
+  balance: z
+    .string()
+    .trim()
+    .regex(/^-?\d{1,12}(\.\d{1,2})?$/, 'Escribí el saldo del extracto'),
+  /** Los movimientos que figuran en el extracto. Sin lista: todos los pendientes hasta esa fecha. */
+  lineIds: z
+    .array(z.string().regex(/^\d{1,18}$/))
+    .max(2000)
+    .optional(),
+});
+export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Elegí un mes');
+export const periodCloseSchema = z.strictObject({ through: monthSchema });
 /** Un gasto pagado en el momento: no deja deuda. */
 export const expenseRecordSchema = z
   .strictObject({
@@ -271,6 +433,9 @@ export const moneyAccountSchema = z.object({
   kind: z.enum(ACCOUNT_KINDS),
   currency,
   balance: z.string(),
+  /** Hasta dónde coincide con el extracto, y lo que falta revisar. */
+  reconciledOn: z.string().nullable(),
+  pending: z.number(),
 });
 export const billSchema = z.object({
   id: uuid,
@@ -286,12 +451,17 @@ export const billSchema = z.object({
   vat: z.string(),
   other: z.string(),
   total: z.string(),
+  /** Todo lo que la canceló: dinero, cheques, saldos a favor y notas de crédito. */
   paid: z.string(),
+  /** Total de sus notas de crédito. */
+  credited: z.string(),
   lines: z.array(
     z.object({
+      id: uuid,
       account: z.enum(LEDGER_ACCOUNTS),
       description: z.string().nullable(),
       net: z.string(),
+      credited: z.string(),
       vatRate: z.string(),
       heads: z.number().nullable(),
       kilos: z.string().nullable(),
@@ -300,10 +470,56 @@ export const billSchema = z.object({
     }),
   ),
 });
+export const creditSchema = z.object({
+  id: uuid,
+  farmId: uuid,
+  direction: z.enum(DIRECTIONS),
+  partnerId: uuid,
+  source: z.enum(['advance', 'note']),
+  occurredOn: z.string(),
+  currency,
+  amount: z.string(),
+  left: z.string(),
+});
+export const chequeSchema = z.object({
+  id: uuid,
+  farmId: uuid,
+  kind: z.enum(['own', 'third']),
+  number: z.string(),
+  bank: z.string(),
+  /** De quién se recibió, o a quién se le dio si es propio. */
+  partnerId: uuid,
+  endorsedTo: nullableId,
+  currency,
+  amount: z.string(),
+  dueOn: z.string(),
+  state: z.enum(CHEQUE_STATES),
+  since: z.string(),
+});
+/** Movimiento de una cuenta que todavía no se marcó contra un extracto. */
+export const pendingLineSchema = z.object({
+  id: z.string(),
+  occurredOn: z.string(),
+  summary: z.string(),
+  amount: z.string(),
+});
+export const pendingSchema = z.object({
+  /** Saldo de la última conciliación: desde ahí se suma lo que se marca. */
+  start: z.string(),
+  lines: z.array(pendingLineSchema),
+});
 const cost = z.object({ ARS: z.string(), USD: z.string(), missing: z.number() });
 export const financeSchema = z.object({
   accounts: z.array(moneyAccountSchema),
   bills: z.array(billSchema),
+  /** Anticipos y saldos a favor con algo sin usar. */
+  credits: z.array(creditSchema),
+  /** Los que están en juego y los últimos ya resueltos. */
+  cheques: z.array(chequeSchema),
+  /** Retenciones que hicimos y todavía no se depositaron. */
+  withheldDue: z.array(z.object({ currency, amount: z.string() })),
+  /** Último mes cerrado, como 2026-11. */
+  closedThrough: z.string().nullable(),
   /** Resultado por mes, concepto e imputación, según facturas y gastos: no según lo pagado. */
   results: z.array(
     z.object({
@@ -357,6 +573,7 @@ export const journalSchema = z.object({
 });
 /** Renglón del listado de facturas de un mes, para el contador. */
 export const taxBillSchema = z.object({
+  kind: z.enum(['bill', 'credit']),
   issuedOn: z.string(),
   direction: z.enum(DIRECTIONS),
   number: z.string().nullable(),
@@ -374,6 +591,9 @@ export type Partner = z.infer<typeof partnerSchema>;
 export type Order = z.infer<typeof orderSchema>;
 export type MoneyAccount = z.infer<typeof moneyAccountSchema>;
 export type Bill = z.infer<typeof billSchema>;
+export type Credit = z.infer<typeof creditSchema>;
+export type Cheque = z.infer<typeof chequeSchema>;
+export type PendingLine = z.infer<typeof pendingLineSchema>;
 export type Finance = z.infer<typeof financeSchema>;
 export type Cost = z.infer<typeof cost>;
 export type JournalLine = z.infer<typeof journalSchema>;
@@ -388,6 +608,8 @@ export function totalOwed(bills: readonly Bill[], direction: Direction) {
     amount: sumMoney(list.filter((b) => b.currency === c).map(owed)),
   })).filter((x) => toCents(x.amount) !== 0n);
 }
+/** Los cheques que todavía pueden cobrarse, debitarse o rechazarse. */
+export const inPlay = (c: Pick<Cheque, 'state'>) => c.state === 'held' || c.state === 'issued';
 export function addCosts(...list: Cost[]): Cost {
   return {
     ARS: sumMoney(list.map((c) => c.ARS)),

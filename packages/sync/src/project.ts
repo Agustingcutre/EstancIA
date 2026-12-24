@@ -289,6 +289,7 @@ export function project(
             protocolId: null,
             planId: null,
             billId: null,
+            chequeId: null,
             source: 'manual',
             estimated: false,
             remindDays: p.remindDays ?? base.planning.remindDays,
@@ -457,14 +458,27 @@ export function project(
         break;
       }
       case 'payment.record': {
-        const { billId, accountId, amount, occurredOn } = command.payload;
+        const { billId, accountId, cheque, chequeId, creditId, amount, withholdings, occurredOn } =
+          command.payload;
         const bill = finance?.bills.find((b) => b.id === billId);
         if (!finance || !bill) break;
-        const paid = addMoney(bill.paid, amount);
+        const paid = addMoney(bill.paid, amount, ...(withholdings ?? []).map((w) => w.amount));
         finance = {
           ...finance,
           bills: finance.bills.map((b) => (b.id === billId ? { ...b, paid } : b)),
-          accounts: cash(accountId, bill.direction === 'sale' ? amount : negate(amount)),
+          // Con un cheque propio el banco se mueve recién cuando se debita.
+          accounts:
+            accountId && !cheque
+              ? cash(accountId, bill.direction === 'sale' ? amount : negate(amount))
+              : finance.accounts,
+          credits: finance.credits.map((c) =>
+            c.id === creditId ? { ...c, left: addMoney(c.left, negate(amount)) } : c,
+          ),
+          cheques: finance.cheques.map((c) =>
+            c.id === chequeId
+              ? { ...c, state: 'endorsed', endorsedTo: bill.partnerId, since: occurredOn }
+              : c,
+          ),
         };
         if (isPaid({ total: bill.total, paid }))
           patch(tasks.find((t) => t.billId === billId && isOpen(t))?.id, {

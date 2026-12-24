@@ -27,6 +27,7 @@ import * as machinery from './machinery.ts';
 import { recordRain } from './rain.ts';
 import * as reproduction from './reproduction.ts';
 import * as stock from './stock.ts';
+import * as treasury from './treasury.ts';
 
 export type Outcome = Pick<CommandResult, 'refId' | 'balance' | 'summary'>;
 /** Una operación en curso. `record` deja el evento con autor, canal y comando. */
@@ -98,7 +99,14 @@ const HANDLERS: Handlers = {
   'purchase.receive': finance.receiveOrder,
   'purchase.close': finance.closeOrder,
   'bill.record': finance.recordBill,
-  'payment.record': finance.recordPayment,
+  'payment.record': treasury.recordPayment,
+  'bill.credit': treasury.recordCreditNote,
+  'credit.advance': treasury.recordAdvance,
+  'credit.refund': treasury.refundCredit,
+  'cheque.move': treasury.moveCheque,
+  'tax.pay': treasury.payTax,
+  'bank.reconcile': treasury.reconcile,
+  'period.close': treasury.closePeriod,
   'expense.record': finance.recordExpense,
   'money.transfer': finance.transferMoney,
   'fx.record': finance.recordRate,

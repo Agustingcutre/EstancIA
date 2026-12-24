@@ -65,6 +65,14 @@ export const TOOLS = [
   'money.transfer',
   'fx.record',
   'finance.query',
+  'treasury.query',
+  'bill.credit',
+  'credit.advance',
+  'credit.refund',
+  'cheque.move',
+  'tax.pay',
+  'bank.reconcile',
+  'period.close',
   'cost.query',
   'cost.simulate',
   'cost.center',
@@ -112,7 +120,7 @@ export const proposalSchema = z.object({
 
 /** Pantalla donde sigue lo que se pidió. La persona la abre con un botón. */
 export const openSchema = z.object({
-  screen: z.enum(['documentos', 'reportes']),
+  screen: z.enum(['documentos', 'finanzas', 'reportes']),
   from: z.string().optional(),
   to: z.string().optional(),
 });

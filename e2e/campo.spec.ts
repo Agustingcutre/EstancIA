@@ -422,3 +422,76 @@ test('papeles y reportes: se sube, vence en el calendario, se abre, se pregunta 
   await expect(page.getByRole('navigation', { name: 'Principal' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Imprimir o guardar PDF' })).toBeHidden();
 });
+
+test('valores: cobrar con cheque, depositarlo, conciliar el banco, acreditar y cerrar el mes', async ({
+  page,
+}) => {
+  await onboard(page);
+  const form = page.getByRole('dialog');
+  await page.getByRole('link', { name: 'Finanzas' }).click();
+  await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+  await form.getByLabel('Nombre').fill('Banco de prueba');
+  await form.getByLabel('Tipo').selectOption({ label: 'Banco' });
+  await form.getByLabel('Saldo inicial').fill('100.000');
+  await form.getByRole('button', { name: 'Agregar cuenta' }).click();
+  await expect(figure(page, 'Banco de prueba')).toHaveText('$ 100.000');
+
+  await page.getByRole('link', { name: 'Compras y ventas' }).click();
+  await page.getByRole('button', { name: 'Agregar proveedor o comprador' }).click();
+  await form.getByLabel('Nombre o razón social').fill('Cliente de prueba');
+  await form.getByRole('button', { name: 'Agregar' }).click();
+  await page.getByRole('button', { name: 'Facturas de venta' }).click();
+  await page.getByRole('button', { name: 'Cargar factura' }).click();
+  await form.getByLabel('Neto, sin IVA').fill('50.000');
+  await form.getByRole('combobox', { name: 'IVA', exact: true }).first().selectOption('0');
+  await form.getByRole('button', { name: 'Guardar factura' }).click();
+  await page.getByRole('button', { name: 'Registrar cobro' }).click();
+  await form.getByLabel('Con qué pagan').selectOption({ label: 'Un cheque' });
+  await form.getByLabel('Banco que lo emite').fill('Banco ficticio');
+  await form.getByLabel('Número').fill('555');
+  await form.getByLabel('Se cobra el').fill(await form.getByLabel('Fecha').inputValue());
+  await form.getByLabel('Importe').fill('50.000');
+  await form.getByRole('button', { name: 'Registrar cobro' }).click();
+  await expect(page.getByText('Cobrada')).toBeVisible();
+
+  // Pagada con cheque, el banco no se mueve hasta depositarlo.
+  await page.getByRole('link', { name: 'Finanzas' }).click();
+  await expect(figure(page, 'Banco de prueba')).toHaveText('$ 100.000');
+  await page.getByRole('button', { name: 'Cheques y saldos a favor' }).click();
+  await page.getByRole('button', { name: 'Se depositó' }).click();
+  await form.getByRole('button', { name: 'Registrar depósito' }).click();
+  await expect(page.getByRole('cell', { name: /^Depositado/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Conciliación y cierre' }).click();
+  const save = page.getByRole('button', { name: 'Guardar conciliación' });
+  await page.getByLabel('Saldo del extracto').fill('150.000');
+  await page.getByRole('checkbox', { name: /^Cuenta Banco/ }).check();
+  await expect(page.getByText(/Diferencia con el extracto: \$\s50\.000/)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.getByRole('checkbox', { name: /depositado en/ }).check();
+  await save.click();
+  await expect(page.getByText('No queda nada por conciliar')).toBeVisible();
+
+  // Lo ya cobrado que se acredita queda a favor del cliente.
+  await page.getByRole('link', { name: 'Compras y ventas' }).click();
+  await page.getByRole('button', { name: 'Facturas de venta' }).click();
+  await page.getByRole('button', { name: 'Nota de crédito' }).click();
+  await form.getByLabel(/neto a descontar/).fill('10.000');
+  await form.getByLabel('Motivo').fill('Bonificación');
+  await form.getByRole('button', { name: 'Guardar nota' }).click();
+  await expect(page.getByText(/Con notas de crédito por \$\s10\.000/)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Finanzas' }).click();
+  await page.getByRole('button', { name: 'Cheques y saldos a favor' }).click();
+  await expect(page.getByText('a favor del cliente', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Conciliación y cierre' }).click();
+  await page.getByRole('button', { name: 'Cerrar meses' }).click();
+  await form.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(page.getByText(/Los libros están cerrados hasta/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  await box.getByLabel('Mensaje').fill('¿Hasta qué mes están cerrados los libros?');
+  await box.getByRole('button', { name: 'Enviar' }).click();
+  await expect(box.getByText(/cerrados hasta/)).toBeVisible();
+});

@@ -20,6 +20,7 @@ import {
   historySchema,
   costEntrySchema,
   journalSchema,
+  pendingSchema,
   MAX_FILE_BYTES,
   reportQuerySchema,
   reportSchema,
@@ -46,6 +47,7 @@ import { linkDocument, openDocument, uploadFile } from './services/documents.ts'
 import { buildReport } from './services/report.ts';
 import { createFileStore, type FileStore } from './files.ts';
 import { listJournal, listTaxBills } from './services/finance.ts';
+import { pendingLines } from './services/treasury.ts';
 import { listHistory } from './services/history.ts';
 import { listMovements } from './services/stock.ts';
 import { createTranscriber, MAX_AUDIO_BYTES, sniffAudio, type Transcriber } from './speech.ts';
@@ -347,6 +349,12 @@ export function createApp({
   );
   route('get', `${o}/journal`, { summary: 'Libro diario', response: z.array(journalSchema) }, (c) =>
     member(c, listJournal),
+  );
+  route(
+    'get',
+    `${o}/accounts/{accountId}/pending`,
+    { summary: 'Movimientos de una cuenta sin conciliar', response: pendingSchema },
+    (c) => member(c, (ctx) => pendingLines(ctx, uuidParam(c, 'accountId'))),
   );
   route(
     'get',

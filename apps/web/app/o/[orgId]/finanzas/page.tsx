@@ -26,6 +26,7 @@ import {
 } from '@estancia/domain';
 import { useAct } from '@/components/actions';
 import { History } from '@/components/history';
+import { Closing, Credits, Cheques, Reconcile } from '@/components/treasury';
 import { Vat } from '@/components/vat';
 import { api, messageOf } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
@@ -41,12 +42,18 @@ const costText = (c: Cost) =>
     .map((k) => formatMoney(c[k], k))
     .join(' + ') || 'Sin importes';
 const round = (v: number) => Math.round(v * 100) / 100;
+const TABS = [
+  ['summary', 'Resumen'],
+  ['treasury', 'Cheques y saldos a favor'],
+  ['books', 'Conciliación y cierre'],
+] as const;
 const MONTH = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export default function Money() {
   const { orgId, data, farm, allowed } = useOrg();
   const act = useAct();
   const [month, setMonth] = useState<string | null>(null);
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('summary');
   const [problem, setProblem] = useState<string | null>(null);
   if (!farm) return <p className="notice">Primero agregá un campo desde Hoy.</p>;
   const { finance } = data;
@@ -136,7 +143,7 @@ export default function Money() {
           <h1>Finanzas</h1>
           <p>De toda la organización, según lo cargado. No se conecta con bancos ni con ARCA.</p>
         </div>
-        {write && (
+        {write && tab === 'summary' && (
           <div className="row">
             <button onClick={() => act('accountOpen')}>Agregar cuenta</button>
             {finance.accounts.length > 0 && (
@@ -147,253 +154,287 @@ export default function Money() {
           </div>
         )}
       </div>
-      {finance.accounts.length === 0 ? (
-        <div className="empty">
-          <p>
-            Agregá una caja o un banco con su saldo, y desde ahí registrás pagos, cobros y gastos.
-          </p>
-        </div>
-      ) : (
-        <section className="stack">
-          <div className="row between">
-            <h2>Cajas y bancos</h2>
-            {write && finance.accounts.length > 1 && (
-              <button className="plain" onClick={() => act('moneyTransfer')}>
-                Pasar entre cuentas
-              </button>
-            )}
-          </div>
-          <div className="figures">
-            {finance.accounts.map((a) => (
-              <div key={a.id}>
-                <p className="figure num">{formatMoney(a.balance, a.currency)}</p>
-                <p className="soft">{a.name}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+      <div className="filters" role="group" aria-label="Qué mostrar">
+        {TABS.map(([id, label]) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'treasury' && (
+        <>
+          <Cheques finance={finance} today={today} />
+          <Credits finance={finance} />
+        </>
       )}
-      <div className="cols">
-        <section className="stack">
-          <h2>Por pagar y por cobrar</h2>
-          {due.length === 0 ? (
+      {tab === 'books' && (
+        <>
+          <Reconcile finance={finance} today={today} />
+          <Closing finance={finance} today={today} />
+        </>
+      )}
+      {tab === 'summary' && (
+        <>
+          {finance.accounts.length === 0 ? (
             <div className="empty">
-              <p>No hay facturas pendientes. Se cargan desde Compras y ventas.</p>
+              <p>
+                Agregá una caja o un banco con su saldo, y desde ahí registrás pagos, cobros y
+                gastos.
+              </p>
             </div>
           ) : (
-            <>
-              <p className="soft small num">
-                Hasta el {formatDate(soon)} vencen {flow('purchase')} por pagar y {flow('sale')} por
-                cobrar, contando lo atrasado.
-              </p>
-              <ul className="log wide">
-                {due.map((b) => (
-                  <li key={b.id}>
-                    <div>
-                      <h3>{partner(b.partnerId)}</h3>
-                      <p className="num">
-                        <strong>{formatMoney(owed(b), b.currency)}</strong>{' '}
-                        <span className="soft small">
-                          {b.direction === 'sale' ? 'por cobrar' : 'por pagar'}
-                        </span>
-                      </p>
-                      {b.dueOn && (
-                        <span className={b.dueOn < today ? 'tag bad' : 'tag'}>
-                          {b.dueOn < today ? 'Venció' : 'Vence'} {relativeDay(b.dueOn, today)}
-                        </span>
-                      )}
-                    </div>
-                    {write && (
-                      <div className="row act">
-                        <button
-                          className="plain"
-                          onClick={() => act('payment', { direction: b.direction, bill: b.id })}
-                        >
-                          {b.direction === 'sale' ? 'Registrar cobro' : 'Registrar pago'}
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-        <section className="stack">
-          <div className="row between">
-            <h2>Ingresos y gastos</h2>
-            <select
-              aria-label="Mes"
-              style={{ width: 'auto' }}
-              value={shown}
-              onChange={(e) => setMonth(e.target.value)}
-            >
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {MONTH.format(new Date(`${m}-01T00:00:00Z`))}
-                </option>
-              ))}
-            </select>
-          </div>
-          {rows.length === 0 ? (
-            <p className="soft">Sin facturas ni gastos en ese mes.</p>
-          ) : (
-            <table>
-              <tbody>
-                {(
-                  [
-                    ['Ingresos', INCOMES],
-                    ['Gastos', EXPENSES],
-                  ] as const
-                ).map(([title, pool]) =>
-                  groups(pool).length === 0 ? null : (
-                    <Block
-                      key={title}
-                      title={title}
-                      groups={groups(pool)}
-                      total={both(rows.filter((r) => pool.includes(r.account)))}
-                    />
-                  ),
+            <section className="stack">
+              <div className="row between">
+                <h2>Cajas y bancos</h2>
+                {write && finance.accounts.length > 1 && (
+                  <button className="plain" onClick={() => act('moneyTransfer')}>
+                    Pasar entre cuentas
+                  </button>
                 )}
-              </tbody>
-            </table>
+              </div>
+              <div className="figures">
+                {finance.accounts.map((a) => (
+                  <div key={a.id}>
+                    <p className="figure num">{formatMoney(a.balance, a.currency)}</p>
+                    <p className="soft">{a.name}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
-          <p className="soft small">
-            Cuenta facturas y gastos por su fecha, sin IVA. Lo pagado o cobrado puede ser otro mes.
-          </p>
-        </section>
-      </div>
-      <Vat finance={finance} month={shown} />
-      {crops.length > 0 && (
-        <section className="stack">
-          <h2>Costo por cultivo</h2>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Cultivo</th>
-                  <th className="n">Labores</th>
-                  <th className="n">Insumos</th>
-                  <th className="n">Facturas imputadas</th>
-                  <th className="n">Por hectárea</th>
-                  <th className="n">Vendido</th>
-                </tr>
-              </thead>
-              <tbody>
-                {crops.map(({ c, cost, total, sold }) => (
-                  <tr key={c.id}>
-                    <td>
-                      {CROP_LABELS[c.crop]}, {data.paddocks.find((p) => p.id === c.paddockId)?.name}
-                      {total.missing > 0 && (
-                        <>
-                          {' '}
-                          <span className="tag warn">Parcial: hay insumos sin precio</span>
-                        </>
-                      )}
-                    </td>
-                    <td className="n">{costText(cost.works)}</td>
-                    <td className="n">{costText(cost.inputs)}</td>
-                    <td className="n">{costText(cost.bills)}</td>
-                    <td className="n">
-                      {CURRENCIES.filter((k) => toCents(total[k]) !== 0n)
-                        .map((k) => formatMoney(round(Number(total[k]) / Number(c.areaHa)), k))
-                        .join(' + ')}
-                    </td>
-                    <td className="n">{both(sold).join(' + ') || 'Sin ventas'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="cols">
+            <section className="stack">
+              <h2>Por pagar y por cobrar</h2>
+              {due.length === 0 ? (
+                <div className="empty">
+                  <p>No hay facturas pendientes. Se cargan desde Compras y ventas.</p>
+                </div>
+              ) : (
+                <>
+                  <p className="soft small num">
+                    Hasta el {formatDate(soon)} vencen {flow('purchase')} por pagar y {flow('sale')}{' '}
+                    por cobrar, contando lo atrasado.
+                  </p>
+                  <ul className="log wide">
+                    {due.map((b) => (
+                      <li key={b.id}>
+                        <div>
+                          <h3>{partner(b.partnerId)}</h3>
+                          <p className="num">
+                            <strong>{formatMoney(owed(b), b.currency)}</strong>{' '}
+                            <span className="soft small">
+                              {b.direction === 'sale' ? 'por cobrar' : 'por pagar'}
+                            </span>
+                          </p>
+                          {b.dueOn && (
+                            <span className={b.dueOn < today ? 'tag bad' : 'tag'}>
+                              {b.dueOn < today ? 'Venció' : 'Vence'} {relativeDay(b.dueOn, today)}
+                            </span>
+                          )}
+                        </div>
+                        {write && (
+                          <div className="row act">
+                            <button
+                              className="plain"
+                              onClick={() => act('payment', { direction: b.direction, bill: b.id })}
+                            >
+                              {b.direction === 'sale' ? 'Registrar cobro' : 'Registrar pago'}
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+            <section className="stack">
+              <div className="row between">
+                <h2>Ingresos y gastos</h2>
+                <select
+                  aria-label="Mes"
+                  style={{ width: 'auto' }}
+                  value={shown}
+                  onChange={(e) => setMonth(e.target.value)}
+                >
+                  {months.map((m) => (
+                    <option key={m} value={m}>
+                      {MONTH.format(new Date(`${m}-01T00:00:00Z`))}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {rows.length === 0 ? (
+                <p className="soft">Sin facturas ni gastos en ese mes.</p>
+              ) : (
+                <table>
+                  <tbody>
+                    {(
+                      [
+                        ['Ingresos', INCOMES],
+                        ['Gastos', EXPENSES],
+                      ] as const
+                    ).map(([title, pool]) =>
+                      groups(pool).length === 0 ? null : (
+                        <Block
+                          key={title}
+                          title={title}
+                          groups={groups(pool)}
+                          total={both(rows.filter((r) => pool.includes(r.account)))}
+                        />
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              )}
+              <p className="soft small">
+                Cuenta facturas y gastos por su fecha, sin IVA. Lo pagado o cobrado puede ser otro
+                mes.
+              </p>
+            </section>
           </div>
-        </section>
-      )}
-      {pens.length > 0 && (
-        <section className="stack">
-          <h2>Costo de alimentación por encierre</h2>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Corral</th>
-                  <th>Desde</th>
-                  <th className="n">Alimento</th>
-                  <th className="n">Por kilo ganado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pens.map(({ l, feed, perKg }) => (
-                  <tr key={l.id}>
-                    <td>{data.paddocks.find((p) => p.id === l.paddockId)?.name}</td>
-                    <td className="num">{formatDate(l.startedOn)}</td>
-                    <td className="n">
-                      {costText(feed)}
-                      {feed.missing > 0 && ' (parcial: falta algún precio)'}
-                    </td>
-                    <td className="n">
-                      {perKg ?? (l.status === 'open' ? 'Al cerrar el encierre' : 'Sin datos')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-      <div className="cols">
-        <section className="stack">
-          <h2>Costo de los insumos</h2>
-          {finance.itemCosts.length === 0 ? (
-            <p className="soft">Aparece cuando cargás compras con precio.</p>
-          ) : (
-            <table>
-              <tbody>
-                {finance.itemCosts.map((x) => {
-                  const item = data.items.find((i) => i.id === x.itemId);
-                  return (
-                    item && (
-                      <tr key={x.itemId}>
+          <Vat finance={finance} month={shown} />
+          {crops.length > 0 && (
+            <section className="stack">
+              <h2>Costo por cultivo</h2>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Cultivo</th>
+                      <th className="n">Labores</th>
+                      <th className="n">Insumos</th>
+                      <th className="n">Facturas imputadas</th>
+                      <th className="n">Por hectárea</th>
+                      <th className="n">Vendido</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {crops.map(({ c, cost, total, sold }) => (
+                      <tr key={c.id}>
                         <td>
-                          {item.name}
-                          {x.incomplete && (
-                            <span className="soft small"> · hay entradas sin precio</span>
+                          {CROP_LABELS[c.crop]},{' '}
+                          {data.paddocks.find((p) => p.id === c.paddockId)?.name}
+                          {total.missing > 0 && (
+                            <>
+                              {' '}
+                              <span className="tag warn">Parcial: hay insumos sin precio</span>
+                            </>
                           )}
                         </td>
+                        <td className="n">{costText(cost.works)}</td>
+                        <td className="n">{costText(cost.inputs)}</td>
+                        <td className="n">{costText(cost.bills)}</td>
                         <td className="n">
-                          {formatMoney(round(Number(x.unitCost)), x.currency)} por{' '}
-                          {UNIT_LABELS[item.unit].one}
+                          {CURRENCIES.filter((k) => toCents(total[k]) !== 0n)
+                            .map((k) => formatMoney(round(Number(total[k]) / Number(c.areaHa)), k))
+                            .join(' + ')}
+                        </td>
+                        <td className="n">{both(sold).join(' + ') || 'Sin ventas'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+          {pens.length > 0 && (
+            <section className="stack">
+              <h2>Costo de alimentación por encierre</h2>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Corral</th>
+                      <th>Desde</th>
+                      <th className="n">Alimento</th>
+                      <th className="n">Por kilo ganado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pens.map(({ l, feed, perKg }) => (
+                      <tr key={l.id}>
+                        <td>{data.paddocks.find((p) => p.id === l.paddockId)?.name}</td>
+                        <td className="num">{formatDate(l.startedOn)}</td>
+                        <td className="n">
+                          {costText(feed)}
+                          {feed.missing > 0 && ' (parcial: falta algún precio)'}
+                        </td>
+                        <td className="n">
+                          {perKg ?? (l.status === 'open' ? 'Al cerrar el encierre' : 'Sin datos')}
                         </td>
                       </tr>
-                    )
-                  );
-                })}
-              </tbody>
-            </table>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           )}
-          <p className="soft small">
-            {VALUATION_LABEL} de las compras, sin IVA. Confirmá el método con tu contador.
-          </p>
-        </section>
-        <section className="stack">
-          <h2>Dólar y libro diario</h2>
-          <p>
-            {finance.rate
-              ? `${formatMoney(finance.rate.arsPerUsd, 'ARS')} por dólar el ${formatDate(finance.rate.on)}, según ${finance.rate.source}.`
-              : 'No hay ninguna cotización cargada.'}
-          </p>
-          <div className="row">
-            {write && <button onClick={() => act('rate')}>Cargar cotización</button>}
-            <button onClick={() => void download()}>Descargar libro diario</button>
+          <div className="cols">
+            <section className="stack">
+              <h2>Costo de los insumos</h2>
+              {finance.itemCosts.length === 0 ? (
+                <p className="soft">Aparece cuando cargás compras con precio.</p>
+              ) : (
+                <table>
+                  <tbody>
+                    {finance.itemCosts.map((x) => {
+                      const item = data.items.find((i) => i.id === x.itemId);
+                      return (
+                        item && (
+                          <tr key={x.itemId}>
+                            <td>
+                              {item.name}
+                              {x.incomplete && (
+                                <span className="soft small"> · hay entradas sin precio</span>
+                              )}
+                            </td>
+                            <td className="n">
+                              {formatMoney(round(Number(x.unitCost)), x.currency)} por{' '}
+                              {UNIT_LABELS[item.unit].one}
+                            </td>
+                          </tr>
+                        )
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+              <p className="soft small">
+                {VALUATION_LABEL} de las compras, sin IVA. Confirmá el método con tu contador.
+              </p>
+            </section>
+            <section className="stack">
+              <h2>Dólar y libro diario</h2>
+              <p>
+                {finance.rate
+                  ? `${formatMoney(finance.rate.arsPerUsd, 'ARS')} por dólar el ${formatDate(finance.rate.on)}, según ${finance.rate.source}.`
+                  : 'No hay ninguna cotización cargada.'}
+              </p>
+              <div className="row">
+                {write && <button onClick={() => act('rate')}>Cargar cotización</button>}
+                <button onClick={() => void download()}>Descargar libro diario</button>
+              </div>
+              {problem && (
+                <p className="notice error" role="alert">
+                  {problem}
+                </p>
+              )}
+            </section>
           </div>
-          {problem && (
-            <p className="notice error" role="alert">
-              {problem}
-            </p>
-          )}
-        </section>
-      </div>
+        </>
+      )}
       <section className="stack">
         <h2>Historia</h2>
-        <History only={['bill', 'payment', 'expense', 'money', 'account', 'fx']} />
+        <History
+          only={
+            tab === 'summary'
+              ? ['bill', 'payment', 'expense', 'money', 'account', 'fx', 'tax']
+              : tab === 'treasury'
+                ? ['cheque', 'credit', 'payment']
+                : ['bank', 'period']
+          }
+        />
       </section>
     </>
   );

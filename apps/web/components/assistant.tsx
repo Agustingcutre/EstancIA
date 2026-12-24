@@ -29,6 +29,7 @@ const EXAMPLES = [
 const hrefOf = (orgId: string, { screen, from, to }: OpenScreen) =>
   `/o/${orgId}/${screen}${from && to ? `?${new URLSearchParams({ from, to })}` : ''}`;
 
+const OPEN = { documentos: 'Documentos', finanzas: 'Finanzas', reportes: 'el informe' } as const;
 export function Assistant({ onClose, first }: { onClose: () => void; first?: string }) {
   const { orgId, farm, refresh } = useOrg();
   const [log, setLog] = useState<Entry[]>([]);
@@ -274,7 +275,7 @@ export function Assistant({ onClose, first }: { onClose: () => void; first?: str
               )}
               {e.reply?.kind === 'answer' && e.reply.open && (
                 <Link className="button" href={hrefOf(orgId, e.reply.open)}>
-                  Abrir {e.reply.open.screen === 'documentos' ? 'Documentos' : 'el informe'}
+                  Abrir {OPEN[e.reply.open.screen]}
                 </Link>
               )}
               {!e.closed && e.reply?.kind === 'proposal' && (

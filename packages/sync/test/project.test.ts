@@ -197,6 +197,8 @@ describe('compras y finanzas sin señal', () => {
     finance: {
       accounts: [{ id: 'a', name: 'Banco', kind: 'bank', currency: 'ARS', balance: '1000.00' }],
       bills: [{ id: 'b', currency: 'ARS', direction: 'purchase', total: '300.00', paid: '100.00' }],
+      credits: [],
+      cheques: [],
       unbilled: [],
       results: [],
     },

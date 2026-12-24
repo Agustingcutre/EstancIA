@@ -48,6 +48,12 @@ export const standing = (
     | typeof t.bill.eventId
     | typeof t.payment.eventId
     | typeof t.fxRate.eventId
+    | typeof t.creditNote.eventId
+    | typeof t.partnerCredit.eventId
+    | typeof t.cheque.eventId
+    | typeof t.chequeMove.eventId
+    | typeof t.reconciliation.eventId
+    | typeof t.periodClose.eventId
     | typeof t.purchaseOrder.eventId
     | typeof t.cattleMovement.eventId
     | typeof t.reproEvent.eventId

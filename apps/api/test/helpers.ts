@@ -19,7 +19,7 @@ export const config = {
   FILES_DIR: join(tmpdir(), `estancia-archivos-${randomUUID()}`),
 };
 export const makeApp = (deps: Partial<AppDeps> = {}) =>
-  createApp({ config, db, log: () => {}, ...deps });
+  createApp({ config, db, log: (l) => void (l.error && console.log(l)), ...deps });
 export const app = makeApp();
 
 export interface Reply {

@@ -13,9 +13,11 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   CHANNELS,
+  CHEQUE_STATES,
   ITEM_KINDS,
   ROLES,
   UNITS,
+  WITHHOLDINGS,
   type Activity,
   type Behavior,
   type BudgetLine,
@@ -314,6 +316,7 @@ export const task = app.table('task', {
   machinePlanId: uuid('machine_plan_id'),
   workPlanId: uuid('work_plan_id'),
   billId: uuid('bill_id'),
+  chequeId: uuid('cheque_id'),
   source: text('source', {
     enum: [
       'manual',
@@ -671,14 +674,112 @@ export const billLine = app.table('bill_line', {
 export const payment = app.table('payment', {
   id: id(),
   orgId: orgId(),
-  billId: uuid('bill_id').notNull(),
-  accountId: uuid('account_id').notNull(),
+  billId: uuid('bill_id'),
+  accountId: uuid('account_id'),
+  chequeId: uuid('cheque_id'),
+  creditId: uuid('credit_id'),
+  noteId: uuid('note_id'),
   currency: currencyOf(),
   amount: money('amount').notNull(),
   occurredOn: date('occurred_on').notNull(),
   note: text('note'),
   eventId: eventId(),
   createdAt: createdAt(),
+});
+export const creditNote = app.table('credit_note', {
+  id: id(),
+  orgId: orgId(),
+  billId: uuid('bill_id').notNull(),
+  number: text('number'),
+  issuedOn: date('issued_on').notNull(),
+  currency: currencyOf(),
+  net: money('net').notNull(),
+  vat: money('vat').notNull(),
+  other: money('other').notNull(),
+  total: money('total').notNull(),
+  reason: text('reason').notNull(),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const creditNoteLine = app.table('credit_note_line', {
+  id: id(),
+  orgId: orgId(),
+  noteId: uuid('note_id').notNull(),
+  billId: uuid('bill_id').notNull(),
+  billLineId: uuid('bill_line_id').notNull(),
+  net: money('net').notNull(),
+  quantity: numeric('quantity'),
+});
+export const cheque = app.table('cheque', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  kind: text('kind', { enum: ['own', 'third'] }).notNull(),
+  number: text('number').notNull(),
+  bank: text('bank'),
+  accountId: uuid('account_id'),
+  partnerId: uuid('partner_id').notNull(),
+  currency: currencyOf(),
+  amount: money('amount').notNull(),
+  issuedOn: date('issued_on').notNull(),
+  dueOn: date('due_on').notNull(),
+  eventId: eventId(),
+});
+export const chequeMove = app.table('cheque_move', {
+  id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
+  orgId: orgId(),
+  chequeId: uuid('cheque_id').notNull(),
+  currency: currencyOf(),
+  state: text('state', { enum: CHEQUE_STATES }).notNull(),
+  accountId: uuid('account_id'),
+  partnerId: uuid('partner_id'),
+  occurredOn: date('occurred_on').notNull(),
+  eventId: eventId(),
+});
+export const partnerCredit = app.table('partner_credit', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  direction: text('direction', { enum: ['purchase', 'sale'] }).notNull(),
+  partnerId: uuid('partner_id').notNull(),
+  currency: currencyOf(),
+  amount: money('amount').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  accountId: uuid('account_id'),
+  chequeId: uuid('cheque_id'),
+  noteId: uuid('note_id'),
+  note: text('note'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
+export const withholding = app.table('withholding', {
+  id: id(),
+  orgId: orgId(),
+  paymentId: uuid('payment_id').notNull(),
+  tax: text('tax', { enum: WITHHOLDINGS }).notNull(),
+  amount: money('amount').notNull(),
+  certificate: text('certificate'),
+});
+export const reconciliation = app.table('reconciliation', {
+  id: id(),
+  orgId: orgId(),
+  accountId: uuid('account_id').notNull(),
+  until: date('until').notNull(),
+  balance: numeric('balance').notNull(),
+  eventId: eventId(),
+  seq: bigint('seq', { mode: 'bigint' }).generatedAlwaysAsIdentity(),
+});
+export const reconciliationLine = app.table('reconciliation_line', {
+  orgId: orgId(),
+  reconciliationId: uuid('reconciliation_id').notNull(),
+  accountId: uuid('account_id').notNull(),
+  journalLineId: bigint('journal_line_id', { mode: 'bigint' }).notNull(),
+});
+export const periodClose = app.table('period_close', {
+  id: id(),
+  orgId: orgId(),
+  through: date('through').notNull(),
+  eventId: eventId(),
 });
 export const fxRate = app.table('fx_rate', {
   id: id(),

@@ -24,6 +24,7 @@ import {
   vatPosition,
   totalOwed,
   UNIT_LABELS,
+  WITHHOLDING_LABELS,
   type Bill,
   type Cost,
   type Currency,
@@ -34,6 +35,7 @@ import {
   type MoneyAccount,
   type Tool,
   type VatRate,
+  type Withholding,
 } from '@estancia/domain';
 import type { AssistantContext } from './context.ts';
 import { extractFuture } from './dates.ts';
@@ -52,7 +54,7 @@ import {
 } from './kit.ts';
 import { digitize, normalize } from './text.ts';
 
-const answer = (text: string): Interpretation => ({ kind: 'answer', text });
+export const answer = (text: string): Interpretation => ({ kind: 'answer', text });
 
 /** "50 mil", "dos millones y medio", "un millón 200 mil": siempre en cifras. */
 export function digitizeMoney(plain: string): string {
@@ -115,9 +117,9 @@ const accountIn = (said: Said, pool: readonly LedgerAccount[]) =>
   )[0]?.id ?? WORDS.find(([re, a]) => pool.includes(a) && re.test(said.plain))?.[1];
 
 const BILL = /\b(facturas?|facturamos|facture)\b/;
-const PAID =
+export const PAID =
   /\b(pagamos|pague|pagaron|le pagamos|pago (a|de)|registra\w* (un |el )?pago|abonamos)\b/;
-const COLLECTED = /\b(cobramos|cobre|cobraron|nos pag(o|aron)|cobro (a|de))\b/;
+export const COLLECTED = /\b(cobramos|cobre|cobraron|nos pag(o|aron)|cobro (a|de))\b/;
 const SPENT = /\b(gastamos|gaste|gastaron|gasto de|un gasto)\b/;
 const ORDERED =
   /\b(pedimos|pedi|encargamos|encargue|compramos|compre|hace\w* un pedido|pedido (a|de) \d)\b/;
@@ -192,7 +194,7 @@ const catalog = (ctx: AssistantContext): Item[] => [
   ...ctx.data.veterinary,
 ];
 /** Cuentas en el orden en que se dijeron. "El banco" alcanza si hay uno solo. */
-function accountsSaid(said: Said, list: readonly MoneyAccount[]): MoneyAccount[] {
+export function accountsSaid(said: Said, list: readonly MoneyAccount[]): MoneyAccount[] {
   const found = new Set<MoneyAccount>();
   for (const chunk of said.text.split(/\b(?=(?:desde|del|de|al|a|en|con|la|el)\b)/)) {
     const own = pick(chunk.trim(), list);
@@ -213,7 +215,7 @@ function accountsSaid(said: Said, list: readonly MoneyAccount[]): MoneyAccount[]
   return [...found];
 }
 
-function financeOf(ctx: AssistantContext): Finance {
+export function financeOf(ctx: AssistantContext): Finance {
   if (!ctx.data.finance)
     throw decline(
       'Tu rol o tu alcance no incluyen las finanzas de la organización. No guardé nada.',
@@ -238,7 +240,7 @@ export function amountSaid(said: Said, s: Slots, question: string) {
   s.amount = Number(s.amount).toFixed(2);
   return s.amount;
 }
-function partnerSaid(
+export function partnerSaid(
   said: Said,
   s: Slots,
   ctx: AssistantContext,
@@ -262,7 +264,7 @@ function partnerSaid(
     (list.length > 0 ? list : ctx.data.partners).map((p) => p.name),
   );
 }
-function accountSaid(
+export function accountSaid(
   said: Said,
   s: Slots,
   list: readonly MoneyAccount[],
@@ -581,9 +583,9 @@ function bill(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   );
 }
 
-function pay(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+/** La factura pendiente que se paga o se cobra. Si hay varias posibles, pregunta. */
+export function billSaid(said: Said, s: Slots, ctx: AssistantContext) {
   const f = financeOf(ctx);
-  said.date(s, 'payment.record');
   if (!s.direction)
     s.direction = COLLECTED.test(said.plain) || /\bcobro\b/.test(said.plain) ? 'sale' : 'purchase';
   const sale = s.direction === 'sale';
@@ -612,37 +614,73 @@ function pay(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   );
   if (chosen.length === 1) s.bill = chosen[0]!.id;
   if (!s.bill && own.length === 1) s.bill = own[0]!.id;
-  const b = own.find((x) => x.id === s.bill);
-  if (chosen.length !== 1 || !said.asking) {
-    const list = amounts(digitizeMoney(said.plain));
+  return {
+    partner,
+    sale,
+    /** La respuesta fue elegir la factura: sus números no son un importe. */
+    chose: chosen.length === 1 && said.asking !== undefined,
+    bill: own.find((x) => x.id === s.bill),
+    question: () => ask('bill', '¿Cuál factura?', own.map(label)),
+  };
+}
+
+const WITHHELD =
+  /\b(\d+(?:\.\d+)?)(?: pesos)? de retencion(?:es)?(?: de| por)?(?: (ganancias|iva|ingresos brutos|iibb|seguridad social|suss))?\b/;
+const TAX_WORDS: Record<string, Withholding> = {
+  ganancias: 'income',
+  iva: 'vat',
+  'ingresos brutos': 'gross_income',
+  iibb: 'gross_income',
+  'seguridad social': 'social',
+  suss: 'social',
+};
+
+function pay(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  const f = financeOf(ctx);
+  said.date(s, 'payment.record');
+  const plain = digitizeMoney(said.plain);
+  const kept = WITHHELD.exec(plain);
+  if (kept) {
+    s.withheld = Number(kept[1]).toFixed(2);
+    if (kept[2]) s.tax = TAX_WORDS[kept[2]]!;
+  }
+  if (said.asking === 'tax')
+    s.tax = Object.entries(TAX_WORDS).find(([w]) => said.plain.includes(w))?.[1] ?? '';
+  const { partner, sale, chose, bill: b, question } = billSaid(said, s, ctx);
+  if (!chose && said.asking !== 'tax') {
+    const list = amounts(kept ? plain.replace(kept[0], ' ') : plain);
     if (said.asking === 'amount' || list.length === 1) {
-      const n =
-        said.asking === 'amount'
-          ? /\b\d+(?:\.\d+)?\b/.exec(digitizeMoney(said.plain))?.[0]
-          : list[0];
+      const n = said.asking === 'amount' ? /\b\d+(?:\.\d+)?\b/.exec(plain)?.[0] : list[0];
       if (n && said.asking !== 'bill') s.amount = Number(n).toFixed(2);
     }
   }
-  if (!b) throw ask('bill', '¿Cuál factura?', own.map(label));
+  if (!b) throw question();
   const spoken = currencySaid(said.plain);
   if (spoken && spoken !== b.currency)
     throw decline(
       `Esa factura está en ${b.currency === 'ARS' ? 'pesos' : 'dólares'}. Pasá primero el dinero a una cuenta en esa moneda. No guardé nada.`,
     );
-  const rest = owed(b);
+  if (s.withheld && !s.tax)
+    throw ask('tax', '¿De qué impuesto es la retención?', Object.values(WITHHOLDING_LABELS));
+  // Lo retenido también cancela la factura.
+  const rest = sumMoney([owed(b), `-${s.withheld ?? '0'}`]);
+  if (toCents(rest) <= 0n)
+    throw decline('La retención no puede ser igual o mayor que lo que se debe. No guardé nada.');
   if (/\b(tod[oa]|total|complet[oa]|entera|saldamos|cancelamos)\b/.test(said.plain))
     s.amount = rest;
   if (!s.amount)
     throw ask(
       'amount',
-      `Quedan ${formatMoney(rest, b.currency)}. ¿Cuánto se ${sale ? 'cobró' : 'pagó'}?`,
+      `Quedan ${formatMoney(rest, b.currency)}${s.withheld ? ' sin la retención' : ''}. ¿Cuánto se ${sale ? 'cobró' : 'pagó'}?`,
       ['Todo'],
     );
   if (toCents(s.amount) > toCents(rest)) {
     delete s.amount;
-    throw ask('amount', `De esa factura quedan ${formatMoney(rest, b.currency)}. ¿Cuánto fue?`, [
-      'Todo',
-    ]);
+    throw ask(
+      'amount',
+      `De esa factura quedan ${formatMoney(rest, b.currency)}${s.withheld ? ' sin la retención' : ''}. ¿Cuánto fue?`,
+      ['Todo'],
+    );
   }
   s.currency = b.currency;
   const account = accountSaid(
@@ -653,15 +691,25 @@ function pay(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   );
   const occurredOn = when(s, ctx);
   const left = sumMoney([rest, `-${s.amount}`]);
+  const tax = s.tax as Withholding;
   return operation(
     {
       type: 'payment.record',
-      payload: { billId: b.id, accountId: account.id, amount: s.amount, occurredOn },
+      payload: {
+        billId: b.id,
+        accountId: account.id,
+        amount: s.amount,
+        ...(s.withheld ? { withholdings: [{ tax, amount: s.withheld }] } : {}),
+        occurredOn,
+      },
     },
-    `${sale ? 'Cobro a' : 'Pago a'} ${partner.name}: ${formatMoney(s.amount, b.currency)} ${sale ? 'en' : 'desde'} ${account.name}, ${formatDate(occurredOn)}. ${toCents(left) === 0n ? 'La factura queda saldada' : `Quedan ${formatMoney(left, b.currency)}`}`,
-    ['Solo lo registro: no muevo dinero de ninguna cuenta real.'],
+    `${sale ? 'Cobro a' : 'Pago a'} ${partner.name}: ${formatMoney(s.amount, b.currency)} ${sale ? 'en' : 'desde'} ${account.name}${s.withheld ? `, más ${formatMoney(s.withheld, b.currency)} de retención de ${WITHHOLDING_LABELS[tax]}` : ''}, ${formatDate(occurredOn)}. ${leaves(left, b.currency)}`,
+    [ONLY_NOTED],
   );
 }
+export const leaves = (left: string, currency: Currency) =>
+  toCents(left) === 0n ? 'La factura queda saldada' : `Quedan ${formatMoney(left, currency)}`;
+export const ONLY_NOTED = 'Solo lo registro: no muevo dinero de ninguna cuenta real.';
 
 function spend(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   const f = financeOf(ctx);

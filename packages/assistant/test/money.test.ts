@@ -21,6 +21,7 @@ const bill = (n: number, extra: Partial<Bill>): Bill => ({
   other: '0.00',
   total: '121000.00',
   paid: '0.00',
+  credited: '0.00',
   lines: [],
   ...extra,
 });
@@ -35,11 +36,39 @@ const result = (month: string, account: 'fuel' | 'freight' | 'cattle_sale', amou
 });
 const finance: Finance = {
   accounts: [
-    { id: BANK, name: 'Banco Nación', kind: 'bank', currency: 'ARS', balance: '900000.00' },
-    { id: CASH, name: 'Caja chica', kind: 'cash', currency: 'ARS', balance: '30000.00' },
-    { id: USD, name: 'Caja dólares', kind: 'cash', currency: 'USD', balance: '500.00' },
+    {
+      id: BANK,
+      name: 'Banco Nación',
+      kind: 'bank',
+      currency: 'ARS',
+      balance: '900000.00',
+      reconciledOn: null,
+      pending: 2,
+    },
+    {
+      id: CASH,
+      name: 'Caja chica',
+      kind: 'cash',
+      currency: 'ARS',
+      balance: '30000.00',
+      reconciledOn: null,
+      pending: 2,
+    },
+    {
+      id: USD,
+      name: 'Caja dólares',
+      kind: 'cash',
+      currency: 'USD',
+      balance: '500.00',
+      reconciledOn: null,
+      pending: 2,
+    },
   ],
   bills: [bill(320, {}), bill(321, { direction: 'sale', partnerId: FRIGO, total: '5000000.00' })],
+  credits: [],
+  cheques: [],
+  withheldDue: [],
+  closedThrough: null,
   results: [
     result('2026-12', 'fuel', '80000.00'),
     result('2026-11', 'fuel', '70000.00'),

@@ -21,6 +21,7 @@ export const task = (n: number, t: Partial<Task>): Task => ({
   protocolId: null,
   planId: null,
   billId: null,
+  chequeId: null,
   source: 'manual',
   estimated: false,
   remindDays: [7, 1, 0],

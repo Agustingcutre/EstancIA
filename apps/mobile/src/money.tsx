@@ -3,6 +3,7 @@ import {
   formatDate,
   formatMoney,
   formatQuantity,
+  inPlay,
   isPaid,
   owed,
   pendingOf,
@@ -83,6 +84,7 @@ export function MoneyScreen({ act }: { act: Act }) {
   const due = finance.bills
     .filter((b) => !isPaid(b))
     .sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'));
+  const cheques = finance.cheques.filter(inPlay);
   const month = today.slice(0, 7);
   const vat = vatPosition(finance.vat, month);
   const row = (b: Bill) => (
@@ -155,6 +157,74 @@ export function MoneyScreen({ act }: { act: Act }) {
           percepciones.
         </Text>
       </View>
+      {cheques.length > 0 && (
+        <View>
+          <Heading>Cheques</Heading>
+          {cheques.map((c) => {
+            const own = c.kind === 'own';
+            return (
+              <View key={c.id} style={[s.line, { gap: 6 }]}>
+                <Text style={s.label}>
+                  {`${own ? 'A' : 'De'} ${data.partners.find((p) => p.id === c.partnerId)?.name ?? ''}`}
+                </Text>
+                <Text style={s.body}>
+                  {`${formatMoney(c.amount, c.currency)}, N.º ${c.number} de ${c.bank}`}
+                </Text>
+                <View style={s.row}>
+                  <Tag tone={c.dueOn < today ? 'error' : 'plain'}>
+                    {`${own ? 'Se debita' : 'Se deposita'} ${relativeDay(c.dueOn, today)}`}
+                  </Tag>
+                </View>
+                {write && (
+                  <View style={[s.row, { marginLeft: -8 }]}>
+                    {c.dueOn <= today && (
+                      <Button
+                        plain
+                        title={own ? 'Se debitó' : 'Se depositó'}
+                        onPress={() =>
+                          act('cheque', { cheque: c.id, to: own ? 'cleared' : 'deposited' })
+                        }
+                      />
+                    )}
+                    <Button
+                      plain
+                      title="Lo rechazaron"
+                      onPress={() => act('cheque', { cheque: c.id, to: 'rejected' })}
+                    />
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {finance.credits.length > 0 && (
+        <View>
+          <Heading>Anticipos y saldos a favor</Heading>
+          {finance.credits.map((c) => (
+            <View key={c.id} style={[s.line, { gap: 4 }]}>
+              <Text style={s.label}>
+                {data.partners.find((p) => p.id === c.partnerId)?.name ?? ''}
+              </Text>
+              <Text style={s.body}>
+                {`${formatMoney(c.left, c.currency)} ${c.direction === 'purchase' ? 'a favor nuestro' : 'a favor del cliente'}`}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {write && data.partners.length > 0 && (
+        <Button
+          title="Pagar un anticipo"
+          onPress={() => act('advance', { direction: 'purchase' })}
+        />
+      )}
+      {write && finance.bills.length > 0 && (
+        <Button title="Cargar nota de crédito" onPress={() => act('billCredit')} />
+      )}
+      {write && finance.accounts.length > 0 && (
+        <Button title="Conciliar con el extracto" onPress={() => act('reconcile')} />
+      )}
       {write && data.partners.length > 0 && (
         <Button
           title="Cargar factura de compra"

@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import {
   ACTIVITY_LABELS,
   addDays,
+  addMoney,
   addMonths,
   behaviorOf,
   BEHAVIOR_LABELS,
@@ -22,7 +23,9 @@ import {
   LEDGER,
   monthName,
   monthsIn,
+  negate,
   rateOn,
+  toCents,
   todayIn,
   type Behavior,
   type Category,
@@ -37,7 +40,8 @@ import {
 import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
-import { pastOnly, stockCosts, today, type StockCosts } from './finance.ts';
+import { creditedLines, stockCosts, type StockCosts } from './finance.ts';
+import { counts, pastOnly, today } from './ledger.ts';
 import { activeFarm, getHerd, notFuture, standing } from './livestock.ts';
 import { wholeOrg } from './organization.ts';
 
@@ -133,12 +137,22 @@ async function costBook(ctx: TenantContext, costs: StockCosts, cattle: readonly 
   };
 
   // Facturas de compra.
-  const lines = await tx
-    .select({ l: t.billLine, b: t.bill, partner: t.partner.name })
+  const back = creditedLines(ctx);
+  const billed = await tx
+    .select({ l: t.billLine, b: t.bill, partner: t.partner.name, back: back.net })
     .from(t.billLine)
     .innerJoin(t.bill, eq(t.bill.id, t.billLine.billId))
     .innerJoin(t.partner, eq(t.partner.id, t.bill.partnerId))
+    .leftJoin(back, eq(back.lineId, t.billLine.id))
     .where(standing(ctx, t.bill.eventId));
+  // Una nota de crédito abarata el mismo renglón: sigue su imputación y sus correcciones.
+  const lines = billed
+    .map(({ l, back, ...r }) => ({
+      ...r,
+      gross: Number(l.net),
+      l: { ...l, net: back ? addMoney(l.net, negate(back)) : l.net },
+    }))
+    .filter(({ l }) => toCents(l.net) > 0n);
   const unlinked: { on: string; amount: number; currency: Currency }[] = [];
   for (const { l, b, partner } of lines) {
     if (b.direction !== 'purchase' || l.orderLineId || l.account === 'cattle_purchase') continue;
@@ -638,7 +652,25 @@ export async function getEconomics(ctx: TenantContext, costs: StockCosts): Promi
   const herdOf = new Map(
     cattle.filter((m) => m.reason === 'sale').map((m) => [m.eventId, m.herdId]),
   );
-  const payments = await tx.select().from(t.payment).where(standing(ctx, t.payment.eventId));
+  // Una nota de crédito no es un pago, y lo que dejó a favor descuenta de lo ya pagado. Un anticipo
+  // cuenta cuando se aplica, porque recién ahí se sabe qué se compró.
+  const payments = [
+    ...(await tx
+      .select({ billId: t.payment.billId, amount: t.payment.amount, on: t.payment.occurredOn })
+      .from(t.payment)
+      .where(and(isNotNull(t.payment.billId), isNull(t.payment.noteId), counts(ctx, t.payment)))),
+    ...(
+      await tx
+        .select({
+          billId: t.creditNote.billId,
+          amount: t.partnerCredit.amount,
+          on: t.partnerCredit.occurredOn,
+        })
+        .from(t.partnerCredit)
+        .innerJoin(t.creditNote, eq(t.creditNote.id, t.partnerCredit.noteId))
+        .where(standing(ctx, t.partnerCredit.eventId))
+    ).map((x) => ({ ...x, amount: negate(x.amount) })),
+  ];
   const conceptOf = new Map(book.entries.map((e) => [e.key, e.concept]));
   const paid = [
     ...book.spent.flatMap(({ j }) =>
@@ -661,13 +693,13 @@ export async function getEconomics(ctx: TenantContext, costs: StockCosts): Promi
           ({ l, b }) =>
             b.id === p.billId && b.direction === 'purchase' && l.account !== 'cattle_purchase',
         )
-        .map(({ l, b }) => ({
-          on: p.occurredOn,
+        .map(({ l, b, gross }) => ({
+          on: p.on,
           farmId: b.farmId,
           concept:
             conceptOf.get(l.id) ??
             (l.itemId ? CONCEPT_OF_ITEM[book.items.get(l.itemId)!.kind] : 'other'),
-          amount: (Number(p.amount) * Number(l.net)) / Number(b.total),
+          amount: (Number(p.amount) * gross) / Number(b.total),
           currency: b.currency,
         })),
     ),

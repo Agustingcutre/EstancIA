@@ -284,6 +284,16 @@ test('finanzas sin señal: pago y gasto bajan el saldo y se registran al volver'
   await pending(page);
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
   await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
+
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Finanzas' }).click();
+  await page.getByRole('button', { name: 'Conciliar con el extracto' }).click();
+  await page.getByLabel('Saldo del extracto').fill('30.001');
+  await expect(page.getByText(/Hay \$\s1 de diferencia/)).toBeVisible();
+  await page.getByLabel('Saldo del extracto').fill('30.000');
+  await page.getByRole('button', { name: 'Conciliar', exact: true }).click();
+  await pending(page);
+  await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
 });
 
 test('depósitos sin señal: un recuento ajusta el saldo y se registra al volver', async ({

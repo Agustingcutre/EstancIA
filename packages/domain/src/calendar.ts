@@ -165,6 +165,7 @@ export const taskSchema = z.object({
   ]),
   /** El comprobante que vence. */
   billId: z.uuid().nullable(),
+  chequeId: z.uuid().nullable(),
   estimated: z.boolean(),
   remindDays: z.array(z.number()),
   repeatDays: z.number().nullable(),
@@ -279,6 +280,7 @@ export function expiryTasks(d: SupplyInput): Task[] {
         protocolId: null,
         planId: null,
         billId: null,
+        chequeId: null,
         source: 'stock',
         estimated: false,
         remindDays: [30, 7],

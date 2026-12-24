@@ -40,7 +40,7 @@ export function Vat({ finance, month }: { finance: Finance; month: string }) {
         HEADER,
         ...bills.map((b) => [
           formatDate(b.issuedOn),
-          b.direction === 'sale' ? 'Venta' : 'Compra',
+          `${b.kind === 'credit' ? 'Nota de crédito, ' : ''}${b.direction === 'sale' ? 'venta' : 'compra'}`,
           b.number ?? '',
           b.partner,
           b.taxId ?? '',

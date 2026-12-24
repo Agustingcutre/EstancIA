@@ -67,6 +67,16 @@ export function recordFor(
     };
   }
   if (t.source === 'finance') {
+    const cheque = data.finance?.cheques.find((c) => c.id === t.chequeId);
+    if (cheque) {
+      const own = cheque.kind === 'own';
+      return {
+        action: 'cheque',
+        label: own ? 'Registrar débito' : 'Registrar depósito',
+        needs: 'finance.write',
+        preset: { cheque: cheque.id, to: own ? 'cleared' : 'deposited' },
+      };
+    }
     const bill = data.finance?.bills.find((b) => b.id === t.billId);
     if (!bill) return null;
     return {
@@ -99,7 +109,7 @@ const SOURCE: Record<Task['source'], string> = {
   farm_work: 'Sale de una labor planificada',
   grazing: 'Sale de los días de pastoreo del potrero',
   document: 'Sale del vencimiento de un papel guardado',
-  finance: 'Sale del vencimiento de una factura',
+  finance: 'Sale del vencimiento de una factura o de un cheque',
   stock: 'Sale del vencimiento cargado en el inventario',
 };
 

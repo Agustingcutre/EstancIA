@@ -8,6 +8,7 @@ import {
   LEDGER,
   owed,
   pendingOf,
+  toCents,
   todayIn,
   type Bill,
 } from '@estancia/domain';
@@ -42,6 +43,7 @@ export default function Trade() {
       : []),
   ];
   const state = (b: Bill) => {
+    if (toCents(b.credited) >= toCents(b.total)) return <span className="tag">Acreditada</span>;
     if (isPaid(b))
       return <span className="tag good">{b.direction === 'sale' ? 'Cobrada' : 'Pagada'}</span>;
     if (b.dueOn && b.dueOn < today) return <span className="tag bad">Vencida</span>;
@@ -93,13 +95,28 @@ export default function Trade() {
                   <span className="soft small"> · quedan {formatMoney(owed(b), b.currency)}</span>
                 )}
               </p>
+              {toCents(b.credited) > 0n && (
+                <p className="small soft num">
+                  Con notas de crédito por {formatMoney(b.credited, b.currency)}
+                </p>
+              )}
               {state(b)}
             </div>
-            {canBill && !isPaid(b) && (
+            {canBill && (
               <div className="row act">
-                <button className="plain" onClick={() => act('payment', { direction, bill: b.id })}>
-                  {direction === 'sale' ? 'Registrar cobro' : 'Registrar pago'}
-                </button>
+                {!isPaid(b) && (
+                  <button
+                    className="plain"
+                    onClick={() => act('payment', { direction, bill: b.id })}
+                  >
+                    {direction === 'sale' ? 'Registrar cobro' : 'Registrar pago'}
+                  </button>
+                )}
+                {toCents(b.credited) < toCents(b.total) && (
+                  <button className="plain" onClick={() => act('billCredit', { bill: b.id })}>
+                    Nota de crédito
+                  </button>
+                )}
               </div>
             )}
           </li>
@@ -260,7 +277,7 @@ export default function Trade() {
       )}
       <section className="stack">
         <h2>Historia</h2>
-        <History only={['purchase', 'bill', 'payment', 'partner']} />
+        <History only={['purchase', 'bill', 'payment', 'credit', 'partner']} />
       </section>
     </>
   );

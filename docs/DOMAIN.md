@@ -120,6 +120,15 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 
 La posición de un mes es el IVA de las ventas menos el de las compras, por fecha de factura, por empresa y por moneda. El redondeo es por renglón, igual que en cada factura. No es la declaración jurada: no cuenta saldos anteriores, retenciones, percepciones ni prorrateos, y un gasto sin factura no da crédito.
 
+**Cómo se cancela una factura.** Con dinero, un cheque, un saldo a favor o una nota de crédito, más las retenciones. Nunca por más de lo que se debe.
+
+- **Nota de crédito:** corrige renglones de una factura, hasta su neto. Lo que supera la deuda queda como saldo a favor. Acreditar entero un renglón de pedido, o una venta de hacienda, permite volver a facturarlo.
+- **Anticipo:** entra o sale dinero sin factura. No es gasto ni ingreso. Se aplica de a partes y lo que sobra se devuelve.
+- **Cheque propio:** cancela al entregarlo; el banco baja al debitarse. **De terceros:** queda en cartera hasta depositarlo o entregarlo entero. No se acredita antes de su fecha. Al rechazarse vuelven las deudas de quien lo dio y de quien lo recibió. Cada uno pone su fecha en el calendario, sin importe.
+- **Retención:** la que hacemos queda por depositar; la que nos hacen, como crédito. No se calculan: se cargan. Depositarlas no es un gasto nuevo.
+- **Conciliación:** se marcan los movimientos que figuran en el extracto y se guarda solo si da igual al centavo. Lo conciliado no se anula sin anular antes la conciliación.
+- **Cierre:** hasta un mes ya terminado. Cierra los asientos; no frena los registros de hacienda, insumos ni las imputaciones de costos.
+
 ### Depósitos
 
 37. Un traslado saca de un depósito y suma en otro en un solo hecho; la base exige que cierre en cero. Se anula entero, y entre campos hace falta acceso a los dos.

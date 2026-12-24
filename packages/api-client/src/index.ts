@@ -6,6 +6,7 @@ import {
   historySchema,
   costEntrySchema,
   journalSchema,
+  pendingSchema,
   reportSchema,
   uploadedFileSchema,
   taxBillSchema,
@@ -133,6 +134,8 @@ export function createClient({
       ),
     report: (orgId: string, farmId: string, q: { from: string; to: string; currency: Currency }) =>
       call('GET', `${org(orgId)}/farms/${farmId}/report?${new URLSearchParams(q)}`, reportSchema),
+    pending: (orgId: string, accountId: string) =>
+      call('GET', `${org(orgId)}/accounts/${accountId}/pending`, pendingSchema),
     taxBills: (orgId: string, month: string) =>
       call('GET', `${org(orgId)}/tax-bills/${month}`, z.array(taxBillSchema)),
     journal: (orgId: string) => call('GET', `${org(orgId)}/journal`, z.array(journalSchema)),
