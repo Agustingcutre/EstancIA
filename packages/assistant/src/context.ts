@@ -25,7 +25,8 @@ type Collections =
   | 'penLots'
   | 'partners'
   | 'orders'
-  | 'finance';
+  | 'finance'
+  | 'economics';
 /** Lo que el asistente conoce, ya recortado al campo elegido y a lo que el rol puede ver. */
 export type FarmData = Pick<Snapshot, Collections> & {
   farmId: string;
@@ -91,6 +92,7 @@ export function contextFrom(
       orders: local(s.orders),
       // Las cuentas son de toda la organización; las facturas, también: se paga desde donde sea.
       finance: s.finance,
+      economics: s.economics,
       protocols: s.protocols,
       reproduction: s.reproduction.filter((r) => herds.some((h) => h.id === r.herdId)),
       tasks: local(s.tasks),

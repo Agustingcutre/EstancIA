@@ -16,7 +16,11 @@ import {
   ITEM_KINDS,
   ROLES,
   UNITS,
+  type Activity,
+  type Behavior,
+  type BudgetLine,
   type CommandBody,
+  type Concept,
   type Crop,
   type MachineKind,
   type PaddockUse,
@@ -695,4 +699,99 @@ export const journalLine = app.table('journal_line', {
   farmId: uuid('farm_id'),
   herdId: uuid('herd_id'),
   cropId: uuid('crop_id'),
+});
+
+const seq = () => bigint('seq', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
+export const costCenter = app.table('cost_center', {
+  id: id(),
+  orgId: orgId(),
+  parentId: uuid('parent_id'),
+  name: text('name').notNull(),
+  eventId: eventId(),
+});
+export const costUnit = app.table('cost_unit', {
+  seq: seq(),
+  orgId: orgId(),
+  farmId: farmId(),
+  herdId: uuid('herd_id'),
+  cropId: uuid('crop_id'),
+  machineId: uuid('machine_id'),
+  activity: text('activity').$type<Activity>(),
+  centerId: uuid('center_id'),
+  eventId: eventId(),
+});
+export const costRule = app.table('cost_rule', {
+  seq: seq(),
+  orgId: orgId(),
+  farmId: farmId(),
+  scope: text('scope').notNull(),
+  cattlePercent: numeric('cattle_percent'),
+  eventId: eventId(),
+});
+export const costCorrection = app.table('cost_correction', {
+  seq: seq(),
+  orgId: orgId(),
+  key: uuid('key').notNull(),
+  farmId: uuid('farm_id'),
+  herdId: uuid('herd_id'),
+  cropId: uuid('crop_id'),
+  machineId: uuid('machine_id'),
+  centerId: uuid('center_id'),
+  concept: text('concept').$type<Concept>(),
+  behavior: text('behavior').$type<Behavior>(),
+  excluded: boolean('excluded').notNull().default(false),
+  reason: text('reason').notNull(),
+  eventId: eventId(),
+});
+export const referencePrice = app.table('reference_price', {
+  seq: seq(),
+  orgId: orgId(),
+  kind: text('kind', { enum: ['cattle', 'grain'] }).notNull(),
+  key: text('key').notNull(),
+  price: numeric('price').notNull(),
+  currency: currencyOf(),
+  on: date('price_on').notNull(),
+  source: text('source').notNull(),
+  eventId: eventId(),
+});
+export const opportunityCost = app.table('opportunity_cost', {
+  seq: seq(),
+  orgId: orgId(),
+  farmId: farmId(),
+  landHa: numeric('land_ha').notNull(),
+  landPerHa: numeric('land_per_ha').notNull(),
+  currency: currencyOf(),
+  capitalRate: numeric('capital_rate').notNull(),
+  eventId: eventId(),
+});
+export const asset = app.table('asset', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  machineId: uuid('machine_id'),
+  name: text('name').notNull(),
+  cost: money('cost').notNull(),
+  residual: money('residual').notNull(),
+  currency: currencyOf(),
+  boughtOn: date('bought_on').notNull(),
+  lifeYears: integer('life_years').notNull(),
+  eventId: eventId(),
+});
+export const assetRetirement = app.table('asset_retirement', {
+  seq: seq(),
+  orgId: orgId(),
+  assetId: uuid('asset_id').notNull(),
+  retiredOn: date('retired_on').notNull(),
+  reason: text('reason').notNull(),
+  eventId: eventId(),
+});
+export const budgetLine = app.table('budget_line', {
+  seq: seq(),
+  orgId: orgId(),
+  farmId: farmId(),
+  month: date('month').notNull(),
+  line: text('line').$type<BudgetLine>().notNull(),
+  amount: money('amount').notNull(),
+  currency: currencyOf(),
+  eventId: eventId(),
 });

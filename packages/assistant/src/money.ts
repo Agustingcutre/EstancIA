@@ -68,7 +68,7 @@ export function digitizeMoney(plain: string): string {
 const UNIT =
   'rollos?|fardos?|bolson(?:es)?|kilos?|kg|litros?|lts?|dosis|unidades|horas?|cabezas|animales|terner[oa]s?|novill\\w*|vacas?|vaquillonas?|toros?|hectareas?|ha|dias?|toneladas?|tn';
 /** Importes dichos. Un número con unidad es una cantidad, no plata. */
-function amounts(text: string): string[] {
+export function amounts(text: string): string[] {
   const found = [
     ...text.matchAll(/\$ ?(\d+(?:\.\d+)?)/g),
     ...text.matchAll(/\b(\d+(?:\.\d+)?) ?(?:pesos|dolares|usd|mangos)\b/g),
@@ -79,7 +79,7 @@ function amounts(text: string): string[] {
   ].map((m) => m[1]!);
   return [...new Set(found)];
 }
-const currencySaid = (plain: string): Currency | undefined =>
+export const currencySaid = (plain: string): Currency | undefined =>
   /\b(dolar(es)?|usd|verdes)\b|\bu ?s ?\$/.test(plain)
     ? 'USD'
     : /\$|\bpesos\b/.test(plain)
@@ -218,7 +218,7 @@ function financeOf(ctx: AssistantContext): Finance {
     );
   return ctx.data.finance;
 }
-function amountSaid(said: Said, s: Slots, question: string) {
+export function amountSaid(said: Said, s: Slots, question: string) {
   const list = amounts(digitizeMoney(said.plain));
   if (said.asking === 'amount') {
     const n = /\b\d+(?:\.\d+)?\b/.exec(digitizeMoney(said.plain));
@@ -820,7 +820,7 @@ const saidTotals = (rows: readonly { currency: Currency; amount: string }[]) =>
     const total = sumMoney(rows.filter((r) => r.currency === c).map((r) => r.amount));
     return toCents(total) === 0n ? [] : [formatMoney(total, c)];
   }).join(' y ');
-const MONTHS = [
+export const MONTHS = [
   'enero',
   'febrero',
   'marzo',
@@ -835,7 +835,7 @@ const MONTHS = [
   'diciembre',
 ];
 /** Período pedido, en meses completos. Null si no se dijo. */
-function periodSaid(plain: string, today: string) {
+export function periodSaid(plain: string, today: string) {
   const month = today.slice(0, 7);
   const year = Number(today.slice(0, 4));
   if (/\beste mes\b/.test(plain)) return { from: month, to: month, name: 'este mes' };

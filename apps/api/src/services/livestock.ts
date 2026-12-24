@@ -58,7 +58,17 @@ export const standing = (
     | typeof t.machineService.eventId
     | typeof t.stockMovement.eventId
     | typeof t.farmWork.eventId
-    | typeof t.feeding.eventId,
+    | typeof t.feeding.eventId
+    | typeof t.journalLine.eventId
+    | typeof t.costCenter.eventId
+    | typeof t.costUnit.eventId
+    | typeof t.costRule.eventId
+    | typeof t.costCorrection.eventId
+    | typeof t.referencePrice.eventId
+    | typeof t.opportunityCost.eventId
+    | typeof t.asset.eventId
+    | typeof t.assetRetirement.eventId
+    | typeof t.budgetLine.eventId,
 ) =>
   notExists(
     ctx.tx

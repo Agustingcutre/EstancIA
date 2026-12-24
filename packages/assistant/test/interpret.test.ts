@@ -41,6 +41,7 @@ const ctx: AssistantContext = {
     partners: [],
     orders: [],
     finance: null,
+    economics: null,
     protocols: [],
     reproduction: [],
     tasks: [],

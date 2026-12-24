@@ -17,6 +17,7 @@ import {
   createWarehouseSchema,
   DomainError,
   historySchema,
+  costEntrySchema,
   journalSchema,
   inviteSchema,
   memberSchema,
@@ -34,6 +35,7 @@ import * as assistant from './services/assistant.ts';
 import * as org from './services/organization.ts';
 import { listNotifications, markRead } from './services/calendar.ts';
 import { executeCommand } from './services/commands.ts';
+import { listEntries } from './services/costs.ts';
 import { listJournal } from './services/finance.ts';
 import { listHistory } from './services/history.ts';
 import { listMovements } from './services/stock.ts';
@@ -311,6 +313,12 @@ export function createApp({
   );
   route('get', `${o}/journal`, { summary: 'Libro diario', response: z.array(journalSchema) }, (c) =>
     member(c, listJournal),
+  );
+  route(
+    'get',
+    `${o}/costs`,
+    { summary: 'Imputaciones de costos, una por una', response: z.array(costEntrySchema) },
+    (c) => member(c, listEntries),
   );
   route(
     'get',

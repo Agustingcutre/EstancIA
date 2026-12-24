@@ -23,7 +23,8 @@ import { getPlanning, listTasks } from './calendar.ts';
 import { listChutes } from './chute.ts';
 import { listFarming } from './farming.ts';
 import { hidesMoney } from './history.ts';
-import { getFinance, listOrders, listPartners } from './finance.ts';
+import { getEconomics } from './costs.ts';
+import { getFinance, listOrders, listPartners, seesFinance, stockCosts } from './finance.ts';
 import { listFeeding, occupancyByPaddock } from './grazing.ts';
 import { standing } from './livestock.ts';
 import { listMachines } from './machinery.ts';
@@ -230,6 +231,7 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
   const seesStock = can(ctx.role, 'stock.read');
   const seesCattle = can(ctx.role, 'cattle.read');
   const seesTasks = can(ctx.role, 'task.read');
+  const costs = seesFinance(ctx) ? await stockCosts(ctx) : null;
   const occupied = seesCattle ? await occupancyByPaddock(ctx) : null;
   const newer = alias(t.weightRecord, 'newer');
   const vet = alias(t.appUser, 'vet');
@@ -299,7 +301,8 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     ...(seesCattle ? await listFeeding(ctx) : { rations: [], feedings: [], penLots: [] }),
     partners: can(ctx.role, 'partner.write') || seesStock ? await listPartners(ctx) : [],
     orders: seesStock ? await listOrders(ctx) : [],
-    finance: await getFinance(ctx),
+    finance: costs && (await getFinance(ctx, costs)),
+    economics: costs && (await getEconomics(ctx, costs)),
     reproduction: seesCattle ? await reproStatus(ctx) : [],
     tasks: seesTasks ? await listTasks(ctx) : [],
     people: seesTasks

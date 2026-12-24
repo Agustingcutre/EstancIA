@@ -4,6 +4,7 @@ import {
   auditSchema,
   commandResultSchema,
   historySchema,
+  costEntrySchema,
   journalSchema,
   memberSchema,
   meSchema,
@@ -111,6 +112,7 @@ export function createClient({
       call('GET', `${org(orgId)}/farms/${farmId}/movements`, z.array(movementSchema)),
     history: (orgId: string, farmId: string) =>
       call('GET', `${org(orgId)}/farms/${farmId}/history`, z.array(historySchema)),
+    costs: (orgId: string) => call('GET', `${org(orgId)}/costs`, z.array(costEntrySchema)),
     journal: (orgId: string) => call('GET', `${org(orgId)}/journal`, z.array(journalSchema)),
     notifications: (orgId: string) =>
       call('GET', `${org(orgId)}/notifications`, z.array(notificationSchema)),

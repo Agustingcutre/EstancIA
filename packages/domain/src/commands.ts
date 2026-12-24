@@ -18,6 +18,17 @@ import {
   purchaseOrderSchema,
   purchaseReceiveSchema,
 } from './finance.ts';
+import {
+  assetCreateSchema,
+  assetRetireSchema,
+  budgetSetSchema,
+  costCenterSchema,
+  costCorrectSchema,
+  costOpportunitySchema,
+  costPriceSchema,
+  costRuleSchema,
+  costUnitSchema,
+} from './costs.ts';
 import { CURRENCIES, moneySchema } from './money.ts';
 import { z } from 'zod';
 import {
@@ -185,6 +196,15 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('expense.record', expenseRecordSchema),
   command('money.transfer', moneyTransferSchema),
   command('fx.record', fxRecordSchema),
+  command('cost.center', costCenterSchema),
+  command('cost.unit', costUnitSchema),
+  command('cost.rule', costRuleSchema),
+  command('cost.correct', costCorrectSchema),
+  command('cost.price', costPriceSchema),
+  command('cost.opportunity', costOpportunitySchema),
+  command('asset.create', assetCreateSchema),
+  command('asset.retire', assetRetireSchema),
+  command('budget.set', budgetSetSchema),
 ]);
 export type CommandBody = z.infer<typeof commandBodySchema>;
 export type CommandType = CommandBody['type'];
@@ -257,6 +277,15 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'expense.record': 'finance.write',
   'money.transfer': 'finance.write',
   'fx.record': 'finance.write',
+  'cost.center': 'finance.write',
+  'cost.unit': 'finance.write',
+  'cost.rule': 'finance.write',
+  'cost.correct': 'finance.write',
+  'cost.price': 'finance.write',
+  'cost.opportunity': 'finance.write',
+  'asset.create': 'finance.write',
+  'asset.retire': 'finance.write',
+  'budget.set': 'finance.write',
 };
 
 export const commandEnvelopeSchema = z.strictObject({

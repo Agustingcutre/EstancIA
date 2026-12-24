@@ -22,6 +22,7 @@ import {
   type Tool,
   type Weight,
 } from '@estancia/domain';
+import { COST_TOOLS, detectCosts } from './costs.ts';
 import { CHUTE_TOOLS, detectChute } from './chute.ts';
 import type { AssistantContext } from './context.ts';
 import { detectField, FIELD_TOOLS, rainSentence } from './field.ts';
@@ -150,6 +151,7 @@ export function interpretTool(
   const plain = normalize(raw);
   const fresh =
     detectChute(plain, raw, ctx) ??
+    detectCosts(new Said(raw, plain, ctx), ctx) ??
     detectStorage(new Said(raw, plain, ctx), ctx) ??
     detectMoney(new Said(raw, plain, ctx), ctx) ??
     detectPens(new Said(raw, plain, ctx), ctx) ??
@@ -163,7 +165,12 @@ export function interpretTool(
   if (
     ['reason', 'task', 'protocol', 'line', 'bill', 'concept', 'vat', 'account'].includes(
       open?.asking ?? '',
-    )
+    ) ||
+    (open &&
+      open.intent in COST_TOOLS &&
+      ['entry', 'target', 'asset', 'source', 'name', 'activity', 'month'].includes(
+        open.asking ?? '',
+      ))
   )
     intent = open!.intent as Tool;
   if (!intent) return null;
@@ -1270,5 +1277,6 @@ const TOOLS_BY_INTENT: Record<
   ...FIELD_TOOLS,
   ...PEN_TOOLS,
   ...MONEY_TOOLS,
+  ...COST_TOOLS,
   ...STORAGE_TOOLS,
 };

@@ -210,3 +210,67 @@ Orden inicial de reducción de riesgos: 1) núcleo de datos/roles/eventos e inve
 ## 13. Primera instrucción de ejecución
 
 Lee este documento completo y las reglas del entorno. No comiences por crear una home vistosa ni reutilices un repo viejo. Si estás en un chat sin terminal, crea un plan de ingeniería accionable y un prompt de inicio para Claude Code, indicando la limitación. Si estás en Claude Code con una carpeta nueva autorizada, confirma con inspección que está vacía o preparada; nunca sobrescribas datos. Crea el plan, ADR, CLAUDE.md y matriz, y empieza inmediatamente la Fase 1 por una rebanada vertical completa: organización/campo, permisos, inventario contextual de rollos, evento auditado y consulta/alta por voz o texto que use el mismo servicio, con tests y un cliente móvil/web funcional. Después continúa con el backlog en orden, sin detenerte a pedir permiso por decisiones reversibles y documentadas. Si falta una credencial, implementa el contrato y tests de sandbox, marca el bloqueo de integración real y continúa con trabajo no dependiente. No te limites a responder con teoría. No declares una funcionalidad terminada sin pruebas.
+
+## Anexo A: Sistema Integral de Costos y Rentabilidad
+
+Agregado por Agustín González Cutre el 23 de diciembre de 2026. Amplía la sección 5.11 y no reemplaza nada de lo anterior.
+
+Quiero reforzar especialmente el Sistema Integral de Costos y Rentabilidad. Debe ser uno de los pilares fundamentales de EstancIA y estar completamente conectado con la producción, la administración, la tesorería, la contabilidad y la gestión impositiva.
+
+### A.1 Costos ganaderos
+
+- Costo por animal, categoría, rodeo y potrero.
+- Costo por kilo producido.
+- Costo por ternero nacido y destetado.
+- Costo de cría, recría, invernada y feedlot.
+- Costos de alimentación, sanidad, reproducción, personal, maquinaria, pasturas, arrendamientos y transporte.
+- Rentabilidad por animal, rodeo y ciclo productivo.
+- Proyección de costos, resultados y márgenes futuros.
+
+### A.2 Costos agrícolas
+
+- Costo por hectárea, lote, cultivo y campaña.
+- Semillas, fertilizantes, fitosanitarios y labores.
+- Costos de maquinaria propia y contratada.
+- Costo de cosecha, transporte y almacenamiento.
+- Costo por tonelada producida.
+- Margen bruto y rentabilidad por campaña.
+
+### A.3 Motor de costos transversal
+
+Implementa un sistema de centros de costo jerárquicos y configurables que permita distribuir gastos por empresa, establecimiento, actividad, potrero, rodeo, maquinaria, campaña y unidad productiva. Debe contemplar:
+
+- Costos directos e indirectos.
+- Costos fijos y variables.
+- Costos reales y presupuestados.
+- Costos devengados y efectivamente pagados.
+- Amortizaciones.
+- Distribución proporcional de gastos compartidos.
+- Valorización de inventarios.
+- Monedas ARS y USD.
+- Costos de oportunidad, identificados separadamente de los costos contables.
+- Evolución histórica y comparaciones entre períodos.
+
+### A.4 Automatización
+
+Cada operación que tenga un impacto económico debe alimentar automáticamente el sistema de costos. Una factura, una vacunación, el consumo de rollos, una reparación de maquinaria o una labor agrícola deben generar las imputaciones correspondientes sin duplicar registros ni gastos. El usuario deberá poder corregir las imputaciones con permisos y trazabilidad.
+
+### A.5 Inteligencia artificial económica
+
+El asistente de voz deberá ser capaz de analizar los costos y responder preguntas como:
+
+- ¿Cuánto me cuesta producir un kilo de carne?
+- ¿Cuál es mi rodeo más rentable?
+- ¿Cuánto me cuesta mantener una vaca por año?
+- ¿A qué precio tendría que vender para alcanzar determinado margen?
+- ¿Dónde están aumentando mis costos?
+- ¿Qué actividad tiene mayor rentabilidad?
+- ¿Cuánto capital tengo inmovilizado en hacienda e inventarios?
+
+Todas las respuestas deben basarse en datos reales, fórmulas verificables y supuestos explícitos.
+
+### A.6 Análisis y simulación
+
+Desarrolla herramientas para simular escenarios productivos y económicos, modificar precios de venta, costos de alimentación, ganancias de peso, rendimientos agrícolas y tipos de cambio, y comparar resultados sin alterar la contabilidad real. Incorpora dashboards económicos, comparaciones históricas, alertas por desviaciones presupuestarias y proyecciones de rentabilidad.
+
+Integra estos requisitos en el documento maestro, la arquitectura, el modelo de datos, el roadmap y la matriz de pruebas. Cada operación se registra una sola vez, todos los módulos están conectados y todo debe poder gestionarse mediante el asistente de voz nativo.

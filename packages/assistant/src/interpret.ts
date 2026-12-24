@@ -12,6 +12,7 @@ import {
 import type { AssistantContext } from './context.ts';
 import { extractDate } from './dates.ts';
 import { Said } from './kit.ts';
+import { COST_TOOLS, detectCosts } from './costs.ts';
 import { detectMoney, MONEY_TOOLS } from './money.ts';
 import { detectPens, PEN_TOOLS } from './pens.ts';
 import { WORKED } from './field.ts';
@@ -180,8 +181,10 @@ export function interpret(text: string, ctx: AssistantContext, draft?: Draft): I
     (draft !== undefined &&
       ((draft.intent in PEN_TOOLS && plain.split(' ').length <= 3) ||
         draft.intent in STORAGE_TOOLS ||
+        draft.intent in COST_TOOLS ||
         draft.intent in MONEY_TOOLS)) ||
     detectStorage(new Said(text, plain, ctx), ctx) !== null ||
+    detectCosts(new Said(text, plain, ctx), ctx) !== null ||
     detectMoney(new Said(text, plain, ctx), ctx) !== null ||
     detectPens(new Said(text, plain, ctx), ctx) !== null;
   const forage =

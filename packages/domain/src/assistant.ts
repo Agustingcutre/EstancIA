@@ -65,6 +65,17 @@ export const TOOLS = [
   'money.transfer',
   'fx.record',
   'finance.query',
+  'cost.query',
+  'cost.simulate',
+  'cost.center',
+  'cost.unit',
+  'cost.rule',
+  'cost.correct',
+  'cost.price',
+  'cost.opportunity',
+  'asset.create',
+  'asset.retire',
+  'budget.set',
 ] as const;
 export type Tool = (typeof TOOLS)[number];
 

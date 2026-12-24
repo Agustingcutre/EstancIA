@@ -141,6 +141,7 @@ export const ctx: AssistantContext = {
     partners: [],
     orders: [],
     finance: null,
+    economics: null,
     protocols: [
       protocol,
       {

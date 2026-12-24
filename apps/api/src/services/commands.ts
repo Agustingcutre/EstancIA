@@ -13,6 +13,7 @@ import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import * as calendar from './calendar.ts';
 import * as chute from './chute.ts';
+import * as costs from './costs.ts';
 import * as farming from './farming.ts';
 import * as finance from './finance.ts';
 import * as storage from './storage.ts';
@@ -99,6 +100,15 @@ const HANDLERS: Handlers = {
   'expense.record': finance.recordExpense,
   'money.transfer': finance.transferMoney,
   'fx.record': finance.recordRate,
+  'cost.center': costs.createCenter,
+  'cost.unit': costs.setUnit,
+  'cost.rule': costs.setRule,
+  'cost.correct': costs.correct,
+  'cost.price': costs.setPrice,
+  'cost.opportunity': costs.setOpportunity,
+  'asset.create': costs.createAsset,
+  'asset.retire': costs.retireAsset,
+  'budget.set': costs.setBudget,
 };
 
 function canonical(value: unknown): string {

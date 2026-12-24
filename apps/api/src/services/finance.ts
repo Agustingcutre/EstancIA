@@ -59,7 +59,7 @@ async function getAccount(ctx: TenantContext, id: string) {
   return row;
 }
 /** Las cuentas no son de un campo: se usa el día más adelantado de los campos. */
-async function today(ctx: TenantContext) {
+export async function today(ctx: TenantContext) {
   const farms = await ctx.tx.select({ timezone: t.farm.timezone }).from(t.farm);
   return (
     farms
@@ -68,7 +68,7 @@ async function today(ctx: TenantContext) {
       .at(-1) ?? todayIn('UTC')
   );
 }
-async function pastOnly(ctx: TenantContext, on: string) {
+export async function pastOnly(ctx: TenantContext, on: string) {
   if (on > (await today(ctx))) throw new DomainError('validation', 'La fecha no puede ser futura');
 }
 const balanceOf = async (ctx: TenantContext, accountId: string) =>
@@ -733,7 +733,7 @@ async function unbilledSales(ctx: TenantContext): Promise<Finance['unbilled']> {
 }
 
 const NOTHING: Cost = { ARS: '0.00', USD: '0.00', missing: 0 };
-type Part = { amount: number | null; currency: Currency };
+export type Part = { amount: number | null; currency: Currency };
 /** Suma costos por moneda. Lo que no tiene precio se cuenta aparte: nunca vale cero en silencio. */
 function total(parts: readonly Part[]): Cost {
   const by = (c: Currency) =>
@@ -745,7 +745,7 @@ function total(parts: readonly Part[]): Cost {
 }
 
 /** Costo de los artículos y de lo que se usó en cada hecho, con el método de `valuation.ts`. */
-async function stockCosts(ctx: TenantContext) {
+export async function stockCosts(ctx: TenantContext) {
   const undo = alias(t.stockMovement, 'undo');
   const rows = await ctx.tx
     .select({
@@ -791,6 +791,7 @@ async function stockCosts(ctx: TenantContext) {
   };
   const itemCosts: Finance['itemCosts'] = [];
   const byEvent = new Map<string, Part[]>();
+  const issued = new Map<string, Part>();
   for (const [itemId, list] of Map.groupBy(rows, (r) => r.m.itemId)) {
     const v = valuate(
       list.map((r) => ({
@@ -812,19 +813,25 @@ async function stockCosts(ctx: TenantContext) {
     for (const { m } of list)
       if (Number(m.quantity) < 0) {
         const part = { amount: v.issued.get(m.id) ?? null, currency: v.currency };
+        issued.set(m.id, part);
         byEvent.set(m.eventId, [...(byEvent.get(m.eventId) ?? []), part]);
       }
   }
   const [rate] = rates;
   return {
     itemCosts,
+    /** Los movimientos en pie, sin traslados, y lo que costó cada salida. */
+    moves: rows.map((r) => r.m),
+    issued,
+    rates,
     used: (eventIds: readonly string[]) => total(eventIds.flatMap((id) => byEvent.get(id) ?? [])),
     rate: rate ? { on: rate.on, arsPerUsd: rate.arsPerUsd, source: rate.source } : null,
   };
 }
 
-export async function getFinance(ctx: TenantContext): Promise<Finance | null> {
-  if (!seesFinance(ctx)) return null;
+export type StockCosts = Awaited<ReturnType<typeof stockCosts>>;
+
+export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise<Finance> {
   const { tx } = ctx;
   const accounts = await tx
     .select()
@@ -889,7 +896,6 @@ export async function getFinance(ctx: TenantContext): Promise<Finance | null> {
     .where(inArray(j.account, [...EXPENSES, ...INCOMES]))
     .groupBy(month, j.account, j.currency, j.farmId, j.herdId, j.cropId)
     .having(sql`sum(${j.amount}) <> 0`);
-  const costs = await stockCosts(ctx);
   const works = await tx.select().from(t.farmWork).where(standing(ctx, t.farmWork.eventId));
   const cropCosts = [...Map.groupBy(works, (w) => w.cropId)].map(([cropId, list]) => ({
     cropId,
