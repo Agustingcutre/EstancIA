@@ -1,6 +1,7 @@
 'use client';
 import { Scroll } from '@/components/scroll';
 import { useState } from 'react';
+import { Coins, Receipt, Wrench } from '@phosphor-icons/react';
 import {
   ACTIVITY_LABELS,
   addMonths,
@@ -35,7 +36,7 @@ import {
   type CostScope,
   type Currency,
 } from '@estancia/domain';
-import { useAct } from '@/components/actions';
+import { useAct, useStart } from '@/components/actions';
 import { CostChart } from '@/components/cost-chart';
 import { History } from '@/components/history';
 import { Simulator } from '@/components/simulator';
@@ -59,6 +60,7 @@ const PAGE = 30;
 export default function Costs() {
   const { orgId, data, farm, allowed } = useOrg();
   const act = useAct();
+  const start = useStart();
   const [view, setView] = useState<View>('Resumen');
   const [range, setRange] = useState('12');
   const [currency, setCurrency] = useState<Currency>('ARS');
@@ -137,8 +139,8 @@ export default function Costs() {
         <div>
           <h1>Costos</h1>
           <p>
-            Se arman solos con lo que ya registraste: facturas, consumos, labores y arreglos. Nada
-            se carga dos veces.
+            Cargá acá lo que pagaste o te facturaron. Lo demás se suma solo: consumos, labores y
+            arreglos ya registrados no se cargan de nuevo.
           </p>
         </div>
         <div className="filters">
@@ -177,6 +179,31 @@ export default function Costs() {
           )}
         </div>
       </div>
+      {write && (
+        <div className="choices" role="group" aria-label="Cargar costos">
+          <button className="primary" onClick={() => start('expense')}>
+            <Coins size={26} aria-hidden />
+            <span>
+              <strong>Agregar un gasto</strong>
+              <span className="small">Lo que ya pagaste</span>
+            </span>
+          </button>
+          <button onClick={() => start('billIn')}>
+            <Receipt size={26} aria-hidden />
+            <span>
+              <strong>Cargar una factura</strong>
+              <span className="small">Pagada o por pagar</span>
+            </span>
+          </button>
+          <button onClick={() => start('repair')}>
+            <Wrench size={26} aria-hidden />
+            <span>
+              <strong>Arreglo o service</strong>
+              <span className="small">Va directo al costo de la máquina</span>
+            </span>
+          </button>
+        </div>
+      )}
       <div className="filters" role="group" aria-label="Vista">
         {VIEWS.map((v) => (
           <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
@@ -618,11 +645,7 @@ export default function Costs() {
           <section className="stack">
             <div className="row between">
               <h2>Real contra presupuesto</h2>
-              {write && (
-                <button className="primary" onClick={() => act('budget')}>
-                  Cargar presupuesto
-                </button>
-              )}
+              {write && <button onClick={() => act('budget')}>Cargar presupuesto</button>}
             </div>
             {budget.length === 0 ? (
               <div className="empty">

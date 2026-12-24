@@ -222,7 +222,8 @@ export function interpretTool(
   try {
     // "Vacunamos el viernes que viene" es un plan, no algo hecho.
     if (intent === 'health.apply' && !continuing && said.isFuture()) intent = 'health.plan';
-    return TOOLS_BY_INTENT[intent](said, slots, ctx);
+    const r = TOOLS_BY_INTENT[intent](said, slots, ctx);
+    return r.kind === 'operation' ? { ...r, draft: { intent, slots } } : r;
   } catch (e) {
     if (!(e instanceof Reply)) throw e;
     if (!e.reply.asking) return { kind: 'declined', text: e.reply.text };
@@ -251,7 +252,7 @@ function transfer(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
       '¿Qué rodeo se movió?',
       ctx.data.herds.map((h) => h.name),
     );
-  const available = locate(s, ctx, { place: 'from', verb: 'se movió' });
+  const available = locate(s, ctx, { place: 'from', verb: 'se movió', except: s.to });
   if (!s.to || s.to === s.from) {
     delete s.to;
     throw ask(

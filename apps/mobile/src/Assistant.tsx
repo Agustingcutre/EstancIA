@@ -19,6 +19,7 @@ import { randomUUID } from 'expo-crypto';
 import { answerStock, contextFrom, interpret, type Interpretation } from '@estancia/assistant';
 import {
   can,
+  CHANGE,
   COMMAND_PERMISSION,
   decisionOf,
   formatDate,
@@ -37,6 +38,10 @@ interface Entry {
   text: string;
   reply?: Interpretation;
   source?: 'text' | 'voice';
+  /** Lo que se entendió, si se corrigió algo de lo oído. */
+  heard?: string;
+  /** Sigue solo con lo que quedaba de la frase. */
+  more?: boolean;
   open?: OpenScreen;
 }
 
@@ -44,7 +49,7 @@ const EXAMPLES = [
   'Pasé 30 novillitos al potrero 7',
   '¿Qué tenemos para esta semana?',
   'Agendá el service del tractor para el lunes',
-  'Usamos 5 rollos de alfalfa del galpón norte',
+  'Usamos 5 rollos de alfalfa del galpón norte y ayer llovieron 12 milímetros',
 ];
 
 /** Interpreta en el teléfono, así funciona igual con y sin señal. El servidor valida al recibir. */
@@ -55,6 +60,7 @@ const OPEN = {
   vision: 'EstancIA Vision',
   mercado: 'Mercado',
   plan: 'Plan',
+  inventario: 'Depósitos',
 } as const;
 export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
   const { view, farm, enqueue, api, saved } = useSession();
@@ -68,15 +74,35 @@ export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
   const [heard, setHeard] = useState('');
   /** Manos libres: lee la respuesta y vuelve a escuchar. */
   const [handsFree, setHandsFree] = useState(false);
+  const [mute, setMute] = useState(false);
+  /** Lo que quedó de una frase con varias cosas; `queued`, cuando ya le toca. */
+  const rest = useRef<string | null>(null);
+  const [queued, setQueued] = useState<string | null>(null);
+  /** Lo que se dijo por voz se contesta por voz, y si espera una respuesta se vuelve a escuchar. */
+  const aloud = useRef(false);
   const next = useRef(0);
   const scroll = useRef<ScrollViewInstance>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const data = view.snapshot!;
 
-  const add = (entry: Omit<Entry, 'id'>) => {
+  const add = (
+    entry: Omit<Entry, 'id'>,
+    { keep = false, trouble = false }: { keep?: boolean; trouble?: boolean } = {},
+  ) => {
     const id = next.current++;
-    setLog((l) => [...l.map(({ reply: _closed, ...rest }) => rest), { ...entry, id }]);
-    if (entry.from === 'it' && handsFree) speak(entry.text, () => again.current());
+    // Solo lo último que espera una respuesta conserva sus botones.
+    setLog((l) => [...(keep ? l : l.map(({ reply: _closed, ...e }) => e)), { ...entry, id }]);
+    if (entry.from === 'me' || (!handsFree && !aloud.current)) return;
+    // Tras un problema no se insiste: con el micrófono tapado quedaría hablando solo.
+    const then = () => {
+      if (!trouble && (handsFree || entry.reply)) again.current();
+    };
+    if (mute) then();
+    else void speak(entry.text, then);
+  };
+  const follow = () => {
+    setQueued(rest.current);
+    rest.current = null;
   };
   const confirm = (entry: Entry) => {
     const r = entry.reply;
@@ -84,28 +110,53 @@ export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
     // Se agrega antes de guardar: quita los botones y evita confirmar dos veces.
     add({ from: 'me', text: 'Confirmar' });
     enqueue(r.command, r.summary, entry.source ?? 'text').then(
-      () =>
+      () => {
         add({
           from: 'it',
           text: 'Guardado en el teléfono. Queda registrado cuando el servidor lo confirma; lo ves en Más, Pendientes.',
-        }),
-      (err: Error) => add({ from: 'it', text: `No se pudo guardar: ${err.message}` }),
+        });
+        follow();
+      },
+      (err: Error) =>
+        add({ from: 'it', text: `No se pudo guardar: ${err.message}` }, { trouble: true }),
     );
   };
-  const cancel = () => add({ from: 'it', text: 'Cancelado. No registré nada.' });
+  const cancel = (entry: Entry) => {
+    add({ from: 'it', text: 'Cancelado. No registré nada.' });
+    // Lo que seguía dependía de esto: no se puede hacer sin lo que se acaba de cancelar.
+    if (entry.reply?.kind === 'operation' && !entry.reply.draft) rest.current = null;
+    follow();
+  };
 
-  const say = (message: string, from = source) => {
+  const say = (
+    message: string,
+    from = source,
+    { others = [], more = false }: { others?: string[]; more?: boolean } = {},
+  ) => {
     const clean = message.trim();
     const ctx = farm && contextFrom(data, farm.id, new Date(), randomUUID);
     if (!clean || !farm || !ctx) return;
+    hush();
+    aloud.current = from === 'voice';
     setText('');
     setSource('text');
-    const last = log.at(-1);
-    const decision = last?.reply?.kind === 'operation' ? decisionOf(clean) : null;
-    if (last && decision === 'yes') return confirm(last);
-    add({ from: 'me', text: clean });
-    if (decision === 'no') return cancel();
-    const reply = interpret(clean, ctx, draft);
+    const waiting = log.findLast((e) => e.reply?.kind === 'operation');
+    const proposed = waiting?.reply?.kind === 'operation' ? waiting.reply : null;
+    const decision = proposed ? decisionOf(clean) : null;
+    if (waiting && decision === 'yes') return confirm(waiting);
+    const change = proposed?.draft && { ...proposed.draft, asking: CHANGE };
+    const reply = interpret(clean, ctx, draft ?? change, others);
+    // Una respuesta suelta no cierra lo que esperaba confirmación.
+    const keep =
+      proposed !== null &&
+      decision === null &&
+      ['query', 'answer', 'declined'].includes(reply.kind);
+    add(
+      { from: 'me', text: clean, more, ...(reply.heard ? { heard: reply.heard } : {}) },
+      { keep },
+    );
+    if (waiting && decision === 'no') return cancel(waiting);
+    if (reply.rest) rest.current = reply.rest;
     setDraft(reply.kind === 'question' ? reply.draft : undefined);
     if (reply.kind === 'query' || reply.kind === 'answer') {
       const answer =
@@ -113,22 +164,31 @@ export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
       const day = view.savedAt && todayIn(farm.timezone, new Date(view.savedAt));
       const old = day && day !== ctx.today ? `\nDatos bajados el ${formatDate(day)}.` : '';
       const pending = view.queue.some((q) => q.status === 'pending');
-      add({
-        from: 'it',
-        text: `${answer}${old}${pending ? '\nIncluye lo que cargaste y todavía no se envió.' : ''}`,
-        ...(reply.kind === 'answer' && reply.open ? { open: reply.open } : {}),
-      });
+      add(
+        {
+          from: 'it',
+          text: `${answer}${old}${pending ? '\nIncluye lo que cargaste y todavía no se envió.' : ''}`,
+          ...(reply.kind === 'answer' && reply.open ? { open: reply.open } : {}),
+        },
+        { keep },
+      );
+      if (!keep) follow();
     } else if (reply.kind === 'operation') {
-      if (!can(data.role, COMMAND_PERMISSION[reply.command.type]))
+      if (!can(data.role, COMMAND_PERMISSION[reply.command.type])) {
         add({ from: 'it', text: 'Tu rol no permite registrar esto. No guardé nada.' });
-      else
+        follow();
+      } else
         add({
           from: 'it',
           text: [`Voy a registrar: ${reply.summary}. ¿Confirmás?`, ...reply.notices].join(' '),
           reply,
           source: from,
         });
-    } else add({ from: 'it', text: reply.text, reply });
+    } else if (reply.kind === 'question') add({ from: 'it', text: reply.text, reply });
+    else {
+      add({ from: 'it', text: reply.text }, { keep });
+      if (!keep) follow();
+    }
   };
 
   const dictate = async () => {
@@ -144,11 +204,11 @@ export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
           ...data.protocols,
         ].map((x) => x.name),
         text: setHeard,
-        done: (final, problem) => {
+        done: (final, problem, others) => {
           setListening(null);
           // No hace falta revisarlo antes: nada se guarda sin confirmar el resumen.
-          if (final) latest.current(final, 'voice');
-          else if (problem) add({ from: 'it', text: problem });
+          if (final) latest.current(final, 'voice', { others: others ?? [] });
+          else if (problem) add({ from: 'it', text: problem }, { trouble: true, keep: true });
         },
       }),
     );
@@ -161,9 +221,17 @@ export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
     latest.current = say;
     start.current = dictate;
     again.current = () => {
-      if (handsFree && canListen()) void dictate();
+      if (canListen() && !listening) void dictate();
     };
   });
+  useEffect(() => {
+    if (!queued) return;
+    const t = setTimeout(() => {
+      setQueued(null);
+      latest.current(queued, aloud.current ? 'voice' : 'text', { more: true });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [queued]);
   useEffect(() => {
     void readyToListen().then((ready) => {
       if (ready) void start.current();
@@ -235,21 +303,32 @@ export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
         onContentSizeChange={() => scroll.current?.scrollToEnd()}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={s.between}>
+        <View style={{ gap: 10 }}>
           <Title>Asistente</Title>
-          <Button
-            title="Manos libres"
-            selected={handsFree}
-            onPress={() => {
-              if (handsFree) hush();
-              setHandsFree(!handsFree);
-            }}
-          />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button
+              title="Silenciar"
+              selected={mute}
+              onPress={() => {
+                hush();
+                setMute(!mute);
+              }}
+            />
+            <Button
+              title="Manos libres"
+              selected={handsFree}
+              onPress={() => {
+                if (handsFree) hush();
+                setHandsFree(!handsFree);
+              }}
+            />
+          </View>
         </View>
         {log.length === 0 && (
           <>
             <Text style={s.body}>
-              Decime qué pasó en {farm.name}. Antes de registrar te muestro un resumen.
+              Contame qué pasó en {farm.name}, como te salga. Podés decir varias cosas juntas y
+              corregirte. Antes de guardar te muestro un resumen.
             </Text>
             {EXAMPLES.map((x) => (
               <Pressable key={x} role="button" style={[s.line]} onPress={() => say(x, 'text')}>
@@ -279,7 +358,9 @@ export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
               },
             ]}
           >
+            {e.more && <Text style={s.soft}>Sigo con lo otro</Text>}
             <Text style={s.body}>{e.text}</Text>
+            {e.heard && <Text style={s.soft}>Entendí: {e.heard}</Text>}
             {e.reply?.kind === 'question' && (
               <View style={s.row}>
                 {e.reply.options.map((o) => (
@@ -295,7 +376,7 @@ export function Assistant({ onGo }: { onGo: (to: OpenScreen) => void }) {
             {e.reply?.kind === 'operation' && (
               <View style={s.row}>
                 <Button primary title="Confirmar" onPress={() => confirm(e)} />
-                <Button title="Cancelar" onPress={cancel} />
+                <Button title="Cancelar" onPress={() => cancel(e)} />
               </View>
             )}
           </View>

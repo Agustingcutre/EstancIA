@@ -33,7 +33,7 @@ export function project(
   const cattle = base.cattle.map((c) => ({ ...c }));
   const stock = base.stock.map((s) => ({ ...s }));
   let { tasks, animals, weights, chutes, rain, machines, works, workPlans, crops, missions } = base;
-  let { grainTrips, grainTests } = base;
+  let { grainTrips, grainTests, items } = base;
   let { paddocks, feedings, penLots, orders, finance, minimums, adjustments, reservations, hauls } =
     base;
   const cash = (id: string, amount: string) =>
@@ -439,6 +439,11 @@ export function project(
         );
         break;
       }
+      case 'item.add': {
+        const fresh = command.payload.items.flatMap((i) => (i.id ? [{ ...i, id: i.id }] : []));
+        items = [...items, ...fresh.filter((i) => !items.some((x) => x.id === i.id))];
+        break;
+      }
       case 'machine.place': {
         const { machineId, paddockId } = command.payload;
         machines = machines.map((m) => (m.id === machineId ? { ...m, paddockId } : m));
@@ -784,6 +789,7 @@ export function project(
   }
   return {
     ...base,
+    items,
     paddocks,
     feedings,
     penLots,

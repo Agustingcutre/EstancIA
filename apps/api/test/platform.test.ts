@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { loadConfig } from '../src/config.ts';
+import { listenOn, loadConfig } from '../src/config.ts';
 import { app, Client, db, owner, world, type World } from './helpers.ts';
 
 let a: World;
@@ -393,6 +393,18 @@ describe('sincronización, auditoría y contrato', () => {
       NODE_ENV: 'production',
     };
     expect(() => loadConfig(env)).toThrow(/producción/);
+  });
+
+  it('con ingreso de desarrollo atiende solo a esta computadora, salvo que se pida', () => {
+    const env = { DATABASE_URL: 'x', AUTH_MODE: 'dev', AUTH_DEV_SECRET: 'x'.repeat(32) };
+    expect(listenOn(loadConfig(env)).hostname).toBe('127.0.0.1');
+    expect(listenOn(loadConfig({ ...env, HOST: '0.0.0.0' })).hostname).toBe('0.0.0.0');
+    const real = {
+      DATABASE_URL: 'x',
+      AUTH_MODE: 'supabase',
+      SUPABASE_URL: 'https://x.supabase.co',
+    };
+    expect(listenOn(loadConfig(real)).hostname).toBeUndefined();
   });
 
   it('publica OpenAPI con las rutas reales', async () => {

@@ -1,5 +1,7 @@
 export * from './permissions.ts';
 export * from './errors.ts';
+export * from './articles.ts';
+export * from './speech.ts';
 export * from './catalog.ts';
 export * from './money.ts';
 export * from './valuation.ts';

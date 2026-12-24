@@ -1,13 +1,13 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
-import { loadConfig } from './config.ts';
+import { listenOn, loadConfig } from './config.ts';
 import { Database } from './db.ts';
 import { createFileStore } from './files.ts';
 import { discardLoose } from './services/documents.ts';
 
 const config = loadConfig();
 const db = new Database(config.DATABASE_URL);
-const server = serve({ fetch: createApp({ config, db }).fetch, port: config.PORT }, (info) =>
+const server = serve({ fetch: createApp({ config, db }).fetch, ...listenOn(config) }, (info) =>
   console.log(JSON.stringify({ event: 'listening', port: info.port, auth: config.AUTH_MODE })),
 );
 // Repetirlo no duplica avisos, así que varias instancias pueden correrlo a la vez.

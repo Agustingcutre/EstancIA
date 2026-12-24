@@ -6,15 +6,25 @@
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 866 de 866, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 43 de 43 en Chromium: 29 de la web y 14 de la app en vista previa |
+| `pnpm test`                                        | 929 de 929, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 46 de 46 en Chromium: 32 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
 No se probó nada en un teléfono, con audio real ni con Supabase. La integración continua corre en GitHub, con PostgreSQL 17, desde el pull request 1; el resultado de cada commit se ve ahí.
 
+## Lo último
+
+- **Voz:** entiende correcciones ("30, no, perdón, 40"), varias cosas en una frase, palabras oídas distinto y cambios sobre lo propuesto ("no, eran 25"). Espera las pausas y contesta hablando a quien habla.
+- **Artículos con nombre definido:** 647, genéricos, para tildar de una lista. Se pueden sumar hablando.
+- **Botón "Agregar"** en todas las pantallas, con guía de lo que falta antes. Sanidad y Costos tienen sus botones de carga a la vista aunque la organización esté vacía.
+
 ## Fallas encontradas y corregidas en esta etapa
 
+- "Pasé 30 novillitos al potrero 7, no, perdón, 40" proponía 30.
+- Al trasladar, preguntaba si los animales salían del mismo potrero al que iban.
+
+- La API y la web de desarrollo atendían a toda la red, con un ingreso que no pide contraseña: ahora solo a la propia computadora.
 - Con más de mil pesadas, un animal pesado hace tiempo figuraba sin peso, y los pedidos y ventas por facturar más viejos podían no aparecer.
 - La sincronización viajaba sin comprimir.
 - Las tablas anchas no se podían correr con el teclado, y algunos botones no decían lo mismo que se lee en pantalla.
@@ -46,6 +56,8 @@ No quedan fallas graves conocidas abiertas.
 
 ## Límites conocidos
 
+- **Las mejoras de voz se probaron con frases escritas y dictado simulado**, no con audio de campo ni en un teléfono. Una frase con dos traslados encadenados ("del bajo al 7 y del 7 al 1") todavía se lee mal: se ve en el resumen antes de confirmar.
+- La lista de artículos es general: no trae marcas, dosis ni registros de SENASA. En la app, crear un depósito o un potrero necesita señal, y la guía no cuenta lo que quedó sin enviar.
 - **No hay cobro ni precios definidos**, así que terminar la prueba no frena nada. El uso para facturar se recalcula al mirarlo: antes de cobrar hay que congelarlo por mes. No se cobra ni se mide el procesamiento de EstancIA Vision.
 - La copia de los datos sale en CSV con los nombres de columna de la base, sin los adjuntos ni los videos. Se arma en memoria: no se probó con una organización muy grande.
 - **El mercado no cobra, no retiene plata ni garantiza el cumplimiento**, y no adjunta comprobantes ni documentación: eso se arregla entre las partes. Un camión no publica rutas ni agenda, solo su zona y fechas.

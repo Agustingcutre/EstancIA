@@ -39,7 +39,7 @@ Ingresá con `demo@estancia.local`. En desarrollo no hay contraseña; ese ingres
 ### App móvil
 
 ```bash
-cp apps/mobile/.env.example apps/mobile/.env   # IP de tu computadora
+cp apps/mobile/.env.example apps/mobile/.env   # IP de tu computadora, y HOST=0.0.0.0 en apps/api/.env
 pnpm --filter @estancia/mobile android         # o ios
 ```
 

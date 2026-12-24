@@ -202,7 +202,13 @@ export function createClient({
       ),
     say: (
       orgId: string,
-      b: { text: string; farmId: string; source: 'text' | 'voice'; draft?: Draft },
+      b: {
+        text: string;
+        farmId: string;
+        source: 'text' | 'voice';
+        draft?: Draft;
+        alternatives?: string[];
+      },
     ) => call('POST', `${org(orgId)}/assistant/messages`, assistantResponseSchema, b),
     transcribe: (orgId: string, audio: Blob) =>
       call(

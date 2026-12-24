@@ -1,14 +1,18 @@
 import {
+  articleKey,
+  articleNamed,
   can,
   countGap,
   DomainError,
   formatDate,
   formatQuantity,
+  ITEM_KIND_LABELS,
   isWholeUnit,
   needsApproval,
   todayIn,
   UNITS,
   type Adjustment,
+  type CreateItem,
   type Payload,
 } from '@estancia/domain';
 import { asc, eq } from 'drizzle-orm';
@@ -308,6 +312,36 @@ export async function returnStock(run: Run, p: Payload<'stock.return'>): Promise
 }
 
 /** Cómo viene envasado. Solo sirve para cargar más fácil: lo ya registrado no cambia. */
+/** Los de la lista conservan su nombre, su tipo y no se repiten aunque se escriban distinto. */
+export async function insertItems(ctx: TenantContext, items: readonly CreateItem[]) {
+  const own = await ctx.tx.select({ name: t.item.name }).from(t.item);
+  const taken = new Set(own.map((i) => articleKey(i.name)));
+  const rows = items.map((i) => {
+    const known = articleNamed(i.name);
+    if (known && known.kind !== i.kind)
+      throw new DomainError(
+        'validation',
+        `${known.name} va en ${ITEM_KIND_LABELS[known.kind].toLowerCase()}, no en ${ITEM_KIND_LABELS[i.kind].toLowerCase()}`,
+      );
+    const name = known?.name ?? i.name;
+    if (taken.has(articleKey(name)))
+      throw new DomainError('duplicate', `${name} ya está en tus artículos`);
+    taken.add(articleKey(name));
+    return { ...(i.id && { id: i.id }), orgId: ctx.orgId, kind: i.kind, unit: i.unit, name };
+  });
+  return ctx.tx.insert(t.item).values(rows).returning({ id: t.item.id, name: t.item.name });
+}
+export async function addItems(run: Run, p: Payload<'item.add'>): Promise<Outcome> {
+  const rows = await insertItems(run.ctx, p.items);
+  const names = rows.map((r) => r.name);
+  const summary =
+    names.length > 5
+      ? `${names.length} artículos agregados: ${names.slice(0, 4).join(', ')} y ${names.length - 4} más`
+      : `${names.length === 1 ? 'Artículo agregado' : 'Artículos agregados'}: ${names.join(', ')}`;
+  await run.record(null, summary);
+  return { refId: rows[0]!.id, balance: null, summary };
+}
+
 export async function setPack(run: Run, p: Payload<'item.pack'>): Promise<Outcome> {
   const { ctx } = run;
   const item = await getItem(ctx, p.itemId);

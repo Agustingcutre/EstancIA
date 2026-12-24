@@ -68,6 +68,8 @@ export const isWholeUnit = (unit: Unit) => WHOLE_UNITS.includes(unit);
 
 export const createItemSchema = z
   .object({
+    /** Lo elige quien lo crea sin señal, para poder usarlo antes de que responda el servidor. */
+    id: z.uuid().optional(),
     kind: z.enum(CATALOG_KINDS),
     name: z.string().trim().min(2, 'Escribí un nombre').max(80),
     unit: z.enum(UNITS),
@@ -76,6 +78,10 @@ export const createItemSchema = z
     path: ['unit'],
     message: 'Esa unidad no corresponde a este tipo de artículo',
   });
+/** Suma uno o varios artículos. Con un nombre de la lista, manda el de la lista. */
+export const itemAddSchema = z.strictObject({
+  items: z.array(createItemSchema).min(1, 'Elegí al menos un artículo').max(100),
+});
 export type CreateItem = z.infer<typeof createItemSchema>;
 
 export function formatQuantity(quantity: string | number, unit: Unit): string {

@@ -1,21 +1,14 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  createItemSchema,
   formatDate,
   formatQuantity,
-  isSupply,
   ITEM_KIND_LABELS,
-  CATALOG_KINDS,
   ITEM_KINDS,
   packLabel,
-  UNIT_LABELS,
-  UNITS_BY_KIND,
-  type ItemKind,
   type Movement,
 } from '@estancia/domain';
-import { useAct } from '@/components/actions';
-import { FormDialog, text } from '@/components/form';
+import { useAct, useStart } from '@/components/actions';
 import { QuickActions } from '@/components/quick-actions';
 import { History } from '@/components/history';
 import { LowStock, PendingCounts, StockList, VetStock } from '@/components/stock-list';
@@ -25,13 +18,12 @@ import { useOrg } from '@/lib/org';
 const CHANNEL = { web: 'web', mobile: 'celular', voice: 'voz', text: 'asistente' } as const;
 
 export default function Inventory() {
-  const { orgId, farm, data, warehouses, allowed, refresh } = useOrg();
+  const { orgId, farm, data, warehouses, allowed } = useOrg();
   const [movements, setMovements] = useState<Movement[] | null>(null);
   const [shown, setShown] = useState(15);
   const [problem, setProblem] = useState<string | null>(null);
-  const [open, setOpen] = useState<'warehouse' | 'item' | null>(null);
-  const [kind, setKind] = useState<ItemKind>('forage');
   const act = useAct();
+  const start = useStart();
   const farmId = farm?.id;
 
   const load = useCallback(async () => {
@@ -79,33 +71,29 @@ export default function Inventory() {
         <section className="stack">
           <div className="row between">
             <h2>Productos veterinarios</h2>
-            {allowed('stock.receive') &&
-              warehouses.length > 0 &&
-              data.items.some((i) => i.kind === 'veterinary') && (
-                <button className="plain" onClick={() => act('vetReceive')}>
-                  Cargar entrada
-                </button>
-              )}
+            {allowed('stock.receive') && (
+              <button className="plain" onClick={() => start('vetReceive')}>
+                Entraron remedios
+              </button>
+            )}
           </div>
           <VetStock />
         </section>
         <section className="stack">
           <div className="row between">
             <h2>Combustible, repuestos e insumos agrícolas</h2>
-            {warehouses.length > 0 && data.items.some((i) => isSupply(i.kind)) && (
-              <div className="row" style={{ gap: 0 }}>
-                {allowed('stock.receive') && (
-                  <button className="plain" onClick={() => act('supplyIn')}>
-                    Cargar entrada
-                  </button>
-                )}
-                {allowed('stock.consume') && (
-                  <button className="plain" onClick={() => act('supplyOut')}>
-                    Cargar salida
-                  </button>
-                )}
-              </div>
-            )}
+            <div className="row" style={{ gap: 0 }}>
+              {allowed('stock.receive') && (
+                <button className="plain" onClick={() => start('supplyIn')}>
+                  Entraron insumos
+                </button>
+              )}
+              {allowed('stock.consume') && (
+                <button className="plain" onClick={() => start('supplyOut')}>
+                  Se usaron insumos
+                </button>
+              )}
+            </div>
           </div>
           <StockList supplies />
         </section>
@@ -183,7 +171,14 @@ export default function Inventory() {
       <section className="stack">
         <h2>Recuentos y mínimos</h2>
         <History
-          only={['stock.count', 'stock.approve', 'stock.policy', 'stock.minimum', 'item.pack']}
+          only={[
+            'stock.count',
+            'stock.approve',
+            'stock.policy',
+            'stock.minimum',
+            'item.pack',
+            'item.add',
+          ]}
         />
       </section>
       <section className="stack">
@@ -200,16 +195,11 @@ export default function Inventory() {
               <button onClick={() => act('stockPolicy')}>Quién aprueba los recuentos</button>
             )}
             {allowed('warehouse.write') && (
-              <button onClick={() => setOpen('warehouse')}>Agregar depósito</button>
+              <button onClick={() => start('warehouse')}>Agregar depósito</button>
             )}
             {allowed('item.write') && (
-              <button
-                onClick={() => {
-                  setKind('forage');
-                  setOpen('item');
-                }}
-              >
-                Agregar artículo
+              <button className="primary" onClick={() => start('items')}>
+                Agregar artículos
               </button>
             )}
           </div>
@@ -234,62 +224,6 @@ export default function Inventory() {
           );
         })}
       </section>
-
-      {open === 'warehouse' && (
-        <FormDialog
-          title="Agregar depósito"
-          submit="Agregar depósito"
-          onClose={() => setOpen(null)}
-          onSubmit={async (d) => {
-            await api.createWarehouse(orgId, { farmId: farm.id, name: text(d, 'name') });
-            await refresh();
-          }}
-        >
-          <label>
-            Nombre<span className="hint">Como lo llaman en el campo, por ejemplo Galpón norte</span>
-            <input name="name" required autoFocus maxLength={80} />
-          </label>
-        </FormDialog>
-      )}
-      {open === 'item' && (
-        <FormDialog
-          title="Agregar artículo"
-          submit="Agregar artículo"
-          onClose={() => setOpen(null)}
-          onSubmit={async (d) => {
-            await api.createItem(
-              orgId,
-              createItemSchema.parse({ kind, name: text(d, 'name'), unit: text(d, 'unit') }),
-            );
-            await refresh();
-          }}
-        >
-          <label>
-            Tipo
-            <select value={kind} onChange={(e) => setKind(e.target.value as ItemKind)}>
-              {CATALOG_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {ITEM_KIND_LABELS[k]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Nombre
-            <input name="name" required autoFocus maxLength={80} />
-          </label>
-          <label>
-            Se cuenta en
-            <select name="unit" key={kind}>
-              {UNITS_BY_KIND[kind].map((u) => (
-                <option key={u} value={u}>
-                  {UNIT_LABELS[u].many}
-                </option>
-              ))}
-            </select>
-          </label>
-        </FormDialog>
-      )}
     </>
   );
 }

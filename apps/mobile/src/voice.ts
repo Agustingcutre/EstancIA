@@ -1,3 +1,4 @@
+import { bestVoice, joinHeard, pauseAfter, spoken } from '@estancia/domain';
 import { ExpoSpeechRecognitionModule as Recognizer } from 'expo-speech-recognition';
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
@@ -64,11 +65,16 @@ export interface Listening {
   finish: () => void;
   discard: () => void;
 }
+/**
+ * Escucha hasta que la persona termina de hablar. Una pausa para pensar no corta la frase: el
+ * silencio lo medimos acá, y si el teléfono se detiene antes de tiempo se vuelve a escuchar.
+ */
 export async function listen(on: {
   /** Nombres del campo: potreros, rodeos y artículos se entienden mejor si el teléfono los conoce. */
   names: readonly string[];
   text: (partial: string) => void;
-  done: (final: string | null, problem?: string) => void;
+  /** `others`: las otras formas en que el teléfono pudo haber oído lo mismo. */
+  done: (final: string | null, problem?: string, others?: string[]) => void;
 }): Promise<Listening | null> {
   const { granted } = await Recognizer.requestPermissionsAsync();
   if (!granted) {
@@ -76,49 +82,98 @@ export async function listen(on: {
     return null;
   }
   const local = await offlineLocale();
-  let text = '';
+  /** Lo oído en tandas anteriores y los tramos ya cerrados de esta. */
+  let before = '';
+  let closed: string[] = [];
+  let heard = '';
+  let others: string[] = [];
+  let fresh = false;
   let problem: string | undefined;
-  let discarded = false;
+  let state: 'open' | 'closing' | 'discarded' = 'open';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const close = () => {
+    if (state !== 'open') return;
+    state = 'closing';
+    clearTimeout(timer);
+    Recognizer.stop();
+  };
+  const run = () => {
+    fresh = false;
+    closed = [];
+    Recognizer.start({
+      lang: local ?? 'es-AR',
+      interimResults: true,
+      maxAlternatives: 4,
+      // Android 12 y anteriores no escuchan de corrido: cortan en cada pausa y se vuelve a empezar.
+      continuous: Platform.OS !== 'android' || Number(Platform.Version) >= 33,
+      requiresOnDeviceRecognition: local !== null,
+      contextualStrings: [...on.names].slice(0, 100),
+      iosTaskHint: 'dictation',
+      iosCategory: {
+        category: 'playAndRecord',
+        categoryOptions: ['defaultToSpeaker', 'allowBluetooth'],
+        mode: 'default',
+      },
+    });
+  };
   const subscriptions = [
     Recognizer.addListener('result', (e) => {
-      text = e.results[0]?.transcript ?? text;
-      on.text(text);
+      if (!e.results[0]) return;
+      fresh = true;
+      const version = (n: number) =>
+        joinHeard([before, ...closed, (e.results[n] ?? e.results[0]!).transcript]);
+      heard = version(0);
+      others = e.results
+        .map((_, n) => version(n))
+        .filter((v, n, all) => all.indexOf(v) === n && n > 0);
+      if (e.isFinal) closed.push(e.results[0].transcript);
+      on.text(heard);
+      clearTimeout(timer);
+      timer = setTimeout(close, pauseAfter(heard));
     }),
     Recognizer.addListener('error', (e) => {
       if (e.error !== 'aborted')
         problem = PROBLEMS[e.error] ?? 'No pude escuchar. Escribí el mensaje.';
     }),
     Recognizer.addListener('end', () => {
+      if (state === 'open' && fresh && !problem) {
+        before = heard;
+        return run();
+      }
+      clearTimeout(timer);
       subscriptions.forEach((x) => x.remove());
-      const final = discarded ? '' : text.trim();
-      on.done(final || null, final ? undefined : discarded ? undefined : problem);
+      const final = state === 'discarded' ? '' : heard.trim();
+      on.done(final || null, final || state === 'discarded' ? undefined : problem, others);
     }),
   ];
-  Recognizer.start({
-    lang: local ?? 'es-AR',
-    interimResults: true,
-    maxAlternatives: 1,
-    continuous: false,
-    requiresOnDeviceRecognition: local !== null,
-    contextualStrings: [...on.names].slice(0, 100),
-    iosTaskHint: 'dictation',
-    iosCategory: {
-      category: 'playAndRecord',
-      categoryOptions: ['defaultToSpeaker', 'allowBluetooth'],
-      mode: 'default',
-    },
-  });
+  run();
   return {
-    finish: () => Recognizer.stop(),
+    finish: close,
     discard: () => {
-      discarded = true;
+      state = 'discarded';
+      clearTimeout(timer);
       Recognizer.abort();
     },
   };
 }
 
-export function speak(message: string, onDone: () => void) {
+/** La voz más parecida a la de acá que tenga el teléfono. Se busca una sola vez. */
+let voice: Promise<string | undefined> | undefined;
+const findVoice = () =>
+  (voice ??= Speech.getAvailableVoicesAsync().then(
+    (all) => bestVoice(all)?.identifier,
+    () => undefined,
+  ));
+export async function speak(message: string, onDone: () => void) {
   void Speech.stop();
-  Speech.speak(message, { language: 'es-AR', onDone, onError: onDone });
+  const chosen = await findVoice();
+  Speech.speak(spoken(message, new Date().toISOString()), {
+    language: 'es-AR',
+    rate: 1.05,
+    ...(chosen ? { voice: chosen } : {}),
+    onDone,
+    onError: onDone,
+  });
 }
 export const hush = () => void Speech.stop();

@@ -21,6 +21,7 @@ import {
   type Currency,
   type Scenario,
 } from '@estancia/domain';
+import { useStart } from './add';
 import { useFarm, type Act } from './screens';
 import { Button, Choice, color, Heading, Notice, s, Tag, Title } from './ui';
 
@@ -41,6 +42,7 @@ export function CostsScreen({
   setView: (v: CostView) => void;
 }) {
   const { data, farm, allowed, today } = useFarm();
+  const start = useStart();
   const [months, setMonths] = useState('12');
   const [currency, setCurrency] = useState<Currency>('ARS');
   const [change, setChange] = useState<Scenario>(NO_CHANGE);
@@ -87,6 +89,15 @@ export function CostsScreen({
   return (
     <>
       <Title>Costos</Title>
+      {write && (
+        <View style={{ gap: 10 }}>
+          <Text style={s.body}>
+            Cargá acá lo que pagaste o te facturaron. Lo demás se suma solo.
+          </Text>
+          <Button primary title="Agregar un gasto" onPress={() => start('expense')} />
+          <Button title="Cargar una factura" onPress={() => start('billIn')} />
+        </View>
+      )}
       <View style={[s.row, { gap: 8 }]} role="group" aria-label="Vista">
         {COST_VIEWS.map((v) => (
           <Button key={v} title={v} selected={v === view} onPress={() => setView(v)} />

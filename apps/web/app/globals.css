@@ -393,12 +393,14 @@ details[open] > summary::before {
 }
 .top .bell {
   position: relative;
-  margin-left: auto;
 }
 .top .bell .count {
   position: absolute;
   top: 2px;
   right: 0;
+}
+.top > :first-child {
+  margin-right: auto;
 }
 main {
   padding: 32px;
@@ -844,6 +846,82 @@ dialog {
 dialog::backdrop {
   background: rgb(8 28 31 / 0.55);
 }
+/** Las puertas de entrada de una pantalla: qué querés registrar. */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.choices button {
+  height: auto;
+  min-height: 76px;
+  padding: 14px 18px;
+  gap: 14px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.choices button > span {
+  display: grid;
+}
+.choices strong {
+  font-weight: 600;
+}
+.choices .small {
+  font-weight: 400;
+}
+
+/* Lista de artículos y menú "Agregar". */
+.picker {
+  max-height: min(44vh, 420px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 14px 14px;
+}
+.picker fieldset {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+}
+.picker .check {
+  min-height: 40px;
+}
+.menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 24px;
+  align-items: start;
+}
+.menu h3 {
+  margin-bottom: 4px;
+}
+.menu ul,
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.menu li button {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px 10px;
+  margin-left: -10px;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+.steps li:last-child {
+  border-bottom: 0;
+}
+
 dialog form,
 .sheet {
   padding: 26px;
@@ -1041,13 +1119,21 @@ progress {
   .shell {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* En el celular alcanza con el signo: el nombre del campo tiene que entrar. */
+  .top .add {
+    padding: 0 12px;
+  }
   .side,
+  .top .add span,
   .top .voice {
     display: none;
   }
   .top {
     padding: 8px 16px;
     min-height: 60px;
+  }
+  .menu {
+    grid-template-columns: 1fr;
   }
   .top select {
     flex: 1;

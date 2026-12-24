@@ -1,3 +1,4 @@
+import { itemAddSchema } from './catalog.ts';
 import { paddockImportSchema } from './plan.ts';
 import {
   chartAddSchema,
@@ -190,6 +191,7 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('stock.return', stockReturnSchema),
   command('stock.approve', stockApproveSchema),
   command('stock.policy', stockPolicySchema),
+  command('item.add', itemAddSchema),
   command('item.pack', itemPackSchema),
   command('vet.receive', vetReceiveSchema),
   command('herd.create', herdCreateSchema),
@@ -315,6 +317,7 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'stock.policy': 'org.manage',
   'stock.return': 'stock.correct',
   'stock.minimum': 'item.write',
+  'item.add': 'item.write',
   'item.pack': 'item.write',
   'vet.receive': 'stock.receive',
   'herd.create': 'herd.write',

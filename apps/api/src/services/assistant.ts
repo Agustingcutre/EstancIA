@@ -8,6 +8,7 @@ import {
 import {
   COMMAND_PERMISSION,
   DomainError,
+  draftSchema,
   type AssistantResponse,
   type CommandResult,
   type Draft,
@@ -34,7 +35,13 @@ export async function handleMessage(
   interpreter: Interpreter,
   userId: string,
   orgId: string,
-  input: { text: string; farmId: string; source: 'text' | 'voice'; draft?: Draft | undefined },
+  input: {
+    text: string;
+    farmId: string;
+    source: 'text' | 'voice';
+    draft?: Draft | undefined;
+    alternatives?: string[] | undefined;
+  },
 ): Promise<AssistantResponse> {
   const context = await db.asMember(
     userId,
@@ -46,14 +53,16 @@ export async function handleMessage(
     'repeatable read',
   );
   // Fuera de la transacción: un intérprete remoto no debe retener una conexión a la base.
-  const r = await interpreter.interpret(input.text, context, input.draft);
+  const r = await interpreter.interpret(input.text, context, input.draft, input.alternatives);
+  const extra = { ...(r.rest && { rest: r.rest }), ...(r.heard && { heard: r.heard }) };
   if (r.kind === 'answer') return { ...r, sources: [] };
+  if (r.kind === 'declined') return { kind: r.kind, text: r.text, ...extra };
   if (r.kind !== 'operation' && r.kind !== 'query') return r;
   return db.asMember(userId, orgId, async (ctx) => {
     if (r.kind === 'query') {
       ctx.require('stock.read');
       const answer = answerStock(r.query, context, context.data.stock);
-      return { kind: 'answer', ...answer };
+      return { kind: 'answer', ...answer, ...extra };
     }
     ctx.require(COMMAND_PERMISSION[r.command.type]);
     const expiresAt = new Date(Date.now() + PROPOSAL_MINUTES * 60_000);
@@ -74,6 +83,9 @@ export async function handleMessage(
       kind: 'proposal',
       text: [`Voy a registrar: ${r.summary}. ¿Confirmás?`, ...r.notices].join(' '),
       proposal: { id: row!.id, summary: r.summary, expiresAt: expiresAt.toISOString() },
+      // Un borrador con un texto muy largo no volvería a entrar: se propone igual, sin corregir.
+      ...(r.draft && draftSchema.safeParse(r.draft).success && { draft: r.draft }),
+      ...extra,
     };
   });
 }
