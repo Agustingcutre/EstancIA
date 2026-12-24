@@ -577,6 +577,13 @@ td.n {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* Un importe no se parte en dos renglones; una explicación, sí. */
+td.n {
+  white-space: nowrap;
+}
+td.n .soft {
+  white-space: normal;
+}
 .herd {
   display: grid;
   gap: 14px;
@@ -1130,4 +1137,47 @@ dialog form,
 }
 .assistant p {
   white-space: pre-line;
+}
+
+/* Costos */
+.chart {
+  margin: 0;
+}
+.chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart text {
+  font-size: 12px;
+  fill: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.chart .grid {
+  stroke: var(--line);
+}
+.legend {
+  display: flex;
+  gap: 18px;
+}
+.legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 4px;
+}
+.slide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+}
+.slide input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--brand);
 }

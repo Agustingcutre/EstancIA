@@ -18,6 +18,7 @@ import {
   type Snapshot,
 } from '@estancia/domain';
 import { fieldSpecs } from './field.ts';
+import { costSpecs } from './costs.ts';
 import { moneySpecs } from './money.ts';
 import { storageSpecs } from './storage.ts';
 import { penSpecs } from './pens.ts';
@@ -159,6 +160,7 @@ export function specs({
     ...fieldSpecs({ data, farm, newId }),
     ...penSpecs({ data, farm }),
     ...moneySpecs({ data, farm }),
+    ...costSpecs({ data, farm }),
     ...storageSpecs({ data, farm }),
     receive: () => forage('forage.receive'),
     consume: () => forage('forage.consume'),

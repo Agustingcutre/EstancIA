@@ -27,6 +27,7 @@ import {
   RainScreen,
   StorageScreen,
 } from './fieldwork';
+import { CostsScreen, type CostView } from './costs';
 import { MoneyScreen, OrdersScreen } from './money';
 import { Form } from './Form';
 import { Icon } from './icons';
@@ -186,6 +187,7 @@ const MODULES = [
   ['Depósitos', 'stock.read'],
   ['Pedidos', 'stock.read'],
   ['Finanzas', 'finance.read'],
+  ['Costos', 'finance.read'],
 ] as const;
 type Inner = (typeof MODULES)[number][0] | 'Pendientes';
 
@@ -253,6 +255,8 @@ function Main() {
   const session = useSession();
   const [screen, setScreen] = useState<Screen>('Hoy');
   const [form, setForm] = useState<{ name: ActionName; preset: Values } | null>(null);
+  // Vive acá para volver a la misma vista después de guardar un formulario.
+  const [costView, setCostView] = useState<CostView>('Resumen');
   const [taskId, setTaskId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [again, setAgain] = useState(false);
@@ -344,6 +348,7 @@ function Main() {
     if (screen === 'Depósitos') return <StorageScreen act={act} />;
     if (screen === 'Pedidos') return <OrdersScreen act={act} />;
     if (screen === 'Finanzas') return <MoneyScreen act={act} />;
+    if (screen === 'Costos') return <CostsScreen act={act} view={costView} setView={setCostView} />;
     if (screen === 'Sanidad') return <Health act={act} onOpen={open} />;
     return <Today act={act} onOpen={open} onTalk={() => go('Asistente')} />;
   };

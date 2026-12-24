@@ -12,6 +12,7 @@ El campo a la hora en que se lo mira: la portada dibuja el horizonte con la luz 
 - **Petróleo (`brand`): el botón principal y lo elegido.** Un solo botón principal por pantalla.
 - **Un color por área del calendario** (sanidad, reproducción, hacienda, campo, administración), siempre junto a su nombre: el color solo no informa.
 - **Rojo:** atrasado, vencido o borrar. **Ámbar:** falta algo. **Verde:** hecho o validado.
+- **Gráficos:** ventas en azul petróleo (`chart.income`) y costos en teja (`chart.cost`), comprobados para daltonismo y contraste sobre fondo claro. Siempre con leyenda y con la tabla de los mismos números. Un solo eje.
 - **Letra Archivo**, de Omnibus-Type (Buenos Aires), con licencia OFL. Los títulos van más anchos en la web. Los números de tablas son tabulares.
 - **Lo que se toca mide 48 px o más**: se usa con guantes y al sol.
 - **Listas con líneas, no cajas dentro de cajas.** El panel con borde redondeado queda para el asistente, los formularios y los estados vacíos.

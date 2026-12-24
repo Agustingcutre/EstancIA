@@ -84,6 +84,7 @@ export const Heading = ({ children }: { children: ReactNode }) => (
 
 export function Button({
   title,
+  label,
   onPress,
   primary,
   plain,
@@ -91,6 +92,8 @@ export function Button({
   selected,
 }: {
   title: string;
+  /** Para el lector de pantalla, cuando el texto solo no alcanza. */
+  label?: string;
   onPress: () => void;
   primary?: boolean;
   /** Acción secundaria, sin caja. */
@@ -102,6 +105,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label ?? title}
       accessibilityState={{ disabled: Boolean(disabled), selected: Boolean(selected) }}
       disabled={disabled}
       onPress={onPress}

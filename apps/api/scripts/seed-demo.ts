@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { addDays, campaignAt, todayIn } from '@estancia/domain';
+import { addDays, addMonths, campaignAt, todayIn } from '@estancia/domain';
 import { createApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import { Database } from '../src/db.ts';
@@ -440,6 +440,17 @@ if (me.organizations.some((o) => o.isDemo)) {
     amount: '300000',
     occurredOn: on(-5),
   });
+  await send('cattle.exit', {
+    herdId: finishing,
+    paddockId: yard,
+    category: 'novillo',
+    heads: 20,
+    reason: 'sale',
+    occurredOn: on(-8),
+  });
+  const { finance } = (
+    await call<{ snapshot: { finance: { unbilled: { eventId: string }[] } } }>('GET', `${o}/sync`)
+  ).snapshot;
   const sale = await send('bill.record', {
     farmId,
     direction: 'sale',
@@ -448,7 +459,8 @@ if (me.organizations.some((o) => o.isDemo)) {
     issuedOn: on(-8),
     dueOn: on(22),
     currency: 'ARS',
-    lines: [{ account: 'cattle_sale', net: '24000000', vatRate: '10.5' }],
+    exitEventId: finance.unbilled[0]!.eventId,
+    lines: [{ account: 'cattle_sale', net: '24000000', vatRate: '10.5', heads: 20, kilos: '7400' }],
   });
   await send('payment.record', {
     billId: sale,
@@ -477,6 +489,100 @@ if (me.organizations.some((o) => o.isDemo)) {
   });
   await send('stock.minimum', { farmId, itemId: alfalfa, quantity: '120' });
   await send('stock.minimum', { farmId, itemId: fuel, quantity: '500' });
+
+  // Costos: supuestos inventados para mostrar el tablero, no una referencia.
+  await send('fx.record', { on: on(-120), arsPerUsd: '1400', source: 'Valor inventado' });
+  await send('weight.record', { ...young, kilos: '181', occurredOn: on(-119) });
+  for (const [kilos, days] of [
+    ['302', -118],
+    ['331', -4],
+  ] as const)
+    await send('weight.record', {
+      herdId: cria,
+      category: 'vaquillona',
+      heads: 40,
+      kilos,
+      occurredOn: on(days),
+    });
+  for (const [category, heads, kilos, days] of [
+    ['vaca', 150, '412', -118],
+    ['vaca', 150, '426', -3],
+    ['toro', 6, '690', -118],
+    ['toro', 6, '705', -3],
+  ] as const)
+    await send('weight.record', { herdId: cria, category, heads, kilos, occurredOn: on(days) });
+  await send('weight.record', {
+    herdId: finishing,
+    category: 'novillo',
+    heads: 40,
+    kilos: '374',
+    occurredOn: on(-1),
+  });
+  for (const [key, price] of [
+    ['vaca', '1900'],
+    ['toro', '2100'],
+    ['vaquillona', '2700'],
+    ['novillito', '3400'],
+    ['novillo', '3200'],
+  ] as const)
+    await send('cost.price', {
+      kind: 'cattle',
+      key,
+      price,
+      currency: 'ARS',
+      on: on(-1),
+      source: 'Valor inventado',
+    });
+  for (const [refId, activity] of [
+    [cria, 'cria'],
+    [recria, 'recria'],
+    [finishing, 'feedlot'],
+  ] as const)
+    await send('cost.unit', { kind: 'herd', refId, activity });
+  const office = await send('cost.center', { name: 'Administración' });
+  await send('cost.center', { name: 'Seguros', parentId: office });
+  await send('cost.rule', { farmId, scope: 'all', cattlePercent: '70' });
+  await send('asset.create', {
+    farmId,
+    name: 'Tractor grande',
+    machineId: tractor,
+    cost: '60000',
+    residual: '20000',
+    currency: 'USD',
+    boughtOn: on(-700),
+    lifeYears: 10,
+  });
+  // El mismo arreglo cargado como gasto y en la máquina: el tablero avisa que puede estar repetido.
+  await send('machine.service', {
+    machineId: tractor,
+    kind: 'repair',
+    detail: 'Correas y filtros',
+    occurredOn: on(-4),
+    cost: '85000',
+    currency: 'ARS',
+    works: true,
+  });
+  const month = today.slice(0, 7);
+  for (const [line, amount] of [
+    ['feed', '3500000'],
+    ['labor', '150000'],
+    ['fuel', '150000'],
+  ] as const)
+    await send('budget.set', {
+      farmId,
+      line,
+      from: month,
+      to: addMonths(month, 5),
+      amount,
+      currency: 'ARS',
+    });
+  await send('cost.opportunity', {
+    farmId,
+    landHa: '240',
+    landPerHa: '110',
+    currency: 'USD',
+    capitalRate: '4',
+  });
   await db.raiseAlerts();
   const admin = new pg.Client({ connectionString: ownerUrl });
   await admin.connect();

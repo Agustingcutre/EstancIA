@@ -290,3 +290,87 @@ group('alimento y corrales', () => {
     expect(names(fields.find((f) => f.name === 'item0'))).toEqual(['Maíz molido']);
   });
 });
+
+group('costos', () => {
+  const economics = {
+    entries: [
+      {
+        key: 'expense:1',
+        label: 'Sueldos',
+        amount: 1000,
+        currency: 'ARS',
+        on: '2026-12-01',
+        farmId: 'f',
+      },
+    ],
+    centers: [{ id: 'c', name: 'Oficina', parentId: null }],
+    units: [{ kind: 'herd', refId: 'cria', activity: 'cria', centerId: 'c' }],
+    rules: [],
+    assets: [],
+  };
+  const forms = specs({ data: { ...data, economics } as unknown as Snapshot, farm });
+  const built = (f: FormSpec, v: Values) => f.build(resolve(f, v).current);
+
+  it('corregir manda solo lo que se eligió cambiar', () => {
+    const f = forms.costCorrect({ key: 'expense:1' });
+    expect(f.intro).toMatch(/Sueldos.*1\.000.*no cambian/);
+    expect(built(f, { what: 'target', target: 'herd:recria', reason: 'Era de la recría' })).toEqual(
+      {
+        type: 'cost.correct',
+        payload: {
+          key: 'expense:1',
+          target: { kind: 'herd', id: 'recria' },
+          reason: 'Era de la recría',
+        },
+      },
+    );
+    const twice = forms.costCorrect({ key: 'expense:1', off: '1' });
+    expect(built(twice, { ...twice.initial, reason: 'Repetido' }).payload).toEqual({
+      key: 'expense:1',
+      excluded: true,
+      reason: 'Repetido',
+    });
+  });
+  it('el reparto muestra cuánto queda para la otra actividad y vacío lo saca', () => {
+    const f = forms.costRule();
+    expect(resolve(f, { percent: '62,5' }).fields.at(-1)?.hint).toBe(
+      'El 37,5 % restante va a agricultura',
+    );
+    expect(built(f, { percent: '62,5' }).payload).toMatchObject({
+      scope: 'all',
+      cattlePercent: '62.5',
+    });
+    expect(built(f, { percent: '' }).payload).toMatchObject({ cattlePercent: null });
+  });
+  it('un precio en miles llega entero, y el presupuesto con sus meses', () => {
+    expect(
+      built(forms.costPrice(), {
+        what: 'cattle:novillo',
+        price: '3.200',
+        on: '2026-12-01',
+        source: 'x',
+      }).payload,
+    ).toMatchObject({ kind: 'cattle', key: 'novillo', price: '3200', currency: 'ARS' });
+    expect(
+      built(forms.budget(), { ...forms.budget().initial, line: 'feed', amount: '500.000' }).payload,
+    ).toMatchObject({ line: 'feed', amount: '500000' });
+  });
+  it('la actividad se le pone a un rodeo, no a una máquina o a un cultivo', () => {
+    const withMachine = specs({
+      data: {
+        ...data,
+        economics,
+        machines: [{ id: 'm', farmId: 'f', name: 'Tractor' }],
+      } as unknown as Snapshot,
+      farm,
+    }).costUnit();
+    const has = (unit: string) =>
+      resolve(withMachine, { unit }).fields.some((x) => x.name === 'activity');
+    expect([has('herd:cria'), has('machine:m')]).toEqual([true, false]);
+    expect(built(withMachine, { unit: 'machine:m', center: 'none' }).payload).toEqual({
+      kind: 'machine',
+      refId: 'm',
+      centerId: null,
+    });
+  });
+});

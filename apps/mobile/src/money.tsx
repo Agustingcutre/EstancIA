@@ -135,8 +135,7 @@ export function MoneyScreen({ act }: { act: Act }) {
         />
       )}
       <Text style={s.soft}>
-        Según lo cargado. No se conecta con bancos ni con ARCA. Los costos y el libro diario están
-        en la web.
+        Según lo cargado. No se conecta con bancos ni con ARCA. El libro diario está en la web.
       </Text>
     </>
   );

@@ -12,6 +12,7 @@ import {
   todayIn,
 } from '@estancia/domain';
 import { useAct } from '@/components/actions';
+import { BudgetAlert } from '@/components/budget-alert';
 import { Horizon } from '@/components/brand';
 import { FormDialog, text } from '@/components/form';
 import { QuickActions } from '@/components/quick-actions';
@@ -121,6 +122,7 @@ export default function Home() {
           </form>
         </div>
       </section>
+      <BudgetAlert />
       <LowStock />
       <div className="cols">
         {allowed('task.read') ? (

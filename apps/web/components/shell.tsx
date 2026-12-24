@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   Bell,
+  ChartBar,
   Coins,
   CalendarDots,
   ClockCounterClockwise,
@@ -114,6 +115,13 @@ export function useSections() {
         label: 'Finanzas',
         icon: Coins,
         show: data.finance !== null,
+        count: 0,
+      },
+      {
+        href: `${base}/costos`,
+        label: 'Costos',
+        icon: ChartBar,
+        show: data.economics !== null,
         count: 0,
       },
       {

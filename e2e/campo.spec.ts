@@ -299,3 +299,67 @@ test('depósitos: pasar rollos, contar con diferencia y avisar por debajo del m�
   await page.getByRole('link', { name: 'Hoy' }).click();
   await expect(page.getByRole('region', { name: 'Por debajo del mínimo' })).toContainText('38');
 });
+
+test('costos: un gasto se imputa solo, se corrige, se compara, se simula y se pregunta', async ({
+  page,
+}) => {
+  await ranch(page);
+  await herd(page);
+  const form = page.getByRole('dialog');
+  await page.getByRole('link', { name: 'Finanzas' }).click();
+  await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+  await form.getByLabel('Nombre').fill('Banco de prueba');
+  await form.getByLabel('Saldo inicial').fill('5.000.000');
+  await form.getByRole('button', { name: 'Agregar cuenta' }).click();
+  await page.getByRole('button', { name: 'Registrar gasto' }).click();
+  await form.getByLabel('¿En qué?').fill('Jornales');
+  await form.getByLabel('Tipo de gasto').selectOption({ label: 'Sueldos y jornales' });
+  await form.getByLabel('Importe').fill('100.000');
+  await form.getByRole('button', { name: 'Registrar gasto' }).click();
+  await expect(form).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Costos' }).click();
+  await expect(figure(page, 'Costo del período')).toHaveText(/\$\s100\.000/);
+  const view = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await view('Imputaciones');
+  await page.getByRole('button', { name: 'Corregir' }).click();
+  await form.getByLabel('Se le carga a').selectOption({ label: 'Rodeo Cría' });
+  await form.getByLabel('Motivo').fill('Trabajaron con las vacas');
+  await form.getByRole('button', { name: 'Guardar corrección' }).click();
+  await expect(form).toHaveCount(0);
+  await view('Ganadería');
+  await expect(page.getByRole('row', { name: /^Cría/ }).first()).toContainText('100.000');
+
+  await view('Presupuesto');
+  await page.getByRole('button', { name: 'Cargar presupuesto' }).click();
+  await form.getByLabel('De qué').selectOption({ label: 'Personal' });
+  await form.getByLabel('Importe por mes').fill('50.000');
+  await form.getByRole('button', { name: 'Guardar presupuesto' }).click();
+  await expect(page.getByRole('row', { name: /^Personal Desviado/ })).toContainText('+100 %');
+
+  await view('Simulador');
+  // De 0 a 20 %, con el teclado: la pantalla no guarda nada.
+  const slider = page.getByRole('slider', { name: /Los demás costos/ });
+  await slider.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('row', { name: /^Costos/ })).toContainText(/100\.000.*120\.000/);
+  await view('Resumen');
+  await expect(figure(page, 'Costo del período')).toHaveText(/\$\s100\.000/);
+
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  const say = async (what: string) => {
+    await box.getByLabel('Mensaje').fill(what);
+    await box.getByRole('button', { name: 'Enviar' }).click();
+  };
+  await say('¿Cuánto me cuesta producir un kilo de carne?');
+  await expect(box.getByText(/No los estimo/)).toBeVisible();
+  await say('La vaca está a 2000 pesos el kilo según el mercado');
+  await box.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(box.getByText('Listo, quedó registrado')).toBeVisible();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  await view('Supuestos');
+  await expect(page.getByRole('row', { name: /^vacas/ })).toContainText('2.000');
+  await page.getByRole('link', { name: 'Hoy' }).click();
+  await expect(page.getByText(/te pasaste del presupuesto en personal/)).toBeVisible();
+});

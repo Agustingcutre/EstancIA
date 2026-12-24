@@ -238,6 +238,22 @@ describe('reparto', () => {
     expect((await report()).crops).toHaveLength(2);
   });
 
+  it('la regla general no le carga al cultivo lo que es de la hacienda, ni al revés', async () => {
+    await enter(cria, 10);
+    await crop('Lote 1', '30');
+    await run('cost.rule', { farmId: w.farmId, scope: 'all', cattlePercent: '60' });
+    for (const concept of ['feed', 'inputs'] as const) {
+      const key = await spend();
+      await run('cost.correct', { key, concept, reason: 'Prueba' });
+    }
+    const r = await report();
+    expect(r.herds[0]!.byConcept).toEqual([['feed', 1000]]);
+    expect(r.crops[0]!.byConcept).toEqual([['inputs', 1000]]);
+    // Una regla propia del concepto sí manda.
+    await run('cost.rule', { farmId: w.farmId, scope: 'feed', cattlePercent: '50' });
+    expect((await report()).herds[0]!.cost).toBeCloseTo(500, 6);
+  });
+
   it('si no hay a quién darle una parte, esa parte queda a la vista', async () => {
     await enter(cria, 10);
     await spend();
@@ -397,6 +413,11 @@ describe('centros, bienes y presupuesto', () => {
     expect(await now()).toMatchObject([{ budget: 1000, actual: 1050, alert: false }]);
     await spend({ amount: '100', occurredOn: today });
     expect(await now()).toMatchObject([{ actual: 1150, alert: true }]);
+    // Un gasto de un mes sin presupuesto no se compara contra el de este mes.
+    await spend({ amount: '9000', occurredOn: `${addMonths(month, -2)}-10` });
+    expect(deviations(await eco(), await report({ from: addMonths(month, -11) }))).toMatchObject([
+      { budget: 1000, actual: 1150 },
+    ]);
   });
 });
 

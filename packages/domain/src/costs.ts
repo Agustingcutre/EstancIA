@@ -31,6 +31,15 @@ export const CONCEPTS = {
   other: 'Otros gastos',
 } as const;
 export type Concept = keyof typeof CONCEPTS;
+/** Lo que por naturaleza es de una sola actividad: la regla general de reparto no lo parte. */
+const ONLY_FOR: Partial<Record<Concept, 'cattle' | 'crops'>> = {
+  feed: 'cattle',
+  health: 'cattle',
+  repro: 'cattle',
+  pasture: 'cattle',
+  inputs: 'crops',
+  harvest: 'crops',
+};
 export const CONCEPT_KEYS = Object.keys(CONCEPTS) as [Concept, ...Concept[]];
 export const CONCEPT_OF: Partial<Record<LedgerAccount, Concept>> = {
   supplies: 'other',
@@ -451,6 +460,7 @@ interface Names {
 /** De dónde sale: imputado de entrada, por uso de la máquina, o por reparto del gasto compartido. */
 export type Origin = 'direct' | 'machine' | 'shared';
 export interface CostLine {
+  month: string;
   concept: Concept;
   behavior: Behavior;
   origin: Origin;
@@ -563,7 +573,13 @@ export function costReport(e: Economics, names: Names, scope: CostScope): CostRe
       missing++;
       continue;
     }
-    const base = { concept: r.concept, behavior: r.behavior, native: r.native, farmId: r.farmId };
+    const base = {
+      month: r.month,
+      concept: r.concept,
+      behavior: r.behavior,
+      native: r.native,
+      farmId: r.farmId,
+    };
     const stay = (origin: Origin = 'direct', amt = amount) =>
       lines.push({ ...base, origin, target: r.target, targetId: r.targetId, amount: amt });
     if (r.target === 'herd' || r.target === 'crop') {
@@ -599,13 +615,15 @@ export function costReport(e: Economics, names: Names, scope: CostScope): CostRe
       stay();
       continue;
     }
+    const only = rule.scope === 'all' ? ONLY_FOR[r.concept] : undefined;
+    const percent = only ? (only === 'cattle' ? 100 : 0) : Number(rule.cattlePercent);
     // Ganadería se reparte por días-animal; agricultura, por hectárea de los cultivos.
     const cattle = share(
-      (amount * Number(rule.cattlePercent)) / 100,
+      (amount * percent) / 100,
       herds.filter((h) => h.farmId === r.farmId).map((h) => ({ to: h.id, weight: daysOf(h.id) })),
     );
     const field = share(
-      (amount * (100 - Number(rule.cattlePercent))) / 100,
+      (amount * (100 - percent)) / 100,
       crops
         .filter((x) => x.farmId === r.farmId)
         .map((x) => ({ to: x.id, weight: Number(x.areaHa) })),
@@ -867,25 +885,22 @@ export function deviations(e: Economics, r: CostReport): Deviation[] {
   const rows = e.budget.filter(
     (b) => b.month >= r.from && b.month <= r.to && (!r.farmId || b.farmId === r.farmId),
   );
-  const income = (kind: 'cattle' | 'grain') =>
-    sum(
-      e.income
-        .filter(
-          (i) =>
-            i.kind === kind &&
-            i.month >= r.from &&
-            i.month <= r.to &&
-            (!r.farmId || i.farmId === r.farmId),
-        )
-        .map((i) => i[r.currency] ?? 0),
-    );
   return BUDGET_LINES.flatMap((line) => {
-    const budget = sum(rows.filter((b) => b.line === line).map((b) => b[r.currency] ?? 0));
+    const planned = rows.filter((b) => b.line === line);
+    const budget = sum(planned.map((b) => b[r.currency] ?? 0));
     if (budget <= 0) return [];
+    // Solo cuentan los meses y campos que tienen presupuesto: si no, un año se compara con un mes.
+    const covered = new Set(planned.map((b) => `${b.farmId} ${b.month}`));
+    const inPlan = (x: { farmId: string | null; month: string }) =>
+      covered.has(`${x.farmId} ${x.month}`);
     const isIncome = line === 'cattle_income' || line === 'grain_income';
     const actual = isIncome
-      ? income(line === 'cattle_income' ? 'cattle' : 'grain')
-      : (r.byConcept.find(([k]) => k === line)?.[1] ?? 0);
+      ? sum(
+          e.income
+            .filter((i) => i.kind === (line === 'cattle_income' ? 'cattle' : 'grain') && inPlan(i))
+            .map((i) => i[r.currency] ?? 0),
+        )
+      : sum(r.lines.filter((l) => l.concept === line && inPlan(l)).map((l) => l.amount));
     const gap = ((actual - budget) / budget) * 100;
     return [
       { line, budget, actual, percent: gap, alert: isIncome ? gap < -TOLERANCE : gap > TOLERANCE },
@@ -910,6 +925,24 @@ export function changes(now: CostReport, before: CostReport) {
         ];
   }).sort((x, y) => y.change - x.change);
 }
+/** Ventas y costos de cada mes del período. */
+export const monthly = (e: Economics, s: CostScope) =>
+  monthsIn(s.from, s.to).map((month) => {
+    const total = (
+      list: readonly {
+        month: string;
+        farmId: string | null;
+        ARS: number | null;
+        USD: number | null;
+      }[],
+    ) =>
+      sum(
+        list
+          .filter((x) => x.month === month && (!s.farmId || x.farmId === s.farmId))
+          .map((x) => x[s.currency] ?? 0),
+      );
+    return { month, income: total(e.income), cost: total(e.costs), paid: total(e.paid) };
+  });
 export const previous = (s: CostScope): CostScope => {
   const n = monthsBetween(s.from, s.to);
   return { ...s, from: addMonths(s.from, -n), to: addMonths(s.to, -n) };

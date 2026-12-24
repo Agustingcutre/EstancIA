@@ -307,3 +307,21 @@ test('depósitos sin señal: un recuento ajusta el saldo y se registra al volver
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
   await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
 });
+
+test('costos: precio de referencia y presupuesto desde la app, y simular sin señal', async ({
+  page,
+}) => {
+  await prepare(page);
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Costos', exact: true }).click();
+  await page.getByRole('button', { name: 'Supuestos', exact: true }).click();
+  await page.getByRole('button', { name: 'Cargar precio de referencia' }).click();
+  await page.getByLabel('Por kilo vivo').fill('1.900');
+  await page.getByLabel('De dónde sale').fill('Mercado de prueba');
+  await page.getByRole('button', { name: 'Guardar precio' }).click();
+  await expect(page.getByText(/\$\s1\.900 por kilo/)).toBeVisible();
+  await cut(page);
+  await page.getByRole('button', { name: 'Simulador', exact: true }).click();
+  await page.getByRole('button', { name: 'Bajar Precio de la hacienda' }).click();
+  await expect(page.getByText('−5 %')).toBeVisible();
+});

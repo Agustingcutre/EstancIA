@@ -42,6 +42,9 @@ export const area = {
   administracion: '#80560a',
 } as const;
 
+/** Series de un gráfico. Par validado para daltonismo y contraste sobre blanco; va con leyenda. */
+export const chart = { income: '#007a99', cost: '#c2611f' } as const;
+
 export const font = {
   /** Archivo, de Omnibus-Type (Buenos Aires). Ancho variable: los títulos van más anchos. */
   family: 'Archivo',
@@ -57,6 +60,7 @@ export function cssVariables(): string {
   const lines = [
     ...Object.entries(color).map(([k, v]) => `--${kebab(k)}:${v}`),
     ...Object.entries(area).map(([k, v]) => `--area-${k}:${v}`),
+    ...Object.entries(chart).map(([k, v]) => `--chart-${k}:${v}`),
     ...Object.entries(radius).map(([k, v]) => `--radius-${k}:${v}px`),
     `--tap:${tap}px`,
     `--title-width:${font.titleWidth}%`,

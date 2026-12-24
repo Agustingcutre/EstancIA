@@ -52,6 +52,15 @@ erDiagram
   BILL ||--o{ PAYMENT : ""
   ACCOUNT ||--o{ PAYMENT : "caja o banco"
   DOMAIN_EVENT ||--o{ JOURNAL_ENTRY : asienta
+  COST_CENTER |o--o{ COST_CENTER : contiene
+  COST_CENTER |o--o{ COST_UNIT : "agrupa rodeo, cultivo o máquina"
+  FARM ||--o{ COST_RULE : "reparte lo compartido"
+  FARM ||--o{ COST_CORRECTION : "cambia una imputación"
+  ORGANIZATION ||--o{ REFERENCE_PRICE : "valúa existencias"
+  FARM ||--o{ OPPORTUNITY_COST : supuestos
+  FARM ||--o{ ASSET : amortiza
+  ASSET ||--o| ASSET_RETIREMENT : "se da de baja"
+  FARM ||--o{ BUDGET_LINE : "por mes y tipo"
 ```
 
 ## Invariantes
@@ -113,6 +122,30 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 38. Un recuento ajusta el saldo a lo contado, con motivo si hay diferencia. Si el saldo cambió mientras se contaba, no se aplica. Lo registra quien puede corregir el stock.
 39. El stock mínimo es por artículo y por campo, suma todos sus depósitos y no cuenta lotes vencidos.
 40. Un traslado no cambia el costo; lo que sobra en un recuento entra al costo vigente.
+
+### Costos y rentabilidad
+
+41. Un hecho genera una sola imputación. Comprar un insumo no es costo: lo es usarlo, al promedio ponderado. Si dos registros parecen el mismo gasto se avisa, y decide la persona.
+42. Las tablas de costos solo se agregan. Vale lo último que sigue en pie; anular vuelve a lo anterior.
+43. Lo que no tiene precio o cotización no vale cero: se cuenta como faltante y el total se muestra parcial.
+44. El costo de una máquina va a los cultivos según las hectáreas que trabajó en el período. Sin labores, sigue la regla de reparto.
+45. Lo compartido se reparte solo si hay una regla: primero la del centro, después la del tipo de costo y al final la general. Entre rodeos, por días-animal; entre cultivos, por hectáreas. Lo que no se puede repartir queda a la vista.
+46. La regla general no parte lo que es de una sola actividad: alimento, sanidad, reproducción y pasturas van a ganadería; semillas, agroquímicos y cosecha, a agricultura. Una regla propia del tipo de costo sí manda.
+47. El costo de oportunidad nunca se suma a los costos. Un precio de referencia valúa, no registra una venta.
+48. El presupuesto se compara solo en los meses y campos que lo tienen. Se avisa si el gasto lo supera en más del 10 %, o si la venta queda más del 10 % abajo.
+
+| Indicador                  | Fórmula                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| Kilos producidos           | Existencia final menos inicial, más salidas, menos entradas, según pesadas. Sin pesadas, no hay  |
+| Costo por kilo             | Costo del rodeo dividido kilos producidos                                                        |
+| Costo por cabeza y año     | Costo dividido días-animal, por 365                                                              |
+| Por ternero                | Costo del rodeo dividido nacidos, o destetados                                                   |
+| Resultado de un rodeo      | Ventas, menos compras y pases recibidos, más cambio de existencias a precio de hoy, menos costos |
+| Margen bruto de un cultivo | Ventas menos costos variables                                                                    |
+| Precio para un margen      | Costo por kilo o tonelada dividido (1 − margen)                                                  |
+| Amortización               | (Valor − valor final) dividido meses de vida, desde el mes siguiente a la compra                 |
+| Capital inmovilizado       | Hacienda a precio de referencia, insumos al costo y bienes sin amortizar                         |
+| Proyección                 | Presupuesto donde existe; en lo demás, promedio de los últimos 6 meses completos, sin inflación  |
 
 ## De dónde salen las fechas del calendario
 

@@ -1,12 +1,13 @@
 # EstancIA 2.0: reglas permanentes
 
-Plataforma de gestión agropecuaria. La especificación es `docs/PRODUCT_SPEC.md` y no se edita. Antes de trabajar, leé `STATUS.md`. Todo texto visible, documentación y commits van en español rioplatense.
+Plataforma de gestión agropecuaria. La especificación es `docs/PRODUCT_SPEC.md`: no se edita, solo se le suman anexos que pide Agustín. Antes de trabajar, leé `STATUS.md`. Todo texto visible, documentación y commits van en español rioplatense.
 
 ## Reglas que no se negocian
 
 - **Una sola puerta de escritura.** Formulario, voz y cola sin conexión llaman al mismo servicio de dominio. La IA propone; nunca escribe en la base ni genera SQL.
 - **Taxonomía estricta.** Un forraje jamás ofrece ni acepta un producto sanitario. La base lo impide además del servicio.
 - **El stock y el dinero no se editan.** Se corrigen con un movimiento inverso, con autor y motivo.
+- **Los costos se derivan, no se cargan.** Un hecho genera una imputación; se corrige la imputación, nunca el hecho. Las cuentas viven en `packages/domain/src/costs.ts` y las usan todas las pantallas y el asistente.
 - **Todo dato pertenece a una organización.** Tabla nueva: `org_id`, RLS, política y prueba de cruce entre organizaciones.
 - **Repetir no duplica.** Toda operación lleva `commandId`.
 - **Sin simulaciones.** Lo que no tiene proveedor, datos u hardware lo dice en pantalla y figura como bloqueado en la matriz. No se inventan métricas, precios, dosis, pesos ni datos de campos reales.
