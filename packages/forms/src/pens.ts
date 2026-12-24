@@ -5,6 +5,9 @@ import {
   mix,
   PADDOCK_USE_LABELS,
   PADDOCK_USES,
+  PASTURE_METHOD_LABELS,
+  PASTURE_METHODS,
+  lastPasture,
   todayIn,
   UNIT_LABELS,
   type Farm,
@@ -39,6 +42,67 @@ export function penSpecs({ data, farm }: { data: Snapshot; farm: Farm | null }) 
     LINES.reduce<number>((n, i) => n + (v[`item${i}`] ? Number(decimal(v[`pct${i}`])) || 0 : 0), 0);
 
   return {
+    pasture: (preset: Values) => ({
+      title: 'Medir pasto',
+      submit: 'Guardar medición',
+      more: 'Agregar una nota',
+      intro:
+        'Con lo que se deja y lo que come cada cabeza calcula cuántos días quedan. No suma lo que crezca después.',
+      initial: { date: today },
+      fields: (v) => [
+        {
+          name: 'paddock',
+          label: 'Potrero',
+          type: 'select',
+          options: pick(paddocks.filter((p) => p.use === 'pasture')),
+          hint: paddocks.some((p) => p.id === (v.paddock ?? preset.paddock) && !p.areaHa)
+            ? 'No tiene superficie cargada: dibujalo en Mapa para calcular los días'
+            : undefined,
+        },
+        {
+          name: 'kg',
+          label: 'Hay, en kg de materia seca por ha',
+          type: 'decimal',
+        },
+        {
+          name: 'keep',
+          label: 'Dejar, en kg por ha',
+          type: 'decimal',
+          optional: true,
+          half: true,
+        },
+        {
+          name: 'intake',
+          label: 'Come por día, en kg',
+          type: 'decimal',
+          optional: true,
+          half: true,
+          hint: 'Materia seca por cabeza, según tu asesor',
+        },
+        {
+          name: 'method',
+          label: 'Cómo se midió',
+          type: 'select',
+          optional: true,
+          half: true,
+          options: PASTURE_METHODS.map((m) => ({ value: m, label: PASTURE_METHOD_LABELS[m] })),
+        },
+        { name: 'date', label: 'Fecha', type: 'date', max: today, half: true },
+        NOTE,
+      ],
+      build: (v) => ({
+        type: 'pasture.measure',
+        payload: {
+          paddockId: v.paddock,
+          measuredOn: v.date,
+          kgHa: decimal(v.kg),
+          ...(v.keep ? { keepKgHa: decimal(v.keep) } : {}),
+          ...(v.intake ? { intakeKg: decimal(v.intake) } : {}),
+          ...(v.method ? { method: v.method } : {}),
+          ...(v.note ? { note: v.note } : {}),
+        },
+      }),
+    }),
     paddockUse: () => ({
       title: 'Uso del potrero',
       submit: 'Guardar',
@@ -269,5 +333,16 @@ export function penSpecs({ data, farm }: { data: Snapshot; farm: Farm | null }) 
         payload: { lotId: v.lot, endedOn: v.date, exitKg: decimal(v.kilos) },
       }),
     }),
-  } satisfies Record<string, () => FormSpec>;
+  } satisfies Record<string, (preset: Values) => FormSpec>;
+}
+
+/** Una medición nueva arranca con lo que se dejaba y lo que comían en la anterior, a la vista. */
+export function pasturePreset(data: Snapshot, paddockId: string): Values {
+  const last = lastPasture(data.pastures, paddockId);
+  const typed = (v: string) => String(Number(v)).replace('.', ',');
+  return {
+    paddock: paddockId,
+    ...(last?.keepKgHa ? { keep: typed(last.keepKgHa) } : {}),
+    ...(last?.intakeKg ? { intake: typed(last.intakeKg) } : {}),
+  };
 }

@@ -428,6 +428,19 @@ if (me.organizations.some((o) => o.isDemo)) {
     });
   for (const paddockId of [p1, p7, low])
     await send('paddock.configure', { paddockId, use: 'pasture', grazeDays: 21, restDays: 40 });
+  // Medidas y consumos inventados: no son una recomendación.
+  for (const [paddockId, kgHa, days] of [
+    [p1, '1900', -8],
+    [p7, '1450', -3],
+  ] as const)
+    await send('pasture.measure', {
+      paddockId,
+      measuredOn: on(days),
+      kgHa,
+      keepKgHa: '800',
+      intakeKg: '9.5',
+      method: 'eye',
+    });
 
   // Empresas, importes y precios inventados.
   const supplier = await send('partner.create', { name: 'Agro Demo del Sur' });

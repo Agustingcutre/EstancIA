@@ -4,7 +4,10 @@ import {
   formatQuantity,
   grazingState,
   isWholeUnit,
+  lastPasture,
   mix,
+  pastureLeft,
+  pastureText,
   penResult,
   type PenLot,
   type Tool,
@@ -36,10 +39,18 @@ const FOOD =
 const headsAt = (ctx: AssistantContext, paddockId: string) =>
   ctx.data.cattle.filter((c) => c.paddockId === paddockId).reduce((a, c) => a + c.heads, 0);
 
+const PASTO = /\b(pasto|pastura|materia seca|disponibilidad)\b/;
+const PER_HA = /\b(\d+(?:\.\d+)?) ?(?:kilos?|kg)\b.*\b(?:por|la|cada) (?:hectarea|ha)\b/;
+
 /** Pastoreo, alimento y encierres. Null: que lo mire el resto. */
 export function detectPens(said: Said, ctx: AssistantContext): Tool | null {
   const { plain, raw, text } = said;
   const question = raw.includes('?') || QUESTION.test(plain);
+  if (PASTO.test(plain) && !GAVE.test(plain)) {
+    if (question) return 'pasture.query';
+    if (!SCHEDULE.test(plain) || /\banot\w+/.test(plain))
+      if (PER_HA.test(text)) return 'pasture.measure';
+  }
   if (question) {
     if (
       !/\b(rotacion|calendario|cuando)\b/.test(plain) &&
@@ -97,6 +108,85 @@ function placeSaid(
       (options.length > 0 ? options : ctx.data.paddocks).map((p) => p.name),
     );
   return ctx.data.paddocks.find((p) => p.id === s.paddock)!;
+}
+
+function measure(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
+  said.date(s, 'pasture.measure');
+  const place = placeSaid(
+    said,
+    s,
+    ctx,
+    '¿En qué potrero?',
+    ctx.data.paddocks.filter((p) => p.use === 'pasture'),
+  );
+  if (place.use !== 'pasture') throw decline(`${place.name} es un corral. No guardé nada.`);
+  const keep = /\bdej(?:ar|amos|ando|o|e|an) (?:unos )?(\d+(?:\.\d+)?)/.exec(said.text);
+  const eat = /\bcom(?:en|e|iendo) (?:unos )?(\d+(?:\.\d+)?)/.exec(said.text);
+  let rest = said.text;
+  for (const m of [keep, eat]) if (m) rest = rest.replace(m[0], ' ');
+  const has = /\b(\d+(?:\.\d+)?) ?(?:kilos?|kg)\b/.exec(rest);
+  if (has) s.kg = has[1]!;
+  if (!s.kg) throw ask('kg', '¿Cuántos kilos de materia seca por hectárea?');
+  // Lo que se deja y lo que comen se repite de la medición anterior, y se muestra.
+  const last = lastPasture(ctx.data.pastures, place.id);
+  const keepKg = keep?.[1] ?? (last?.keepKgHa ? String(Number(last.keepKgHa)) : undefined);
+  const intake = eat?.[1] ?? (last?.intakeKg ? String(Number(last.intakeKg)) : undefined);
+  const { plain } = said;
+  const method = /\ba ojo\b/.test(plain)
+    ? ('eye' as const)
+    : /\b(corte|cortamos|cortando)\b/.test(plain)
+      ? ('cut' as const)
+      : /\b(pasturometro|regla|plato)\b/.test(plain)
+        ? ('meter' as const)
+        : undefined;
+  const measuredOn = when(s, ctx);
+  const repeated = (!keep && keepKg) || (!eat && intake);
+  return operation(
+    {
+      type: 'pasture.measure',
+      payload: {
+        paddockId: place.id,
+        measuredOn,
+        kgHa: s.kg,
+        ...(keepKg ? { keepKgHa: keepKg } : {}),
+        ...(intake ? { intakeKg: intake } : {}),
+        ...(method ? { method } : {}),
+      },
+    },
+    `Pasto en ${place.name}: ${n(Number(s.kg))} kg de materia seca por hectárea${keepKg ? `, dejando ${n(Number(keepKg))}` : ''}${intake ? `, con ${n(Number(intake))} kg por cabeza y día` : ''}, ${formatDate(measuredOn)}`,
+    [
+      ...(repeated ? ['Repetí lo que se deja o lo que comen de la medición anterior.'] : []),
+      ...(!keepKg || !intake
+        ? ['Para calcular los días falta decir cuánto se deja y cuánto come cada cabeza.']
+        : []),
+    ],
+  );
+}
+
+function queryPasture(said: Said, _s: Slots, ctx: AssistantContext): Interpretation {
+  const [place] = said.paddocks();
+  const measured = ctx.data.paddocks.flatMap((p) => {
+    if (p.use !== 'pasture' || (place && place.id !== p.id)) return [];
+    const m = lastPasture(ctx.data.pastures, p.id);
+    return m ? [{ p, m, heads: headsAt(ctx, p.id) }] : [];
+  });
+  if (measured.length === 0)
+    return answer(
+      `No hay mediciones de pasto${place ? ` en ${paddockName(ctx, place.id)}` : ''}. Decime por ejemplo "el potrero 7 tiene 1800 kilos de pasto por hectárea, dejamos 800 y comen 10 por día".`,
+    );
+  // Primero donde menos días quedan.
+  const left = (x: (typeof measured)[number]) =>
+    pastureLeft(x.m, x.p.areaHa, x.heads).days ?? Infinity;
+  measured.sort((a, b) => (left(a) < left(b) ? -1 : left(a) > left(b) ? 1 : 0));
+  return answer(
+    `${measured
+      .slice(0, 6)
+      .map(
+        ({ p, m, heads }) =>
+          `${p.name}: ${pastureText(m, p.areaHa, heads).toLowerCase()}. Se midieron ${n(Number(m.kgHa))} kg por hectárea el ${formatDate(m.measuredOn)}`,
+      )
+      .join('. ')}. No cuento lo que creció desde entonces.`,
+  );
 }
 
 function configure(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
@@ -344,6 +434,8 @@ function queryFeed(said: Said, _s: Slots, ctx: AssistantContext): Interpretation
 }
 
 export const PEN_TOOLS = {
+  'pasture.measure': measure,
+  'pasture.query': queryPasture,
   'paddock.query': queryPaddocks,
   'paddock.configure': configure,
   'feed.record': feed,

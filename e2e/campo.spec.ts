@@ -254,6 +254,15 @@ test('corral: ración, encierre con conversión y rotación en el calendario', a
   await form.getByRole('button', { name: 'Cerrar' }).click();
 
   await page.getByRole('link', { name: 'Pastoreo y corrales' }).click();
+  await page.getByRole('button', { name: 'Medir pasto' }).click();
+  await form.getByLabel('Hay, en kg').fill('1.800');
+  await form.getByLabel('Dejar, en kg').fill('800');
+  await form.getByRole('button', { name: 'Guardar medición' }).click();
+  await expect(page.getByText(/falta .*cuánto come cada cabeza/)).toBeVisible();
+  // La medición siguiente arranca con lo que se dejaba.
+  await page.getByRole('button', { name: 'Medir pasto' }).click();
+  await expect(form.getByLabel('Dejar, en kg')).toHaveValue('800');
+  await form.getByRole('button', { name: 'Cancelar' }).click();
   await page.getByRole('button', { name: 'Configurar' }).click();
   await form.getByLabel('Uso').selectOption({ label: 'Corral' });
   await form.getByRole('button', { name: 'Guardar' }).click();

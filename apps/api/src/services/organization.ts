@@ -28,7 +28,7 @@ import { getEconomics } from './costs.ts';
 import { listQuotes, seesQuotes } from './quotes.ts';
 import { listHauls, listReservations } from './sales.ts';
 import { getFinance, listOrders, listPartners, seesFinance, stockCosts } from './finance.ts';
-import { listFeeding, occupancyByPaddock } from './grazing.ts';
+import { listFeeding, listPastures, occupancyByPaddock } from './grazing.ts';
 import { standing } from './livestock.ts';
 import { listMachines } from './machinery.ts';
 import { listRain } from './rain.ts';
@@ -322,6 +322,7 @@ export async function snapshot(ctx: TenantContext, since?: string): Promise<Sync
     ...(seesCattle ? await listFeeding(ctx) : { rations: [], feedings: [], penLots: [] }),
     partners: can(ctx.role, 'partner.write') || seesStock ? await listPartners(ctx) : [],
     orders: seesStock ? await listOrders(ctx) : [],
+    pastures: seesCattle ? await listPastures(ctx) : [],
     quotes: seesQuotes(ctx) ? await listQuotes(ctx) : null,
     reservations: seesStock ? await listReservations(ctx) : [],
     hauls: seesStock ? await listHauls(ctx) : [],

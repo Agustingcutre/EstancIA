@@ -256,3 +256,53 @@ describe('encierres', () => {
     expect(r.status).toBe(404);
   });
 });
+
+describe('pasto', () => {
+  const measure = (extra: object = {}) => ({
+    paddockId: bajo,
+    measuredOn: ago(10),
+    kgHa: '1800',
+    keepKgHa: '800',
+    intakeKg: '10',
+    ...extra,
+  });
+  it('cuenta los días-animal desde la medición, también si se anula un traslado', async () => {
+    await enter(bajo, 40, ago(30));
+    await run('pasture.measure', measure());
+    const eaten = async () => (await see()).pastures[0]!.headDays;
+    expect(await eaten()).toBe(400);
+    await move(bajo, corral, 40, ago(4));
+    expect(await eaten()).toBe(240);
+    expect(await undo('cattle.transfer')).toBe('ok');
+    expect(await eaten()).toBe(400);
+    // La medición nueva arranca de cero; anularla vuelve a la anterior.
+    await run('pasture.measure', measure({ measuredOn: today, kgHa: '1500' }));
+    expect(await eaten()).toBe(0);
+    expect(await undo('pasture.measure')).toBe('ok');
+    expect(await eaten()).toBe(400);
+  });
+  it('rechaza corrales, fechas futuras y dejar más de lo que hay', async () => {
+    await run('paddock.configure', {
+      paddockId: corral,
+      use: 'pen',
+      grazeDays: null,
+      restDays: null,
+    });
+    expect(await code('pasture.measure', measure({ paddockId: corral }))).toBe('validation');
+    expect(await code('pasture.measure', measure({ measuredOn: addDays(today, 1) }))).toBe(
+      'validation',
+    );
+    expect(await code('pasture.measure', measure({ keepKgHa: '1800' }))).toBe('validation');
+  });
+  it('respeta permisos, campos y organizaciones', async () => {
+    expect(await code('pasture.measure', measure(), await w.join('readonly'))).toBe('forbidden');
+    const far = await w.join('rider', [w.farm2Id]);
+    expect(await code('pasture.measure', measure(), far)).toBe('not_found');
+    await run('pasture.measure', measure(), await w.join('rider', [w.farmId]));
+    expect((await see(far)).pastures).toEqual([]);
+    const other = await world();
+    const r = await other.send(other.boss, { type: 'pasture.measure', payload: measure() });
+    expect(r.status).toBe(404);
+    expect((await other.boss.must('GET', `${other.base}/sync`)).snapshot.pastures).toEqual([]);
+  });
+});

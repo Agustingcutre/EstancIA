@@ -14,6 +14,7 @@ export * from './livestock.ts';
 export * from './calendar.ts';
 export * from './chute.ts';
 export * from './importing.ts';
+export * from './pasture.ts';
 export * from './quotes.ts';
 export * from './rain.ts';
 export * from './machinery.ts';

@@ -119,6 +119,8 @@ El grano:
 
 ### Pastoreo y corrales
 
+El pasto disponible sale de la última medición del potrero: lo medido menos lo que se quiere dejar, por la superficie, menos lo que comió la hacienda presente cada día desde entonces. Si falta un dato se nombra cuál; nunca se supone.
+
 24. Ocupación y descanso se cuentan desde los movimientos en pie; no se cargan a mano. Los días de pastoreo y descanso los define el establecimiento.
 25. Una ración lleva solo alimentos en kilos, suma 100 % y dice quién la formuló. EstancIA no propone dietas.
 26. Una entrega descuenta todos sus ingredientes o ninguno, y exige hacienda en el lugar ese día.

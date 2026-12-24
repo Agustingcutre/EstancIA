@@ -57,6 +57,7 @@ const REVERSIBLE: readonly CommandType[] = [
   'sale.reserve',
   'haul.plan',
   'haul.arrive',
+  'pasture.measure',
   'purchase.quote',
   'purchase.order',
   'purchase.receive',

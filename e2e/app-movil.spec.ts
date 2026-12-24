@@ -206,6 +206,10 @@ test('pastoreo sin señal: el traslado deja descansando el potrero', async ({ pa
   await tab(page, /^Más/);
   await page.getByRole('button', { name: 'Pastoreo y corrales' }).click();
   await expect(page.getByText(/^Con hacienda hace/)).toBeVisible();
+  await page.getByRole('button', { name: 'Medir pasto' }).first().click();
+  await page.getByLabel('Hay, en kg').fill('1500');
+  await page.getByRole('button', { name: 'Guardar medición' }).click();
+  await expect(page.getByText(/Para calcular los días falta/)).toBeVisible();
   await cut(page);
   await page.getByRole('button', { name: 'Trasladar' }).click();
   await page.getByLabel('Cabezas').fill('80');

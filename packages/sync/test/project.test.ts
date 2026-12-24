@@ -41,6 +41,7 @@ const base = {
   partners: [],
   orders: [],
   quotes: [],
+  pastures: [],
   reservations: [],
   hauls: [],
   finance: null,

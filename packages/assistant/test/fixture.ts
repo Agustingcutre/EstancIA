@@ -148,6 +148,7 @@ export const ctx: AssistantContext = {
     partners: [],
     orders: [],
     quotes: [],
+    pastures: [],
     finance: null,
     economics: null,
     adjustments: [],

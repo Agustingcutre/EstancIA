@@ -20,6 +20,8 @@ import {
   formatTons,
   times,
   grazingState,
+  lastPasture,
+  pastureText,
   isInfra,
   isOpen,
   isSupply,
@@ -34,7 +36,7 @@ import {
   type Finding,
   type Task,
 } from '@estancia/domain';
-import { decimal } from '@estancia/forms';
+import { decimal, pasturePreset } from '@estancia/forms';
 import { ZodError } from 'zod';
 import { useSession } from './session';
 import { LowStock, PendingCounts, TaskList, useFarm, type Act } from './screens';
@@ -674,6 +676,7 @@ export function GrazingScreen({ act }: { act: Act }) {
           const lot = data.penLots.find((l) => l.paddockId === p.id && l.status === 'open');
           const r = lot && penResult(lot, today);
           const g = grazingState(p, today);
+          const m = lastPasture(data.pastures, p.id);
           return (
             <Section key={p.id}>
               <View style={s.between}>
@@ -703,6 +706,11 @@ export function GrazingScreen({ act }: { act: Act }) {
                   <Tag>{g.ready ? 'Descanso cumplido' : `Listo el ${formatDate(g.readyOn)}`}</Tag>
                 </View>
               )}
+              {p.use === 'pasture' && m && (
+                <Text style={s.body}>
+                  {`${pastureText(m, p.areaHa, heads(p.id))}. Medido el ${formatDate(m.measuredOn)}, sin contar lo que creció.`}
+                </Text>
+              )}
               {lot && r && (
                 <Text style={s.body}>
                   {`Encierre de ${days(r.days)}, entraron con ${kg(lot.entryKg)}${r.perHead === null ? '' : `. Comen ${kg(r.perHead)} por cabeza y día${r.dry ? ' de materia seca' : ''}`}`}
@@ -721,6 +729,13 @@ export function GrazingScreen({ act }: { act: Act }) {
                         category: line.category,
                       });
                     }}
+                  />
+                )}
+                {p.use === 'pasture' && allowed('work.write') && (
+                  <Button
+                    plain
+                    title="Medir pasto"
+                    onPress={() => act('pasture', pasturePreset(data, p.id))}
                   />
                 )}
                 {p.use === 'pen' && !lot && heads(p.id) > 0 && allowed('cattle.write') && (

@@ -176,3 +176,79 @@ describe('encierres y pastoreo por voz', () => {
     ['¿Cómo viene el encierre del corral 1?', 'comen 8,65 kg por cabeza y día de materia seca'],
   ])('%s', (q, a) => expect(text(q)).toContain(a));
 });
+
+describe('pasto hablando', () => {
+  const measured: AssistantContext = {
+    ...ctx,
+    data: {
+      ...ctx.data,
+      paddocks: ctx.data.paddocks.map((p) => (p.id === BAJO ? { ...p, areaHa: '90.00' } : p)),
+      pastures: [
+        {
+          id: id(230),
+          eventId: id(231),
+          farmId: FARM,
+          paddockId: BAJO,
+          measuredOn: '2026-12-20',
+          kgHa: '1800.0',
+          keepKgHa: '800.0',
+          intakeKg: '10.00',
+          method: null,
+          note: null,
+          headDays: 540,
+        },
+      ],
+    },
+  };
+  const command = (t: string, c = ctx) => {
+    const r = interpret(t, c);
+    if (r.kind !== 'operation') throw new Error(`${t}: ${JSON.stringify(r)}`);
+    expect(commandBodySchema.safeParse(r.command).success).toBe(true);
+    return r;
+  };
+  const said = (t: string, c = measured) => {
+    const r = interpret(t, c);
+    if (r.kind !== 'answer') throw new Error(`${t}: ${JSON.stringify(r)}`);
+    return r.text;
+  };
+  it('separa lo que hay, lo que se deja y lo que comen', () => {
+    expect(
+      command(
+        'El potrero 7 tiene 1800 kilos de pasto por hectárea, dejamos 800 y comen 10 kilos por día',
+      ).command,
+    ).toEqual({
+      type: 'pasture.measure',
+      payload: {
+        paddockId: P7,
+        measuredOn: '2026-12-23',
+        kgHa: '1800',
+        keepKgHa: '800',
+        intakeKg: '10',
+      },
+    });
+  });
+  it('sin decirlo no lo supone, y si lo repite de la anterior lo avisa', () => {
+    const bare = command('Medimos 1500 kilos de materia seca por hectárea en el potrero 7 a ojo');
+    expect(bare.command.payload).toEqual({
+      paddockId: P7,
+      measuredOn: '2026-12-23',
+      kgHa: '1500',
+      method: 'eye',
+    });
+    expect(JSON.stringify(bare)).toMatch(/falta decir/);
+    const again = command('El bajo tiene 1200 kilos de pasto por hectárea', measured);
+    expect(again.command.payload).toMatchObject({ keepKgHa: '800', intakeKg: '10' });
+    expect(JSON.stringify(again)).toMatch(/Repetí/);
+  });
+  it('contesta cuántos días quedan sin contar lo que creció', () => {
+    // 90 ha por 1.000 kg, menos 5.400 ya comidos, entre 180 cabezas a 10 kg: 47 días.
+    for (const t of ['¿Cuánto pasto queda en el bajo?', '¿Para cuántos días hay pasto?'])
+      expect(said(t)).toMatch(/El bajo: queda pasto para 47 días.*No cuento lo que creció/s);
+    expect(said('¿Cuánto pasto queda en el potrero 7?')).toMatch(/No hay mediciones/);
+  });
+  it('dar pasto cortado sigue siendo alimento', () => {
+    expect(JSON.stringify(interpret('Dimos 800 kilos de pasto en el corral 1', ctx))).not.toMatch(
+      /pasture/,
+    );
+  });
+});

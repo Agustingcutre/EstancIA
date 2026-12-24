@@ -27,6 +27,7 @@ type Collections =
   | 'partners'
   | 'orders'
   | 'quotes'
+  | 'pastures'
   | 'reservations'
   | 'hauls'
   | 'finance'
@@ -98,6 +99,7 @@ export function contextFrom(
       penLots: local(s.penLots),
       partners: s.partners,
       orders: local(s.orders),
+      pastures: local(s.pastures),
       quotes: s.quotes && local(s.quotes),
       reservations: local(s.reservations),
       hauls: local(s.hauls),

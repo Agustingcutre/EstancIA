@@ -82,6 +82,7 @@ export function describe(spec: FormSpec, values: Values): string {
 
 export { linkName, nameOf } from './documents.ts';
 export { fromQuotePreset } from './money.ts';
+export { pasturePreset } from './pens.ts';
 export { fromPlan } from './field.ts';
 export {
   fromReservation,

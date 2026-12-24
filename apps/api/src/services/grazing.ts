@@ -14,6 +14,7 @@ import {
   penResult,
   todayIn,
   type Feeding,
+  type Pasture,
   type Payload,
   type PenLot,
   type Ration,
@@ -135,6 +136,53 @@ export async function configurePaddock(
   await ctx.tx.update(t.paddock).set(set).where(eq(t.paddock.id, place.id));
   await syncRotation(ctx, [place.id], eventId);
   return { refId: place.id, balance: null, summary };
+}
+
+export async function measurePasture(run: Run, p: Payload<'pasture.measure'>): Promise<Outcome> {
+  const { ctx } = run;
+  const place = await placeOf(ctx, p.paddockId);
+  notFuture(p.measuredOn, place.farm);
+  if (place.use !== 'pasture')
+    throw new DomainError('validation', `${place.name} es un corral: ahí no se mide pasto`);
+  if (p.keepKgHa && Number(p.keepKgHa) >= Number(p.kgHa))
+    throw new DomainError('validation', 'Lo que se deja tiene que ser menos que lo que hay');
+  const summary = `Pasto en ${place.name}: ${kg(p.kgHa)} de materia seca por hectárea, ${formatDate(p.measuredOn)}`;
+  const eventId = await run.record(place.farmId, summary);
+  const [row] = await ctx.tx
+    .insert(t.pastureMeasure)
+    .values({
+      orgId: ctx.orgId,
+      farmId: place.farmId,
+      paddockId: place.id,
+      measuredOn: p.measuredOn,
+      kgHa: p.kgHa,
+      keepKgHa: p.keepKgHa ?? null,
+      intakeKg: p.intakeKg ?? null,
+      method: p.method ?? null,
+      note: p.note || null,
+      eventId,
+    })
+    .returning({ id: t.pastureMeasure.id });
+  return { refId: row!.id, balance: null, summary };
+}
+export async function listPastures(ctx: TenantContext): Promise<Pasture[]> {
+  const rows = await ctx.tx
+    .select({ m: t.pastureMeasure, timezone: t.farm.timezone })
+    .from(t.pastureMeasure)
+    .innerJoin(t.farm, eq(t.farm.id, t.pastureMeasure.farmId))
+    .where(standing(ctx, t.pastureMeasure.eventId))
+    .orderBy(desc(t.pastureMeasure.measuredOn), desc(t.pastureMeasure.createdAt))
+    .limit(300);
+  if (rows.length === 0) return [];
+  const moves = await movesIn(ctx, [...new Set(rows.map(({ m }) => m.paddockId))]);
+  return rows.map(({ m, timezone }) => ({
+    ...m,
+    headDays: headDays(
+      moves.filter((x) => x.paddockId === m.paddockId),
+      m.measuredOn,
+      todayIn(timezone),
+    ),
+  }));
 }
 
 export async function createRation(run: Run, p: Payload<'ration.create'>): Promise<Outcome> {

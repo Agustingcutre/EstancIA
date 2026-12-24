@@ -111,6 +111,7 @@ const HANDLERS: Handlers = {
   'haul.plan': sales.planHaul,
   'haul.arrive': sales.arriveHaul,
   'haul.cancel': sales.cancelHaul,
+  'pasture.measure': grazing.measurePasture,
   'purchase.quote': quotes.recordQuote,
   'purchase.order': finance.createOrder,
   'purchase.receive': finance.receiveOrder,

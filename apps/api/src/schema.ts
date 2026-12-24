@@ -637,6 +637,20 @@ export const partner = app.table('partner', {
   taxId: text('tax_id'),
   eventId: eventId(),
 });
+export const pastureMeasure = app.table('pasture_measure', {
+  id: id(),
+  orgId: orgId(),
+  farmId: farmId(),
+  paddockId: uuid('paddock_id').notNull(),
+  measuredOn: date('measured_on').notNull(),
+  kgHa: numeric('kg_ha').notNull(),
+  keepKgHa: numeric('keep_kg_ha'),
+  intakeKg: numeric('intake_kg'),
+  method: text('method', { enum: ['cut', 'meter', 'eye'] }),
+  note: text('note'),
+  eventId: eventId(),
+  createdAt: createdAt(),
+});
 export const purchaseQuote = app.table('purchase_quote', {
   id: id(),
   orgId: orgId(),

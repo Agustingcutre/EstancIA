@@ -6,7 +6,7 @@
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 682 de 682, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test`                                        | 693 de 693, con PostgreSQL 16 y PostGIS 3.4                       |
 | `pnpm test:e2e`                                    | 36 de 36 en Chromium: 22 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
@@ -61,6 +61,7 @@ No quedan fallas graves conocidas abiertas.
 - Una reserva no sigue a la hacienda si cambia de rodeo o categoría: se cierra y se hace de nuevo. Sin las dos pesadas no se calcula desbaste.
 - El aviso de hacienda sin agua mira solo las aguadas cargadas con su potrero. Una aguada que sirve a dos potreros figura en uno solo.
 - Una cotización cargada sin señal se ve en la lista recién al sincronizar.
+- Los días de pasto no suman el crecimiento ni restan lo que se da de alimento en el potrero. Un traslado o una medición sin señal cambian la cuenta recién al sincronizar.
 - Los viajes no emiten guías ni DT-e, y no hay cotización de fleteros.
 - Una reserva o un viaje creado sin señal se ve en la lista recién al sincronizar.
 - No hay rentabilidad por caravana, solo promedio por cabeza.
@@ -88,6 +89,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Disponibilidad de pasto. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
+Contratos y calidad de grano. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

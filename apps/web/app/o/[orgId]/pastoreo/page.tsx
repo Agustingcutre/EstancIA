@@ -3,10 +3,14 @@ import {
   formatDate,
   formatQuantity,
   grazingState,
+  lastPasture,
+  PASTURE_METHOD_LABELS,
+  pastureText,
   penResult,
   todayIn,
   type Paddock,
 } from '@estancia/domain';
+import { pasturePreset } from '@estancia/forms';
 import { useAct } from '@/components/actions';
 import { History } from '@/components/history';
 import { useOrg } from '@/lib/org';
@@ -104,6 +108,50 @@ export default function Grazing() {
         </div>
       ) : (
         <div className="cols">
+          <section className="stack">
+            <h2>Potreros</h2>
+            {data.pastures.some((m) => m.farmId === farm.id) && (
+              <p className="small soft">
+                Los días de pasto descuentan lo que comió la hacienda desde la medición. No suman lo
+                que creció.
+              </p>
+            )}
+            <ul className="log wide">
+              {pasture.map((p) => {
+                const s = state(p);
+                const m = lastPasture(data.pastures, p.id);
+                return (
+                  <li key={p.id}>
+                    <div>
+                      <h3>{p.name}</h3>
+                      <p className="small soft num">{s.text}.</p>
+                      {s.tag}
+                      {m && (
+                        <p className="small num">
+                          {pastureText(m, p.areaHa, heads(p.id))}.{' '}
+                          <span className="soft">
+                            Se midieron {kg(m.kgHa)} por ha el {formatDate(m.measuredOn)}
+                            {m.method && `, ${PASTURE_METHOD_LABELS[m.method].toLowerCase()}`}.
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                    <div className="row act">
+                      {allowed('work.write') && (
+                        <button
+                          className="plain"
+                          onClick={() => act('pasture', pasturePreset(data, p.id))}
+                        >
+                          Medir pasto
+                        </button>
+                      )}
+                      {configure(p)}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
           <section className="stack">
             <h2>Corrales</h2>
             {pens.length === 0 && (
@@ -203,24 +251,6 @@ export default function Grazing() {
               </ul>
             )}
           </section>
-          <section className="stack">
-            <h2>Potreros</h2>
-            <ul className="log wide">
-              {pasture.map((p) => {
-                const s = state(p);
-                return (
-                  <li key={p.id}>
-                    <div>
-                      <h3>{p.name}</h3>
-                      <p className="small soft num">{s.text}.</p>
-                      {s.tag}
-                    </div>
-                    <div className="row act">{configure(p)}</div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
         </div>
       )}
       {closed.length > 0 && (
@@ -302,7 +332,7 @@ export default function Grazing() {
       )}
       <section className="stack">
         <h2>Historia</h2>
-        <History only={['feed', 'pen', 'paddock']} />
+        <History only={['feed', 'pen', 'paddock', 'pasture']} />
       </section>
     </>
   );

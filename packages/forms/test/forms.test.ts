@@ -58,6 +58,7 @@ const data = {
   partners: [],
   orders: [],
   quotes: [],
+  pastures: [],
   reservations: [],
   hauls: [],
   finance: null,
