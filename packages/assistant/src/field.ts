@@ -44,6 +44,7 @@ import {
   type Slots,
   when,
 } from './kit.ts';
+import { places } from './storage.ts';
 import { normalize } from './text.ts';
 
 const answer = (text: string): Interpretation => ({ kind: 'answer', text });
@@ -98,7 +99,7 @@ const SWAPPED =
 const RETIRED = /\b(de baja)\b/;
 const DISTANCE = /\b(\d+(?:\.\d)?) ?(?:horas?|hs|h|kilometros|km)\b/;
 
-const cropIn = (t: string) => CROP_WORDS.find(([re]) => re.test(t))?.[1];
+export const cropIn = (t: string) => CROP_WORDS.find(([re]) => re.test(t))?.[1];
 const workIn = (t: string) => WORK_WORDS.find(([re]) => re.test(t))?.[1];
 const kindOf = (t: string) => MACHINE_WORDS.find(([re]) => re.test(t))?.[1];
 /** Máquinas nombradas: por su nombre, o por lo que son si no se dijo cuál. */
@@ -848,8 +849,9 @@ function inputsSaid(text: string, ctx: AssistantContext): SaidInput[] {
   });
 }
 
+const DIRECT = 'Salió directo del lote';
 function recordWork(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
-  if (said.asking !== 'used' && said.asking !== 'lot') said.date(s, 'work.record');
+  if (!['used', 'lot', 'silo'].includes(said.asking ?? '')) said.date(s, 'work.record');
   s.kind ||= workIn(said.plain) ?? 'other';
   const kind = s.kind as WorkKind;
   const occurredOn = when(s, ctx);
@@ -889,6 +891,14 @@ function recordWork(said: Said, s: Slots, ctx: AssistantContext): Interpretation
       s.yield = String(Math.round(Number(m[1]) * unit * (m[3] ? Number(area) : 1)));
     }
     if (!s.yield) throw ask('yield', '¿Cuánto se cosechó en total? Por ejemplo "96 toneladas".');
+    if (ctx.warehouses.length > 0) {
+      const silo = places(said, ctx).find((p) => p.role !== 'from');
+      if (silo) s.silo = silo.place.id;
+      else if (/\b(direct[oa]|no se guardo|acopio|puerto|cooperativa)\b/.test(said.plain))
+        s.silo = 'none';
+      if (!s.silo)
+        throw ask('silo', '¿Dónde quedó el grano?', [...ctx.warehouses.map((w) => w.name), DIRECT]);
+    }
   }
   const plan = ctx.data.workPlans.find((p) => p.cropId === lot.id && p.kind === kind);
   const known = (id: string) => ctx.data.supplies.find((i) => i.id === id)!;
@@ -931,6 +941,7 @@ function recordWork(said: Said, s: Slots, ctx: AssistantContext): Interpretation
   const [machine] = machinesSaid(said.text.replace(/\bsembr\w+|\bcosech(amos|aron)\b/g, ' '), ctx);
   if (machine && !s.machine) s.machine = machine.id;
   const used = ctx.data.machines.find((m) => m.id === s.machine);
+  const silo = ctx.warehouses.find((w) => w.id === s.silo);
   return operation(
     {
       type: 'work.record',
@@ -947,9 +958,10 @@ function recordWork(said: Said, s: Slots, ctx: AssistantContext): Interpretation
         ...(plan ? { planId: plan.id } : {}),
         ...(used ? { machineId: used.id } : {}),
         ...(s.yield ? { yieldKg: s.yield } : {}),
+        ...(silo ? { stored: [{ warehouseId: silo.id, kilos: s.yield! }] } : {}),
       },
     },
-    `${WORK_LABELS[kind]} de ${formatHa(area)}: ${lotName(ctx, lot)}, ${formatDate(occurredOn)}${s.yield ? `. Cosechados ${formatQuantity(s.yield, 'kg')}, ${formatQuantity(Math.round(Number(s.yield) / Number(area)), 'kg')} por hectárea` : ''}${used ? `, con ${used.name}` : ''}${inputs.length > 0 ? `. Se descuentan ${inputs.map((x) => `${formatQuantity(x.quantity, x.item.unit)} de ${x.item.name} (${x.where.name})`).join(' y ')}` : ''}`,
+    `${WORK_LABELS[kind]} de ${formatHa(area)}: ${lotName(ctx, lot)}, ${formatDate(occurredOn)}${s.yield ? `. Cosechados ${formatQuantity(s.yield, 'kg')}, ${formatQuantity(Math.round(Number(s.yield) / Number(area)), 'kg')} por hectárea` : ''}${silo ? `. Quedan guardados en ${silo.name}` : ''}${used ? `, con ${used.name}` : ''}${inputs.length > 0 ? `. Se descuentan ${inputs.map((x) => `${formatQuantity(x.quantity, x.item.unit)} de ${x.item.name} (${x.where.name})`).join(' y ')}` : ''}`,
     [
       ...costNotice(said.text),
       ...(plan ? ['Cierra la labor que estaba planificada.'] : []),
@@ -1006,7 +1018,7 @@ function planWork(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
         ...(person ? { assigneeId: person.userId } : {}),
       },
     },
-    `Planificar ${WORK_LABELS[kind].toLowerCase()} de ${formatHa(area)}: ${lotName(ctx, lot)}, para el ${formatDate(s.date)}${person ? `, a cargo de ${person.name}` : ''}${inputs.length > 0 ? `, con ${inputs.map((x) => `${formatQuantity(x.perHa, ctx.data.supplies.find((i) => i.id === x.itemId)!.unit)} por hectárea de ${ctx.data.supplies.find((i) => i.id === x.itemId)!.name}`).join(' y ')}` : ''}`,
+    `Orden de labor: ${WORK_LABELS[kind].toLowerCase()} de ${formatHa(area)}: ${lotName(ctx, lot)}, para el ${formatDate(s.date)}${person ? `, a cargo de ${person.name}` : ''}${inputs.length > 0 ? `, con ${inputs.map((x) => `${formatQuantity(x.perHa, ctx.data.supplies.find((i) => i.id === x.itemId)!.unit)} por hectárea de ${ctx.data.supplies.find((i) => i.id === x.itemId)!.name}`).join(' y ')}` : ''}`,
     short,
   );
 }

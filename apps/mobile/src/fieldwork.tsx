@@ -17,6 +17,8 @@ import {
   formatMeter,
   formatMm,
   formatQuantity,
+  formatTons,
+  times,
   grazingState,
   isOpen,
   isSupply,
@@ -447,12 +449,23 @@ export function MachineryScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) =
 }
 
 export function FarmingScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) => void }) {
-  const { data, farm, allowed } = useFarm();
+  const { data, farm, today, allowed } = useFarm();
   if (!allowed('crop.read')) return <Notice>Tu rol no incluye la agricultura.</Notice>;
   const campaign = data.campaigns[0];
   const crops = data.crops.filter((c) => c.farmId === farm.id && c.campaignId === campaign?.id);
   const tasks = agenda(data, farm.id).filter((t) => isOpen(t) && t.kind === 'farm_work');
   const write = allowed('crop.write');
+  const silos = data.stock.flatMap((x) => {
+    const item = data.items.find((i) => i.id === x.itemId);
+    const place = data.warehouses.find((w) => w.id === x.warehouseId);
+    return item?.kind === 'grain' && place?.farmId === farm.id && Number(x.quantity) > 0
+      ? [{ ...x, item, place }]
+      : [];
+  });
+  const orders = tasks.flatMap((t) => {
+    const plan = data.workPlans.find((p) => p.taskId === t.id);
+    return plan ? [{ plan, t }] : [];
+  });
   return (
     <>
       <Title>Agricultura</Title>
@@ -465,7 +478,7 @@ export function FarmingScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) => 
           />
         )}
         {crops.length > 0 && write && (
-          <Button title="Planificar" onPress={() => act('planWork', { crop: crops[0]!.id })} />
+          <Button title="Hacer una orden" onPress={() => act('planWork', { crop: crops[0]!.id })} />
         )}
         {campaign && write && (
           <Button title="Agregar cultivo" onPress={() => act('crop', { campaign: campaign.id })} />
@@ -478,6 +491,50 @@ export function FarmingScreen({ act, onOpen }: { act: Act; onOpen: (t: Task) => 
         <View>
           <Heading>Lo que viene</Heading>
           <TaskList tasks={tasks} onOpen={onOpen} />
+        </View>
+      )}
+      {orders.length > 0 && (
+        <View style={{ gap: 12 }}>
+          <Heading>Órdenes de labor</Heading>
+          {orders.map(({ plan, t }) => (
+            <Section key={plan.id}>
+              <Text style={s.label}>{`Orden ${plan.number}. ${t.title}`}</Text>
+              <Text style={s.soft}>
+                {`${formatHa(plan.areaHa)}, ${relativeDay(t.dueOn, today)}${plan.contractor ? `, ${plan.contractor}` : ''}`}
+              </Text>
+              {plan.inputs.map((x) => {
+                const item = data.items.find((i) => i.id === x.itemId);
+                return (
+                  item && (
+                    <Text key={x.itemId} style={s.body}>
+                      {`${item.name}: ${formatQuantity(x.perHa, item.unit)} por hectárea, ${formatQuantity(times(x.perHa, plan.areaHa), item.unit)} en total`}
+                    </Text>
+                  )
+                );
+              })}
+              {plan.note && <Text style={s.soft}>{plan.note}</Text>}
+            </Section>
+          ))}
+        </View>
+      )}
+      {silos.length > 0 && allowed('stock.read') && (
+        <View style={{ gap: 12 }}>
+          <Heading>Granos guardados</Heading>
+          {silos.map((x) => (
+            <View key={x.warehouseId + x.itemId} style={s.between}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.label}>{x.item.name}</Text>
+                <Text style={s.soft}>{x.place.name}</Text>
+              </View>
+              <Text style={s.label}>{formatTons(x.quantity)}</Text>
+            </View>
+          ))}
+          {allowed('stock.consume') && (
+            <View style={s.row}>
+              <Button title="Entregar grano" onPress={() => act('grainDeliver')} />
+              <Button title="Pasar a alimento" onPress={() => act('grainFeed')} />
+            </View>
+          )}
         </View>
       )}
       {campaign && <Heading>{`Campaña ${campaign.name}`}</Heading>}

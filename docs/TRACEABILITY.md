@@ -79,6 +79,18 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 | Conciliación con el extracto                  | Reconciliation     | `bank.reconcile`                                                | Finanzas              | `treasury.test.ts`, `campo.spec.ts`, `app-movil.spec.ts` | probado, a mano; sin conexión con bancos      |
 | Cierre de meses                               | PeriodClose        | `period.close`                                                  | Finanzas              | `treasury.test.ts`, `campo.spec.ts`                      | probado                                       |
 
+## Órdenes de labor, granos y margen por lote
+
+| Requisito                              | Entidad             | Comando o herramienta de voz | Pantalla                     | Prueba                                                |
+| -------------------------------------- | ------------------- | ---------------------------- | ---------------------------- | ----------------------------------------------------- |
+| Orden numerada, con hoja para imprimir | WorkPlan            | `work.plan`, `work.query`    | Agricultura, app             | `grain.test.ts`, `campo.spec.ts`, `app-movil.spec.ts` |
+| Lo usado contra lo pedido              | derivado            | ninguna: se ve en pantalla   | Agricultura                  | `grain.test.ts`, `campo.spec.ts`                      |
+| Stock de granos por depósito           | Item, StockMovement | `work.record`, `grain.query` | Agricultura, Inventario, app | `grain.test.ts`, `campo.spec.ts`                      |
+| Entregas con carta de porte y patente  | StockMovement       | `grain.deliver`              | Agricultura, app             | `grain.test.ts`, `app-movil.spec.ts`                  |
+| Liquidación de uno o varios viajes     | BillDelivery        | `grain.settle`               | Compras y ventas             | `grain.test.ts`, `forms.test.ts`, `campo.spec.ts`     |
+| Grano propio como alimento             | StockMovement       | `grain.feed`                 | Agricultura, app             | `grain.test.ts`                                       |
+| Margen neto por lote                   | derivado            | consulta de Costos           | Agricultura, Costos, app     | `grain.test.ts`                                       |
+
 ## Control de insumos, medidores y tareas que se repiten
 
 | Requisito                              | Entidad                      | Comando o herramienta de voz                   | Pantalla                             | Prueba                                                 | Estado  |
@@ -94,35 +106,35 @@ Estados: **pendiente**, **iniciado**, **implementado** (código sin prueba autom
 
 Pruebas: motor y permisos en `apps/api/test/costs.test.ts`, voz en `packages/assistant/test/costs.test.ts`, formularios en `forms.test.ts`, recorridos en `campo.spec.ts` y `app-movil.spec.ts`.
 
-| Requisito                                                      | Entidad                | Comando o herramienta de voz   | Pantalla             | Estado                                                |
-| -------------------------------------------------------------- | ---------------------- | ------------------------------ | -------------------- | ----------------------------------------------------- |
-| A.1 Por rodeo, categoría y potrero; por kilo y por ternero     | derivado               | consulta                       | Costos, Ganadería    | probado                                               |
-| A.1 Por animal                                                 | derivado               | consulta                       | Costos, Ganadería    | parcial: promedio por cabeza, no por caravana         |
-| A.1 Cría, recría, invernada y feedlot                          | CostUnit               | `cost.unit`                    | Costos, Supuestos    | probado                                               |
-| A.1 Tipos de costo                                             | derivado               | `cost.correct`                 | Costos, Resumen      | probado; reproducción se asigna corrigiendo el tipo   |
-| A.1 Rentabilidad y proyección                                  | derivado               | consulta                       | Costos               | probado; por animal, pendiente                        |
-| A.2 Por hectárea, lote, cultivo, campaña y tonelada            | derivado               | consulta                       | Costos, Agricultura  | probado                                               |
-| A.2 Maquinaria propia y contratada, cosecha y flete            | derivado               | consulta                       | Costos, Agricultura  | probado; almacenamiento se asigna corrigiendo el tipo |
-| A.2 Margen bruto y resultado por campaña                       | derivado               | consulta                       | Costos, Agricultura  | probado; lo cosechado sin vender no suma              |
-| A.3 Centros jerárquicos y reparto                              | CostCenter, CostRule   | `cost.center`, `cost.rule`     | Costos, Supuestos    | probado                                               |
-| A.3 Directos, indirectos, fijos, variables, devengado y pagado | derivado               | `cost.correct`                 | Costos, Resumen      | probado                                               |
-| A.3 Amortizaciones                                             | Asset                  | `asset.create`, `asset.retire` | Costos, Supuestos    | probado                                               |
-| A.3 Pesos y dólares, inventarios                               | FxRate, ReferencePrice | `cost.price`                   | Costos               | probado; precios y cotización manuales                |
-| A.3 Costo de oportunidad aparte                                | OpportunityCost        | `cost.opportunity`             | Costos, Supuestos    | probado                                               |
-| A.3 Comparación entre períodos                                 | derivado               | consulta                       | Costos, Resumen      | probado; sin ajuste por inflación                     |
-| A.4 Imputación automática sin duplicar                         | derivado               | ninguno: sale del hecho        | Costos, Imputaciones | probado; los repetidos se avisan                      |
-| A.4 Corrección con permiso y rastro                            | CostCorrection         | `cost.correct`                 | Costos, Imputaciones | probado                                               |
-| A.5 Las siete preguntas del anexo                              | derivado               | consulta                       | Asistente            | probado con texto; falta audio real                   |
-| A.6 Simulador que no guarda                                    | ninguna                | consulta                       | Costos, Simulador    | probado                                               |
-| A.6 Presupuesto, desvíos y aviso                               | BudgetLine             | `budget.set`                   | Costos, Hoy          | probado; el aviso al teléfono, pendiente              |
-| Gestión impositiva: IVA por mes y listado de facturas          | derivado de Bill       | consulta                       | Finanzas             | probado; ARCA bloqueado, percepciones pendientes      |
+| Requisito                                                      | Entidad                | Comando o herramienta de voz   | Pantalla             | Estado                                                              |
+| -------------------------------------------------------------- | ---------------------- | ------------------------------ | -------------------- | ------------------------------------------------------------------- |
+| A.1 Por rodeo, categoría y potrero; por kilo y por ternero     | derivado               | consulta                       | Costos, Ganadería    | probado                                                             |
+| A.1 Por animal                                                 | derivado               | consulta                       | Costos, Ganadería    | parcial: promedio por cabeza, no por caravana                       |
+| A.1 Cría, recría, invernada y feedlot                          | CostUnit               | `cost.unit`                    | Costos, Supuestos    | probado                                                             |
+| A.1 Tipos de costo                                             | derivado               | `cost.correct`                 | Costos, Resumen      | probado; reproducción se asigna corrigiendo el tipo                 |
+| A.1 Rentabilidad y proyección                                  | derivado               | consulta                       | Costos               | probado; por animal, pendiente                                      |
+| A.2 Por hectárea, lote, cultivo, campaña y tonelada            | derivado               | consulta                       | Costos, Agricultura  | probado                                                             |
+| A.2 Maquinaria propia y contratada, cosecha y flete            | derivado               | consulta                       | Costos, Agricultura  | probado; almacenamiento se asigna corrigiendo el tipo               |
+| A.2 Margen bruto y resultado por campaña                       | derivado               | consulta                       | Costos, Agricultura  | probado; bruto y neto, con el grano guardado a precio de referencia |
+| A.3 Centros jerárquicos y reparto                              | CostCenter, CostRule   | `cost.center`, `cost.rule`     | Costos, Supuestos    | probado                                                             |
+| A.3 Directos, indirectos, fijos, variables, devengado y pagado | derivado               | `cost.correct`                 | Costos, Resumen      | probado                                                             |
+| A.3 Amortizaciones                                             | Asset                  | `asset.create`, `asset.retire` | Costos, Supuestos    | probado                                                             |
+| A.3 Pesos y dólares, inventarios                               | FxRate, ReferencePrice | `cost.price`                   | Costos               | probado; precios y cotización manuales                              |
+| A.3 Costo de oportunidad aparte                                | OpportunityCost        | `cost.opportunity`             | Costos, Supuestos    | probado                                                             |
+| A.3 Comparación entre períodos                                 | derivado               | consulta                       | Costos, Resumen      | probado; sin ajuste por inflación                                   |
+| A.4 Imputación automática sin duplicar                         | derivado               | ninguno: sale del hecho        | Costos, Imputaciones | probado; los repetidos se avisan                                    |
+| A.4 Corrección con permiso y rastro                            | CostCorrection         | `cost.correct`                 | Costos, Imputaciones | probado                                                             |
+| A.5 Las siete preguntas del anexo                              | derivado               | consulta                       | Asistente            | probado con texto; falta audio real                                 |
+| A.6 Simulador que no guarda                                    | ninguna                | consulta                       | Costos, Simulador    | probado                                                             |
+| A.6 Presupuesto, desvíos y aviso                               | BudgetLine             | `budget.set`                   | Costos, Hoy          | probado; el aviso al teléfono, pendiente                            |
+| Gestión impositiva: IVA por mes y listado de facturas          | derivado de Bill       | consulta                       | Finanzas             | probado; ARCA bloqueado, percepciones pendientes                    |
 
 ## Fases 2 a 7
 
 | Sección | Requisito                                                                                      | Fase | Dificultad | Estado                          |
 | ------- | ---------------------------------------------------------------------------------------------- | :--: | :--------: | ------------------------------- |
 | 6       | Intérprete con modelo de lenguaje                                                              |  2   |     4      | bloqueado: proveedor            |
-| 5.6     | Órdenes de labor, margen neto por lote y stock de granos                                       |  4   |    3-4     | pendiente                       |
+| 5.6     | Contratos de grano y calidad de la mercadería                                                  |  4   |     3      | pendiente                       |
 | 5.8     | Infraestructura                                                                                |  4   |     3      | pendiente                       |
 | 5.2     | Disponibilidad de pasto                                                                        |  2   |     3      | pendiente                       |
 | 5.5     | Misiones, carga de video y conteo                                                              |  3   |     4      | pendiente                       |

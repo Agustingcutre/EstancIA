@@ -36,6 +36,7 @@ import {
   costRuleSchema,
   costUnitSchema,
 } from './costs.ts';
+import { grainDeliverSchema, grainFeedSchema } from './grain.ts';
 import { CURRENCIES, moneySchema } from './money.ts';
 import { z } from 'zod';
 import {
@@ -202,6 +203,8 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('crop.create', cropCreateSchema),
   command('work.plan', workPlanSchema),
   command('work.record', workRecordSchema),
+  command('grain.deliver', grainDeliverSchema),
+  command('grain.feed', grainFeedSchema),
   command('paddock.configure', paddockConfigureSchema),
   command('ration.create', rationCreateSchema),
   command('ration.retire', rationRetireSchema),
@@ -296,6 +299,8 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'crop.create': 'crop.write',
   'work.plan': 'crop.write',
   'work.record': 'work.write',
+  'grain.deliver': 'stock.consume',
+  'grain.feed': 'stock.consume',
   'paddock.configure': 'paddock.write',
   'ration.create': 'ration.write',
   'ration.retire': 'ration.write',

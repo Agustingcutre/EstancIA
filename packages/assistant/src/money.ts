@@ -474,7 +474,7 @@ const VAT_OPTIONS = [
   'Ya incluye 10,5 %',
   'No lleva IVA',
 ];
-function vatSaid(plain: string, replying: boolean, s: Slots) {
+export function vatSaid(plain: string, replying: boolean, s: Slots) {
   const rate = /\b(27|21|10\.5|5|2\.5)\b(?= ?(?:$|de iva|por ciento|\s))/.exec(
     replying
       ? plain

@@ -1,13 +1,13 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, labores, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 575 de 575, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 28 de 28 en Chromium: 18 de la web y 10 de la app en vista previa |
+| `pnpm test`                                        | 607 de 607, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 30 de 30 en Chromium: 19 de la web y 11 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
@@ -15,6 +15,9 @@ No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supa
 
 ## Fallas encontradas y corregidas en esta etapa
 
+- Un gasto compartido se repartía también entre cultivos de campañas ya cerradas.
+- Con permiso para un solo campo, el número de una orden podía repetirse.
+- En los formularios, dos campos en la misma línea quedaban a distinta altura si uno tenía ayuda.
 - "3 bidones de glifosato" sin envase cargado se habría leído como 3 litros: ahora se pregunta la cantidad.
 - Anular un cambio de medidor recién hecho se rechazaba, porque el propio cambio contaba como lectura posterior.
 - "Que la tarea se repita cada mes" se tomaba como una pregunta.
@@ -46,7 +49,11 @@ No quedan fallas graves conocidas abiertas.
 - El IVA del mes sale de las facturas: no cuenta saldos anteriores, retenciones ni percepciones, y no se presenta ante ARCA.
 - No hay pantalla para sumar una segunda empresa a la organización.
 - Los costos no se ajustan por inflación. Los precios de referencia y la cotización se cargan a mano.
-- Lo cosechado y no vendido no figura como ingreso. No hay rentabilidad por caravana, solo promedio por cabeza.
+- Lo que sale directo del lote, sin pasar por un depósito, figura como ingreso recién cuando se factura a ese cultivo. El grano guardado necesita un precio de referencia: sin él no se muestra margen.
+- Una cosecha se guarda en un solo depósito por registro, y una orden es de un solo lote. No hay contratos de grano ni análisis de calidad.
+- La primera cosecha de un cultivo cargada sin señal muestra el grano recién al sincronizar.
+- **El valor del grano guardado y del que come la hacienda está por confirmar con Agustín y su contador** (decisiones 41 y 42).
+- No hay rentabilidad por caravana, solo promedio por cabeza.
 - Reproducción y almacenamiento no tienen un origen automático: se asignan corrigiendo el tipo de costo.
 - El stock mínimo se avisa en Hoy, en Inventario y por voz; todavía no llega como aviso al teléfono.
 - Si los recuentos necesitan aprobación y hay una sola persona que puede darla, lo que ella cuenta queda esperando hasta sumar a otra o cambiar la regla.
@@ -71,6 +78,6 @@ Hablar ya no depende de contratar un proveedor: transcribe el teléfono o el nav
 
 ## Próxima tarea
 
-Agricultura: órdenes de labor, stock de granos y margen neto por lote. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
+Ventas: reservas y transporte. Después, lo que sigue pendiente y sin bloqueo en `docs/TRACEABILITY.md`.
 
 Para continuar: `pnpm install && pnpm db:setup && pnpm test`. Los pasos para probar en un teléfono están en `docs/QA.md`.

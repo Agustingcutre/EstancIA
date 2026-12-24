@@ -1,6 +1,7 @@
 import { addMonths, monthIndex } from './dates.ts';
 import { z } from 'zod';
 import type { ItemKind } from './catalog.ts';
+import { CROPS, type Crop } from './farming.ts';
 import type { LedgerAccount } from './finance.ts';
 import { CATEGORIES, type Category } from './livestock.ts';
 import { CURRENCIES, moneySchema, type Currency } from './money.ts';
@@ -63,6 +64,7 @@ export const CONCEPT_OF_ITEM: Record<ItemKind, Concept> = {
   fuel: 'fuel',
   spare_part: 'machinery',
   service: 'services',
+  grain: 'other',
 };
 /** Fijo: no cambia si se produce más o menos. Se puede corregir en cada imputación. */
 const FIXED: readonly Concept[] = ['labor', 'depreciation', 'rent', 'taxes', 'fees', 'services'];
@@ -323,6 +325,23 @@ export const economicsSchema = z.object({
     z.object({ month: z.string(), machineId: uuid, cropId: uuid, ha: z.number() }),
   ),
   harvest: z.array(z.object({ month: z.string(), cropId: uuid, kilos: z.number() })),
+  /**
+   * Grano propio al cierre de cada mes, por lote: lo guardado y lo entregado sin liquidar. Lo que
+   * apareció en un recuento no tiene lote.
+   */
+  grain: z.array(
+    z.object({
+      month: z.string(),
+      farmId: id,
+      cropId: id,
+      crop: z.enum(CROPS),
+      kilos: z.number(),
+    }),
+  ),
+  /** Grano propio que pasó a alimento, al precio de referencia de ese día. */
+  grainUsed: z.array(
+    z.object({ month: z.string(), farmId: id, cropId: id, kilos: z.number(), ...amounts }),
+  ),
   centers: z.array(z.object({ id: uuid, name: z.string(), parentId: id })),
   units: z.array(
     z.object({
@@ -444,6 +463,7 @@ export interface CostScope {
   farmId?: string | undefined;
 }
 interface Names {
+  campaigns: readonly { id: string; startsOn: string; endsOn: string }[];
   herds: readonly { id: string; farmId: string; name: string }[];
   crops: readonly {
     id: string;
@@ -503,9 +523,16 @@ export interface CropResult {
   tons: number;
   perTon: number | null;
   sales: number;
-  /** Ventas menos costos variables. */
-  grossMargin: number;
-  result: number;
+  /** Grano propio que comió la hacienda, al precio de referencia de ese día. */
+  used: number | null;
+  /** Cambio del grano guardado o sin liquidar, al precio de referencia de hoy. Null sin precio. */
+  stockChange: number | null;
+  /** Ventas, más lo usado, más el cambio de existencias. */
+  income: number | null;
+  /** Ingreso menos costos variables. */
+  grossMargin: number | null;
+  /** Ingreso menos todos los costos: el margen neto del lote. */
+  result: number | null;
 }
 export interface CostReport extends CostScope {
   lines: CostLine[];
@@ -549,6 +576,18 @@ function valueAt(e: Economics, month: string, herdId: string, c: Currency): numb
   return total;
 }
 
+/** Grano de un lote al cierre de un mes, valuado al precio de referencia de hoy. */
+function grainAt(e: Economics, month: string, cropId: string, c: Currency): number | null {
+  const own = e.grain.filter((g) => g.month === month && g.cropId === cropId && g.kilos > 0.5);
+  let total = 0;
+  for (const g of own) {
+    const p = priceOf(e, 'grain', g.crop, c);
+    if (p === null) return null;
+    total += (g.kilos / 1000) * p;
+  }
+  return total;
+}
+
 export function costReport(e: Economics, names: Names, scope: CostScope): CostReport {
   const { from, to, currency: c, farmId } = scope;
   const inside = (x: { month: string; farmId?: string | null }) =>
@@ -559,6 +598,11 @@ export function costReport(e: Economics, names: Names, scope: CostScope): CostRe
   const crops = names.crops.filter((x) => !farmId || x.farmId === farmId);
   const daysOf = (id: string) =>
     sum(presence.filter((p) => p.herdId === id).map((p) => p.headDays));
+  // Un gasto de este mes no es de un cultivo de hace dos campañas.
+  const growing = (id: string, month: string) =>
+    names.campaigns.some(
+      (k) => k.id === id && k.startsOn.slice(0, 7) <= month && month <= k.endsOn.slice(0, 7),
+    );
   const lines: CostLine[] = [];
   let missing = 0;
 
@@ -613,7 +657,7 @@ export function costReport(e: Economics, names: Names, scope: CostScope): CostRe
     }
     const only = rule.scope === 'all' ? ONLY_FOR[r.concept] : undefined;
     const percent = only ? (only === 'cattle' ? 100 : 0) : Number(rule.cattlePercent);
-    // Ganadería se reparte por días-animal; agricultura, por hectárea de los cultivos.
+    // Ganadería se reparte por días-animal; agricultura, por hectárea de la campaña en curso.
     const cattle = share(
       (amount * percent) / 100,
       herds.filter((h) => h.farmId === r.farmId).map((h) => ({ to: h.id, weight: daysOf(h.id) })),
@@ -621,7 +665,7 @@ export function costReport(e: Economics, names: Names, scope: CostScope): CostRe
     const field = share(
       (amount * (100 - percent)) / 100,
       crops
-        .filter((x) => x.farmId === r.farmId)
+        .filter((x) => x.farmId === r.farmId && growing(x.campaignId, r.month))
         .map((x) => ({ to: x.id, weight: Number(x.areaHa) })),
     );
     for (const p of cattle)
@@ -707,11 +751,17 @@ export function costReport(e: Economics, names: Names, scope: CostScope): CostRe
     crops: crops.flatMap((x): CropResult[] => {
       const own = lines.filter((l) => l.target === 'crop' && l.targetId === x.id);
       const sales = sum(income.filter((i) => i.cropId === x.id).map((i) => i[c] ?? 0));
-      if (own.length === 0 && sales === 0) return [];
+      const start = grainAt(e, before, x.id, c);
+      const end = grainAt(e, last, x.id, c);
+      const stockChange = start === null || end === null ? null : end - start;
+      const eaten = e.grainUsed.filter((g) => inside(g) && g.cropId === x.id);
+      const used = eaten.some((g) => g[c] === null) ? null : sum(eaten.map((g) => g[c]!));
       const cost = sum(own.map((l) => l.amount));
       const areaHa = Number(x.areaHa);
       const tons =
         sum(e.harvest.filter((y) => inside(y) && y.cropId === x.id).map((y) => y.kilos)) / 1000;
+      if (own.length === 0 && sales === 0 && tons === 0 && !used && !stockChange) return [];
+      const earned = used === null || stockChange === null ? null : sales + used + stockChange;
       const variable = sum(own.filter((l) => l.behavior === 'variable').map((l) => l.amount));
       return [
         {
@@ -726,8 +776,11 @@ export function costReport(e: Economics, names: Names, scope: CostScope): CostRe
           tons,
           perTon: tons > 0 ? cost / tons : null,
           sales,
-          grossMargin: sales - variable,
-          result: sales - cost,
+          used,
+          stockChange,
+          income: earned,
+          grossMargin: earned === null ? null : earned - variable,
+          result: earned === null ? null : earned - cost,
         },
       ];
     }),
@@ -764,7 +817,9 @@ export function byActivity(r: CostReport): ActivityResult[] {
   }
   if (r.crops.length > 0) {
     const cost = sum(r.crops.map((x) => x.cost));
-    const result = sum(r.crops.map((x) => x.result));
+    const result = r.crops.some((x) => x.result === null)
+      ? null
+      : sum(r.crops.map((x) => x.result!));
     out.push({
       activity: 'crops',
       cost,
@@ -835,18 +890,29 @@ export function capital(e: Economics, c: Currency, farmId?: string) {
     if (x.kilos === null || p === null) lacking.add(x.category);
     else cattle += x.kilos * p;
   }
+  let grain = 0;
+  const unpriced = new Set<Crop>();
+  for (const g of e.grain) {
+    if (g.month !== at || g.kilos <= 0.5 || (farmId && g.farmId !== farmId)) continue;
+    const p = priceOf(e, 'grain', g.crop, c);
+    if (p === null) unpriced.add(g.crop);
+    else grain += (g.kilos / 1000) * p;
+  }
   const stock = e.stockValue.filter((s) => !farmId || s.farmId === farmId);
   const assets = e.assets.filter((a) => !a.retiredOn && (!farmId || a.farmId === farmId));
   const value = {
     cattle,
+    grain,
     supplies: sum(stock.map((s) => s[c] ?? 0)),
     assets: sum(assets.map((a) => a[c] ?? 0)),
   };
   return {
     ...value,
-    total: value.cattle + value.supplies + value.assets,
+    total: value.cattle + value.grain + value.supplies + value.assets,
     /** Categorías sin pesada o sin precio: no están sumadas. */
     lacking: [...lacking],
+    /** Granos sin precio de referencia: tampoco están sumados. */
+    unpriced: [...unpriced],
     missing:
       sum(stock.map((s) => s.missing + (s[c] === null ? 1 : 0))) +
       assets.filter((a) => a[c] === null).length,

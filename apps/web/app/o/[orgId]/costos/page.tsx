@@ -519,7 +519,7 @@ export default function Costs() {
                       <th className="n">Cosecha</th>
                       <th className="n">Por tonelada</th>
                       <th className="n">Margen bruto</th>
-                      <th className="n">Resultado</th>
+                      <th className="n">Margen neto</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -544,21 +544,23 @@ export default function Costs() {
                         </td>
                         <td className="n">{maybe(x.perTon, '')}</td>
                         <td className="n">
-                          {x.sales > 0 ? (
-                            m(x.grossMargin)
+                          {x.income === 0 ? (
+                            <span className="soft">Sin ingresos</span>
                           ) : (
-                            <span className="soft">Sin ventas</span>
+                            maybe(x.grossMargin, 'Falta el precio')
                           )}
                         </td>
-                        <td className="n">{x.sales > 0 ? m(x.result) : ''}</td>
+                        <td className="n">{x.income === 0 ? '' : maybe(x.result, '')}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <p className="soft small">
-                El margen bruto resta los costos variables; el resultado resta todos. Lo cosechado y
-                no vendido todavía no figura como ingreso.
+                El margen bruto resta los costos variables; el neto resta todos. El ingreso suma las
+                ventas, el grano que comió la hacienda y el cambio de lo guardado o entregado sin
+                liquidar, al precio de referencia. Lo que salió directo del lote cuenta cuando se
+                factura a ese cultivo.
               </p>
             </section>
             <section className="stack">
@@ -982,6 +984,17 @@ export default function Costs() {
               text: `El costo real es mayor: ${r.missing === 1 ? 'hay un registro' : `hay ${r.missing} registros`} sin precio o sin cotización del dólar para su fecha.`,
               action: 'Ver imputaciones',
               go: () => setView('Imputaciones'),
+            },
+          ]
+        : []),
+      ...(k.unpriced.length > 0
+        ? [
+            {
+              id: 'grain',
+              tone: '',
+              text: `Hay grano guardado sin precio de referencia: ${k.unpriced.map((c) => CROP_LABELS[c].toLowerCase()).join(', ')}.`,
+              action: 'Cargar precio',
+              go: () => act('costPrice', { what: `grain:${k.unpriced[0]}` }),
             },
           ]
         : []),

@@ -283,3 +283,56 @@ describe('avisos programados en el teléfono', () => {
     expect(planReminders(many, 'yo', now)).toHaveLength(50);
   });
 });
+
+describe('granos sin señal', () => {
+  const grown = {
+    ...base,
+    items: [{ id: 'g', kind: 'grain', name: 'Grano de maíz', unit: 'kg', crop: 'maiz' }],
+    crops: [
+      {
+        id: 'c',
+        farmId: 'f',
+        crop: 'maiz',
+        areaHa: '10',
+        harvestedHa: '0',
+        yieldKg: '0',
+        sownHa: '10',
+      },
+    ],
+  } as unknown as Snapshot;
+  it('la cosecha guardada, el viaje y el pase a alimento mueven el saldo', () => {
+    const s = project(
+      grown,
+      [
+        {
+          type: 'work.record',
+          payload: {
+            cropId: 'c',
+            kind: 'harvest',
+            occurredOn: '2026-12-23',
+            areaHa: '10',
+            inputs: [],
+            yieldKg: '80000',
+            stored: [{ warehouseId: 'w', kilos: '80000' }],
+          },
+        },
+        {
+          type: 'grain.deliver',
+          payload: { warehouseId: 'w', itemId: 'g', quantity: '30000', occurredOn: '2026-12-23' },
+        },
+        {
+          type: 'grain.feed',
+          payload: {
+            warehouseId: 'w',
+            itemId: 'g',
+            toItemId: 'm',
+            quantity: '5000',
+            occurredOn: '2026-12-23',
+          },
+        },
+      ].map((command, i) => ({ commandId: `c${i}`, command: command as CommandBody })),
+    );
+    const of = (id: string) => Number(s.stock.find((x) => x.itemId === id)?.quantity);
+    expect([of('g'), of('m')]).toEqual([45000, 5000]);
+  });
+});

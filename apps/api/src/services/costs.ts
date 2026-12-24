@@ -41,6 +41,7 @@ import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import type { Outcome, Run } from './commands.ts';
 import { creditedLines, stockCosts, type StockCosts } from './finance.ts';
+import { grainFacts } from './grain.ts';
 import { counts, pastOnly, today } from './ledger.ts';
 import { activeFarm, getHerd, notFuture, standing } from './livestock.ts';
 import { wholeOrg } from './organization.ts';
@@ -649,6 +650,8 @@ export async function getEconomics(ctx: TenantContext, costs: StockCosts): Promi
   const month = (on: string) => on.slice(0, 7);
   const recent = (x: { on: string }) => month(x.on) >= from;
 
+  const { grain, grainUsed, lotsOf } = await grainFacts(ctx, now, from, rates);
+  const trips = await tx.select().from(t.billDelivery);
   const sales = book.lines.filter(({ b }) => b.direction === 'sale');
   const herdOf = new Map(
     cattle.filter((m) => m.reason === 'sale').map((m) => [m.eventId, m.herdId]),
@@ -742,7 +745,9 @@ export async function getEconomics(ctx: TenantContext, costs: StockCosts): Promi
   ];
 
   const warehouses = new Map((await tx.select().from(t.warehouse)).map((x) => [x.id, x.farmId]));
-  const stock = (await tx.select().from(t.stockBalance)).filter((s) => Number(s.quantity) > 0);
+  const stock = (await tx.select().from(t.stockBalance)).filter(
+    (s) => Number(s.quantity) > 0 && book.items.get(s.itemId)?.kind !== 'grain',
+  );
 
   return {
     asOf: now,
@@ -778,7 +783,17 @@ export async function getEconomics(ctx: TenantContext, costs: StockCosts): Promi
     income: fold(
       sales
         .filter(({ b }) => recent({ on: b.issuedOn }))
-        .map(({ l, b }) => ({
+        .flatMap(({ l, b }) => {
+          // Una liquidación de varios viajes se reparte entre los lotes que pusieron esos kilos.
+          const loads = trips
+            .filter((x) => x.billId === b.id && l.account === 'grain_sale' && !l.cropId)
+            .flatMap((x) => lotsOf.get(x.eventId) ?? []);
+          const all = loads.reduce((n, x) => n + x.kilos, 0);
+          return all > 0
+            ? loads.map((x) => ({ l, b, cropId: x.cropId, part: x.kilos / all }))
+            : [{ l, b, cropId: l.cropId, part: 1 }];
+        })
+        .map(({ l, b, cropId, part }) => ({
           key: {
             month: month(b.issuedOn),
             farmId: b.farmId,
@@ -793,12 +808,12 @@ export async function getEconomics(ctx: TenantContext, costs: StockCosts): Promi
               (l.account === 'cattle_sale' && b.exitEventId
                 ? (herdOf.get(b.exitEventId) ?? null)
                 : null),
-            cropId: l.cropId,
+            cropId,
             native: b.currency,
           },
           add: {
-            ...both(Number(l.net), b.currency, b.issuedOn, rates),
-            kilos: Number(l.kilos ?? 0),
+            ...both(Number(l.net) * part, b.currency, b.issuedOn, rates),
+            kilos: Number(l.kilos ?? 0) * part,
           },
         })),
     ),
@@ -846,6 +861,8 @@ export async function getEconomics(ctx: TenantContext, costs: StockCosts): Promi
           add: { kilos: Number(w.yieldKg) },
         })),
     ),
+    grain,
+    grainUsed,
     centers: centers.map((c) => ({ id: c.id, name: c.name, parentId: center(c.parentId) })),
     units: latest(units, (u) => u.herdId ?? u.cropId ?? u.machineId!).map((u) => ({
       kind: u.herdId ? 'herd' : u.cropId ? 'crop' : 'machine',

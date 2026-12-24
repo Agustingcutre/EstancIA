@@ -154,8 +154,72 @@ test('lluvias, maquinaria y labores por formulario y hablando', async ({ page })
   await form.getByLabel(/Total usado/).fill('2900');
   await form.getByRole('button', { name: 'Registrar labor' }).click();
   await expect(page.getByText('Implantado')).toBeVisible();
-  await expect(page.getByText('No hay labores planificadas')).toBeVisible();
+  await expect(page.getByText('No hay órdenes abiertas en esta campaña')).toBeVisible();
   await expect(page.getByRole('cell', { name: '2.900 kg de Semilla de soja' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: /Orden 1.*9 % menos/ })).toBeVisible();
+});
+
+test('granos: orden en papel, cosecha al depósito, viajes y una sola liquidación', async ({
+  page,
+}) => {
+  await ranch(page);
+  const form = page.getByRole('dialog');
+  await page.getByRole('link', { name: 'Agricultura' }).click();
+  await page.getByRole('button', { name: 'Crear campaña' }).click();
+  await form.getByRole('button', { name: 'Crear campaña' }).click();
+  await page.getByRole('button', { name: 'Agregar cultivo' }).click();
+  await form.getByLabel('Hectáreas').fill('40');
+  await form.getByRole('button', { name: 'Agregar cultivo' }).click();
+  await page.getByRole('button', { name: 'Hacer una orden' }).first().click();
+  await form.getByLabel('Fecha prevista').fill('2027-06-01');
+  await form.getByLabel(/^Hectáreas/).fill('40');
+  await form.getByRole('button', { name: 'Guardar orden' }).click();
+  await page.getByRole('link', { name: 'Ver la hoja' }).click();
+  await expect(page.getByRole('heading', { name: /Orden de labor 1/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Imprimir o guardar PDF' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Agricultura' }).first().click();
+  await page.getByRole('button', { name: 'Hablar con el asistente' }).click();
+  const box = page.getByRole('complementary', { name: 'Asistente' });
+  const say = async (what: string) => {
+    await box.getByLabel('Mensaje').fill(what);
+    await box.getByRole('button', { name: 'Enviar' }).click();
+  };
+  const confirm = async () => {
+    await box.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(box.getByRole('button', { name: 'Confirmar' })).toHaveCount(0);
+  };
+  await say('Agregá el comprador Acopio ficticio');
+  await confirm();
+  await say('Cosechamos toda la soja, 120 toneladas');
+  await expect(box.getByText('¿Dónde quedó el grano?')).toBeVisible();
+  await say('En el galpón norte');
+  await confirm();
+  await say('Entregamos 30 toneladas de soja a Acopio ficticio');
+  await confirm();
+  await box.getByRole('button', { name: 'Cerrar' }).click();
+  const silos = page.locator('.stock .qty');
+  await expect(silos).toHaveText('90 t');
+
+  await page.getByRole('button', { name: 'Entregar grano' }).click();
+  await form.getByLabel('Kilos que salieron').fill('28.000');
+  await form.getByLabel('A quién').selectOption({ label: 'Acopio ficticio' });
+  await form.getByRole('button', { name: 'Registrar entrega' }).click();
+  await expect(silos).toHaveText('62 t');
+
+  await page.getByRole('link', { name: 'Compras y ventas' }).click();
+  await page.getByRole('button', { name: 'Facturas de venta' }).click();
+  await expect(page.getByText('Grano entregado sin liquidar')).toBeVisible();
+  await page.getByRole('button', { name: 'Cargar su liquidación' }).first().click();
+  await form.getByLabel('Entregas de grano que liquida').selectOption({ index: 1 });
+  await form.getByLabel(/^Precio por tonelada/).fill('300.000');
+  await form.getByRole('combobox', { name: 'IVA', exact: true }).selectOption('10.5');
+  await form.getByRole('button', { name: 'Guardar factura' }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText('Grano entregado sin liquidar')).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Agricultura' }).click();
+  await expect(page.getByText(/falta el precio de referencia/)).toBeVisible();
 });
 
 test('corral: ración, encierre con conversión y rotación en el calendario', async ({ page }) => {

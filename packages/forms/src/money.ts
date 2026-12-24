@@ -10,6 +10,7 @@ import {
   formatHeads,
   formatMoney,
   formatQuantity,
+  formatTons,
   INCOMES,
   ITEM_KIND_LABELS,
   LEDGER,
@@ -27,6 +28,7 @@ import {
   type VatRate,
 } from '@estancia/domain';
 import { decimal, type Field, type FormSpec, type Values } from './index.ts';
+import { tripOptions } from './grain.ts';
 import { quantityFields, quantityOf } from './packs.ts';
 
 const pick = (list: readonly { id: string; name: string }[]) =>
@@ -65,7 +67,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
   const finance = data.finance;
   const accounts = finance?.accounts ?? [];
   const partners = data.partners;
-  const items = data.items.filter((i) => i.kind !== 'service');
+  const items = data.items.filter((i) => i.kind !== 'service' && i.kind !== 'grain');
   const warehouses = data.warehouses.filter((w) => w.farmId === farmId);
   const orders = data.orders.filter((o) => o.farmId === farmId);
   const partnerName = (id: string) => partners.find((p) => p.id === id)?.name ?? '';
@@ -111,6 +113,11 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
         ? { cropId: v.center.slice(2) }
         : {};
 
+  const loadOf = (v: Values) =>
+    tripOptions(data, farmId, v.partner ?? partners[0]?.id).find((x) => x.value === v.load);
+  const tonsOf = (kilos: string) =>
+    /^\d+(\.\d{1,3})?$/.test(kilos) ? (Number(kilos) / 1000).toFixed(3) : '';
+
   /** Renglones de una factura, según de dónde salga. */
   const billLines = (v: Values) => {
     const sale = v.direction === 'sale';
@@ -144,6 +151,21 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
           heads: exit.heads,
           kilos,
           ...center(v),
+        },
+      ];
+    }
+    const load = sale ? loadOf(v) : undefined;
+    if (load) {
+      const tons = v.kilos ? tonsOf(decimal(v.kilos)) : tonsOf(String(load.kilos));
+      const price = decimal(v.price);
+      const valid = tons !== '' && /^\d+(\.\d{1,4})?$/.test(price);
+      return [
+        {
+          account: 'grain_sale' as const,
+          description: `${load.label.split(/[:,]/)[0]}, ${formatTons(v.kilos ? decimal(v.kilos) : load.kilos)}`,
+          net: valid ? lineTotal(tons, price) : '',
+          vatRate: (v.vat0 ?? '') as VatRate,
+          kilos: v.kilos ? decimal(v.kilos) : String(load.kilos),
         },
       ];
     }
@@ -347,6 +369,8 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
           const order = own.find((o) => o.id === v.order);
           const exits = sale ? (finance?.unbilled.filter((x) => x.farmId === farmId) ?? []) : [];
           const exit = exits.find((x) => x.eventId === v.exit);
+          const loads = sale ? tripOptions(data, farmId, partner) : [];
+          const load = exit ? undefined : loads.find((x) => x.value === v.load);
           const total = billTotal(v);
           const lines: Field[] = order
             ? unbilledLines(order).flatMap((l, i): Field[] => {
@@ -387,26 +411,39 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
                   { name: 'price', label: 'Precio por kilo', type: 'decimal', half: true },
                   vat('vat0'),
                 ]
-              : BILL_LINES.flatMap((i): Field[] =>
-                  i > 0 && !v[`net${i - 1}`]
-                    ? []
-                    : [
-                        {
-                          name: `concept${i}`,
-                          label: i === 0 ? 'Concepto' : 'Otro concepto',
-                          type: 'select',
-                          options: concepts,
-                        },
-                        {
-                          name: `net${i}`,
-                          label: 'Neto, sin IVA',
-                          type: 'decimal',
-                          half: true,
-                          optional: i > 0,
-                        },
-                        vat(`vat${i}`),
-                      ],
-                );
+              : load
+                ? [
+                    {
+                      name: 'kilos',
+                      label: 'Kilos liquidados',
+                      type: 'decimal',
+                      half: true,
+                      optional: true,
+                      hint: `Vacío: ${formatQuantity(load.kilos, 'kg')}`,
+                    },
+                    { name: 'price', label: 'Precio por tonelada', type: 'decimal', half: true },
+                    vat('vat0'),
+                  ]
+                : BILL_LINES.flatMap((i): Field[] =>
+                    i > 0 && !v[`net${i - 1}`]
+                      ? []
+                      : [
+                          {
+                            name: `concept${i}`,
+                            label: i === 0 ? 'Concepto' : 'Otro concepto',
+                            type: 'select',
+                            options: concepts,
+                          },
+                          {
+                            name: `net${i}`,
+                            label: 'Neto, sin IVA',
+                            type: 'decimal',
+                            half: true,
+                            optional: i > 0,
+                          },
+                          vat(`vat${i}`),
+                        ],
+                  );
           return [
             {
               name: 'partner',
@@ -434,6 +471,14 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
                 label: `${formatHeads(x.heads, x.category)}, ${formatDate(x.occurredOn)}`,
               })),
             },
+            loads.length > 0 &&
+              !exit && {
+                name: 'load',
+                label: 'Entregas de grano que liquida',
+                type: 'select',
+                optional: true,
+                options: loads.map(({ value, label }) => ({ value, label })),
+              },
             { name: 'number', label: 'Número', optional: true, half: true },
             CURRENCY,
             { ...DATE, label: 'Fecha de la factura' },
@@ -471,6 +516,7 @@ export function moneySpecs({ data, farm }: { data: Snapshot; farm: Farm | null }
             ...(v.other ? { otherTaxes: decimal(v.other) } : {}),
             lines: billLines({ ...v, direction: sale ? 'sale' : 'purchase' }),
             ...(sale && v.exit ? { exitEventId: v.exit } : {}),
+            ...(sale && !v.exit && loadOf(v) ? { deliveryIds: loadOf(v)!.ids } : {}),
             ...note(v),
           },
         }),

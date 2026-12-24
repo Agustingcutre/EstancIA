@@ -1,6 +1,7 @@
 'use client';
 import {
   formatDate,
+  formatTons,
   formatHeads,
   formatMoney,
   formatQuantity,
@@ -32,6 +33,7 @@ export default function Trade() {
   const item = (id: string) => data.items.find((i) => i.id === id);
   const canOrder = allowed('purchase.write') && data.items.length > 0;
   const canBill = allowed('finance.write') && finance !== null;
+  const trips = finance?.unbilledGrain.filter((x) => x.farmId === farm.id) ?? [];
   const unbilled = finance?.unbilled.filter((x) => x.farmId === farm.id) ?? [];
   const tabs: [Tab, string][] = [
     ['orders', 'Pedidos'],
@@ -247,6 +249,44 @@ export default function Trade() {
       {tab === 'purchase' && list('purchase')}
       {tab === 'sale' && (
         <>
+          {trips.length > 0 && (
+            <section className="stack">
+              <h2>Grano entregado sin liquidar</h2>
+              <ul className="log wide">
+                {trips.map((x) => (
+                  <li key={x.eventId}>
+                    <div>
+                      <h3>
+                        {data.items.find((i) => i.id === x.itemId)?.name}, {formatTons(x.kilos)}
+                      </h3>
+                      <p className="small soft">
+                        {data.partners.find((p) => p.id === x.partnerId)?.name ??
+                          'Sin comprador cargado'}
+                        , {formatDate(x.occurredOn)}
+                        {x.waybill && `, carta de porte ${x.waybill}`}
+                      </p>
+                    </div>
+                    {canBill && data.partners.length > 0 && (
+                      <div className="row act">
+                        <button
+                          className="plain"
+                          onClick={() =>
+                            act('bill', {
+                              direction: 'sale',
+                              load: x.eventId,
+                              ...(x.partnerId ? { partner: x.partnerId } : {}),
+                            })
+                          }
+                        >
+                          Cargar su liquidación
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {unbilled.length > 0 && (
             <section className="stack">
               <h2>Salieron y falta la factura</h2>

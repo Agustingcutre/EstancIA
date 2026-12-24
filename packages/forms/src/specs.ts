@@ -23,6 +23,7 @@ import { documentSpecs } from './documents.ts';
 import { costSpecs } from './costs.ts';
 import { moneySpecs } from './money.ts';
 import { treasurySpecs } from './treasury.ts';
+import { grainSpecs } from './grain.ts';
 import { storageSpecs } from './storage.ts';
 import { penSpecs } from './pens.ts';
 import { decimal, integer, type Field, type FormSpec, type Values } from './index.ts';
@@ -167,6 +168,7 @@ export function specs({
     ...treasurySpecs({ data, farm }),
     ...costSpecs({ data, farm }),
     ...storageSpecs({ data, farm }),
+    ...grainSpecs({ data, farm }),
     ...documentSpecs(data, farm, today),
     receive: () => forage('forage.receive'),
     consume: () => forage('forage.consume'),

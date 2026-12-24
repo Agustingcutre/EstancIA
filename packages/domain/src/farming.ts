@@ -117,6 +117,20 @@ export const workRecordSchema = z
       )
       .max(8),
     yieldKg: positive(9, 0, 'Escribí los kilos cosechados, sin decimales').optional(),
+    /** Lo que quedó guardado. El resto salió del lote directo a destino. */
+    stored: z
+      .array(
+        z.strictObject({
+          warehouseId: uuid,
+          kilos: positive(9, 0, 'Escribí los kilos guardados, sin decimales'),
+        }),
+      )
+      .max(5)
+      .refine(
+        (l) => new Set(l.map((x) => x.warehouseId)).size === l.length,
+        'Hay un depósito repetido',
+      )
+      .optional(),
     cost: positive(12, 2, 'Escribí un importe').optional(),
     currency: z.enum(['ARS', 'USD']).optional(),
     note: text(300),
@@ -128,7 +142,11 @@ export const workRecordSchema = z
   .refine((v) => (v.kind === 'harvest') === (v.yieldKg !== undefined), {
     path: ['yieldKg'],
     message: 'Una cosecha lleva los kilos cosechados',
-  });
+  })
+  .refine(
+    (v) => (v.stored ?? []).reduce((n, x) => n + Number(x.kilos), 0) <= Number(v.yieldKg ?? 0),
+    { path: ['stored'], message: 'No se puede guardar más de lo que se cosechó' },
+  );
 
 export const campaignSchema = z.object({
   id: uuid,
@@ -152,6 +170,8 @@ export const cropSchema = z.object({
 });
 export const workPlanStateSchema = z.object({
   id: uuid,
+  /** Número de orden de labor, correlativo en la organización. */
+  number: z.number(),
   cropId: uuid,
   taskId: uuid,
   kind: z.enum(WORK_KINDS),
@@ -176,6 +196,14 @@ export const workSchema = z.object({
   currency: z.enum(['ARS', 'USD']).nullable(),
   note: z.string().nullable(),
   inputs: z.array(z.object({ itemId: uuid, quantity: z.string() })),
+  /** Lo que pedía la orden, para comparar con lo hecho. Null si no hubo orden. */
+  order: z
+    .object({
+      number: z.number(),
+      areaHa: z.string(),
+      inputs: z.array(z.object({ itemId: uuid, quantity: z.string() })),
+    })
+    .nullable(),
 });
 export type Campaign = z.infer<typeof campaignSchema>;
 export type CropLot = z.infer<typeof cropSchema>;
@@ -202,6 +230,34 @@ export const formatHa = (ha: string | number) => `${Number(ha).toLocaleString('e
 /** Multiplica decimales sin arrastrar error de coma flotante a la tercera cifra. */
 export const times = (a: string | number, b: string | number) =>
   String(Math.round(Number(a) * Number(b) * 1000) / 1000);
+/** Insumos que piden las órdenes abiertas de un campo. No se descuentan hasta que la labor se hace. */
+export function committed(
+  plans: readonly Pick<WorkPlan, 'cropId' | 'areaHa' | 'inputs'>[],
+  crops: readonly Pick<CropLot, 'id' | 'farmId'>[],
+  farmId: string,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const p of plans)
+    if (crops.some((c) => c.id === p.cropId && c.farmId === farmId))
+      for (const x of p.inputs)
+        out.set(x.itemId, (out.get(x.itemId) ?? 0) + Number(times(x.perHa, p.areaHa)));
+  return out;
+}
+/** Cuánto se apartó cada insumo de lo que pedía la orden, por hectárea trabajada. */
+export function workGaps(w: Pick<Work, 'areaHa' | 'inputs' | 'order'>) {
+  if (!w.order) return [];
+  const asked = w.order;
+  const ids = new Set([...asked.inputs, ...w.inputs].map((x) => x.itemId));
+  const of = (list: readonly { itemId: string; quantity: string }[], id: string) =>
+    list.filter((x) => x.itemId === id).reduce((n, x) => n + Number(x.quantity), 0);
+  return [...ids].flatMap((itemId) => {
+    // Si se hizo una parte del lote, se compara contra esa parte.
+    const plan = (of(asked.inputs, itemId) / Number(asked.areaHa)) * Number(w.areaHa);
+    const used = of(w.inputs, itemId);
+    if (Math.abs(used - plan) < Math.max(plan * 0.01, 0.001)) return [];
+    return [{ itemId, plan, used, percent: plan > 0 ? ((used - plan) / plan) * 100 : null }];
+  });
+}
 /** Campaña agrícola argentina que contiene la fecha: de julio a junio. */
 export function campaignAt(today: string) {
   const [y, m] = today.split('-').map(Number) as [number, number];

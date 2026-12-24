@@ -264,6 +264,11 @@ export async function returnStock(run: Run, p: Payload<'stock.return'>): Promise
   const { ctx } = run;
   const place = await getWarehouse(ctx, p.warehouseId);
   const { item, batch, name } = await getLot(ctx, p.itemId, p.batchId);
+  if (item.kind === 'grain')
+    throw new DomainError(
+      'wrong_item_kind',
+      `${item.name} es de tu cosecha: no se devuelve a nadie`,
+    );
   const partner = await getPartner(ctx, p.partnerId);
   whole(item, p.quantity);
   if (p.occurredOn > todayIn(place.farm.timezone))

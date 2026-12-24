@@ -7,6 +7,7 @@ import {
   formatHa,
   formatQuantity,
   isWholeUnit,
+  times,
   WORK_LABELS,
   type Campaign,
   type CropLot,
@@ -19,6 +20,7 @@ import * as t from '../schema.ts';
 import { addTask, checkAssignee } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
 import { activeFarm, getPaddock, notFuture, standing } from './livestock.ts';
+import { harvestPlaces, storeHarvest } from './grain.ts';
 import { getMachine } from './machinery.ts';
 import { balance, getItem, getWarehouse } from './stock.ts';
 
@@ -91,12 +93,16 @@ export async function planWork(run: Run, p: Payload<'work.plan'>): Promise<Outco
   const items = [];
   for (const x of p.inputs) items.push({ ...x, item: await agroInput(ctx, x.itemId) });
   const title = `${WORK_LABELS[p.kind]}: ${crop.name}`;
-  const summary = `${WORK_LABELS[p.kind]} planificada: ${crop.name}, ${formatHa(p.areaHa)}, para el ${formatDate(p.dueOn)}${who ? `, a cargo de ${who}` : ''}`;
+  // El servidor atiende de a una operación por organización: el número no se repite.
+  const next = await ctx.tx.execute<{ n: number }>(sql`select app.next_work_number() as n`);
+  const number = next.rows[0]!.n;
+  const summary = `Orden de labor ${number}, ${WORK_LABELS[p.kind].toLowerCase()}: ${crop.name}, ${formatHa(p.areaHa)}, para el ${formatDate(p.dueOn)}${who ? `, a cargo de ${who}` : ''}`;
   const eventId = await run.record(crop.farmId, summary);
   const [plan] = await ctx.tx
     .insert(t.workPlan)
     .values({
       orgId: ctx.orgId,
+      number,
       farmId: crop.farmId,
       cropId: crop.id,
       kind: p.kind,
@@ -205,7 +211,8 @@ export async function recordWork(run: Run, p: Payload<'work.record'>): Promise<O
       );
     used.push({ ...x, item });
   }
-  const summary = `${WORK_LABELS[p.kind]} de ${formatHa(p.areaHa)}: ${crop.name}${p.yieldKg ? `, ${formatQuantity(p.yieldKg, 'kg')} (${formatQuantity(Math.round(Number(p.yieldKg) / area), 'kg')} por ha)` : ''}${used.length > 0 ? `, con ${used.map((u) => `${formatQuantity(u.quantity, u.item.unit)} de ${u.item.name}`).join(' y ')}` : ''}, ${formatDate(p.occurredOn)}`;
+  const places = await harvestPlaces(ctx, crop.farmId, p.stored ?? []);
+  const summary = `${WORK_LABELS[p.kind]} de ${formatHa(p.areaHa)}: ${crop.name}${p.yieldKg ? `, ${formatQuantity(p.yieldKg, 'kg')} (${formatQuantity(Math.round(Number(p.yieldKg) / area), 'kg')} por ha)` : ''}${places.length > 0 ? `, ${places.map((x) => `${formatQuantity(x.kilos, 'kg')} a ${x.name}`).join(' y ')}` : ''}${used.length > 0 ? `, con ${used.map((u) => `${formatQuantity(u.quantity, u.item.unit)} de ${u.item.name}`).join(' y ')}` : ''}, ${formatDate(p.occurredOn)}`;
   const eventId = await run.record(crop.farmId, summary);
   const [row] = await ctx.tx
     .insert(t.farmWork)
@@ -239,6 +246,7 @@ export async function recordWork(run: Run, p: Payload<'work.record'>): Promise<O
       occurredOn: p.occurredOn,
       eventId,
     });
+  await storeHarvest(ctx, crop, places, p.occurredOn, eventId);
   if (task)
     await ctx.tx
       .update(t.task)
@@ -312,14 +320,36 @@ export async function listFarming(ctx: TenantContext) {
             ),
           )
       : [];
+  const planIds = [...new Set(rows.flatMap((r) => r.planId ?? []))];
+  const orders =
+    planIds.length > 0
+      ? await ctx.tx.select().from(t.workPlan).where(inArray(t.workPlan.id, planIds))
+      : [];
+  const asked =
+    planIds.length > 0
+      ? await ctx.tx.select().from(t.workPlanInput).where(inArray(t.workPlanInput.planId, planIds))
+      : [];
+  const orderOf = (id: string | null): Work['order'] => {
+    const o = orders.find((x) => x.id === id);
+    return o
+      ? {
+          number: o.number,
+          areaHa: o.areaHa,
+          inputs: asked
+            .filter((a) => a.planId === o.id)
+            .map((a) => ({ itemId: a.itemId, quantity: times(a.perHa, o.areaHa) })),
+        }
+      : null;
+  };
   const costs = can(ctx.role, 'cost.read');
   const works: Work[] = rows.map((w) => ({
     ...w,
     cost: costs ? w.cost : null,
     currency: costs ? w.currency : null,
     inputs: inputs
-      .filter((m) => m.eventId === w.eventId)
+      .filter((m) => m.eventId === w.eventId && m.quantity.startsWith('-'))
       .map((m) => ({ itemId: m.itemId, quantity: m.quantity.replace('-', '') })),
+    order: orderOf(w.planId),
   }));
   return { campaigns, crops, workPlans, works };
 }

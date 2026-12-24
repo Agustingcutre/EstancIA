@@ -35,6 +35,8 @@ export type FarmData = Pick<Snapshot, Collections> & {
   veterinary: Item[];
   /** Combustibles, repuestos e insumos agrícolas. */
   supplies: Item[];
+  /** Granos cosechados. Un forraje nunca los ofrece. */
+  grains: Item[];
 };
 export interface AssistantContext {
   /** Fecha de hoy en el huso horario del campo. */
@@ -75,6 +77,7 @@ export function contextFrom(
       farmId,
       veterinary: s.items.filter((i) => i.kind === 'veterinary'),
       supplies: s.items.filter((i) => isSupply(i.kind)),
+      grains: s.items.filter((i) => i.kind === 'grain'),
       paddocks: local(s.paddocks),
       herds,
       cattle: local(s.cattle),

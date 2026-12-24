@@ -88,6 +88,8 @@ const economics: Economics = {
   ],
   moves: [],
   machineUse: [],
+  grain: [],
+  grainUsed: [],
   harvest: [{ month: '2026-12', cropId: SOJA, kilos: 10000 }],
   centers: [{ id: OFFICE, name: 'Administración', parentId: null }],
   units: [

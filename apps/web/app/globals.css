@@ -848,7 +848,7 @@ dialog form,
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
-  align-items: end;
+  align-items: start;
 }
 
 .assistant {
@@ -1183,8 +1183,13 @@ dialog form,
 }
 
 /* Reportes: en papel va solo el informe, sin la navegación. */
-.only-print {
+.only-print,
+.only-print-cell {
   display: none;
+}
+.signs p {
+  padding: 18px 0 6px;
+  border-bottom: 1px solid currentcolor;
 }
 tr.total td {
   font-weight: 600;
@@ -1206,6 +1211,11 @@ tr.total td {
   }
   .only-print {
     display: block;
+  }
+  .only-print-cell {
+    display: table-cell;
+    min-width: 30mm;
+    padding-left: 8mm;
   }
   .side,
   .top,

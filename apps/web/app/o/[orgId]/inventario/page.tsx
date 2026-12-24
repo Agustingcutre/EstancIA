@@ -6,6 +6,7 @@ import {
   formatQuantity,
   isSupply,
   ITEM_KIND_LABELS,
+  CATALOG_KINDS,
   ITEM_KINDS,
   packLabel,
   UNIT_LABELS,
@@ -145,6 +146,10 @@ export default function Inventory() {
                     {m.reason === 'reversal' && 'Corrección de '}
                     {m.reason === 'transfer' && 'Traslado de '}
                     {m.reason === 'count' && 'Recuento de '}
+                    {m.reason === 'harvest' && 'Cosecha guardada por '}
+                    {m.reason === 'delivery' &&
+                      `Entrega${m.partnerId ? ` a ${data.partners.find((p) => p.id === m.partnerId)?.name}` : ''}${m.waybill ? `, carta de porte ${m.waybill}` : ''}, por `}
+                    {m.reason === 'conversion' && 'Grano pasado a alimento por '}
                     {m.reason === 'return' &&
                       `Devolución a ${data.partners.find((p) => p.id === m.partnerId)?.name ?? 'un proveedor'}, por `}
                     {m.actorName}, por {CHANNEL[m.channel]}
@@ -262,7 +267,7 @@ export default function Inventory() {
           <label>
             Tipo
             <select value={kind} onChange={(e) => setKind(e.target.value as ItemKind)}>
-              {ITEM_KINDS.map((k) => (
+              {CATALOG_KINDS.map((k) => (
                 <option key={k} value={k}>
                   {ITEM_KIND_LABELS[k]}
                 </option>

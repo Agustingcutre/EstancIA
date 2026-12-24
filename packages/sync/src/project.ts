@@ -11,6 +11,7 @@ import {
   needsApproval,
   negate,
   pendingOf,
+  times,
   type Category,
   type CommandBody,
   type Snapshot,
@@ -402,6 +403,15 @@ export function project(
         const lot = crops.find((c) => c.id === p.cropId);
         if (!lot) break;
         for (const x of p.inputs) move({ ...x, batchId: null }, -Number(x.quantity), p.occurredOn);
+        // El grano de un cultivo nuevo lo crea el servidor: hasta entonces no hay dónde mostrarlo.
+        const grain = base.items.find((i) => i.kind === 'grain' && i.crop === lot.crop);
+        for (const x of (grain && p.stored) || [])
+          move(
+            { warehouseId: x.warehouseId, itemId: grain!.id, batchId: null },
+            Number(x.kilos),
+            p.occurredOn,
+          );
+        const plan = workPlans.find((w) => w.id === p.planId);
         works = [
           {
             id: commandId,
@@ -418,6 +428,16 @@ export function project(
             currency: p.currency ?? null,
             note: p.note ?? null,
             inputs: p.inputs.map(({ itemId, quantity }) => ({ itemId, quantity })),
+            order: plan
+              ? {
+                  number: plan.number,
+                  areaHa: plan.areaHa,
+                  inputs: plan.inputs.map((x) => ({
+                    itemId: x.itemId,
+                    quantity: times(x.perHa, plan.areaHa),
+                  })),
+                }
+              : null,
           },
           ...works,
         ];
@@ -435,11 +455,21 @@ export function project(
                   }
                 : c,
         );
-        const plan = workPlans.find((w) => w.id === p.planId);
         if (plan) {
           patch(plan.taskId, { status: 'done', completedOn: p.occurredOn });
           workPlans = workPlans.filter((w) => w !== plan);
         }
+        break;
+      }
+      case 'grain.deliver': {
+        const p = command.payload;
+        move({ ...p, batchId: null }, -Number(p.quantity), p.occurredOn);
+        break;
+      }
+      case 'grain.feed': {
+        const p = command.payload;
+        move({ ...p, batchId: null }, -Number(p.quantity), p.occurredOn);
+        move({ ...p, itemId: p.toItemId, batchId: null }, Number(p.quantity), p.occurredOn);
         break;
       }
       case 'paddock.configure': {

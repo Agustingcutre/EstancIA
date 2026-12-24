@@ -97,6 +97,14 @@ Conocido y aceptado: una salida con fecha anterior a la entrada se permite si el
 22. Forraje, producto veterinario e insumo tienen servicios separados: ninguno acepta un artículo de otro tipo.
 23. EstancIA no recomienda productos ni dosis agrícolas: las indica quien planifica.
 
+El grano:
+
+- Una cosecha dice cuánto se guardó y en qué depósito del campo. Nunca más de lo cosechado. Lo demás salió directo del lote.
+- El grano solo entra por una cosecha y solo sale por una entrega o un pase a alimento. No se compra, no se devuelve y un forraje no lo ofrece.
+- Un viaje entregado se liquida una sola vez, con la factura de quien lo recibió. Mientras esté liquidado no se anula.
+- Una cosecha no se anula si su grano ya salió.
+- Lo hecho se compara con lo pedido en la orden, en proporción a las hectáreas trabajadas.
+
 ### Pastoreo y corrales
 
 24. Ocupación y descanso se cuentan desde los movimientos en pie; no se cargan a mano. Los días de pastoreo y descanso los define el establecimiento.
@@ -147,18 +155,20 @@ La posición de un mes es el IVA de las ventas menos el de las compras, por fech
 47. El costo de oportunidad nunca se suma a los costos. Un precio de referencia valúa, no registra una venta.
 48. El presupuesto se compara solo en los meses y campos que lo tienen. Se avisa si el gasto lo supera en más del 10 %, o si la venta queda más del 10 % abajo.
 
-| Indicador                  | Fórmula                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------ |
-| Kilos producidos           | Existencia final menos inicial, más salidas, menos entradas, según pesadas. Sin pesadas, no hay  |
-| Costo por kilo             | Costo del rodeo dividido kilos producidos                                                        |
-| Costo por cabeza y año     | Costo dividido días-animal, por 365                                                              |
-| Por ternero                | Costo del rodeo dividido nacidos, o destetados                                                   |
-| Resultado de un rodeo      | Ventas, menos compras y pases recibidos, más cambio de existencias a precio de hoy, menos costos |
-| Margen bruto de un cultivo | Ventas menos costos variables                                                                    |
-| Precio para un margen      | Costo por kilo o tonelada dividido (1 − margen)                                                  |
-| Amortización               | (Valor − valor final) dividido meses de vida, desde el mes siguiente a la compra                 |
-| Capital inmovilizado       | Hacienda a precio de referencia, insumos al costo y bienes sin amortizar                         |
-| Proyección                 | Presupuesto donde existe; en lo demás, promedio de los últimos 6 meses completos, sin inflación  |
+| Indicador                  | Fórmula                                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Kilos producidos           | Existencia final menos inicial, más salidas, menos entradas, según pesadas. Sin pesadas, no hay                    |
+| Costo por kilo             | Costo del rodeo dividido kilos producidos                                                                          |
+| Costo por cabeza y año     | Costo dividido días-animal, por 365                                                                                |
+| Por ternero                | Costo del rodeo dividido nacidos, o destetados                                                                     |
+| Resultado de un rodeo      | Ventas, menos compras y pases recibidos, más cambio de existencias a precio de hoy, menos costos                   |
+| Ingreso de un cultivo      | Ventas, más grano pasado a alimento, más cambio de lo guardado y lo entregado sin liquidar, a precio de referencia |
+| Margen bruto de un cultivo | Ingreso menos costos variables                                                                                     |
+| Margen neto de un cultivo  | Ingreso menos todos sus costos                                                                                     |
+| Precio para un margen      | Costo por kilo o tonelada dividido (1 − margen)                                                                    |
+| Amortización               | (Valor − valor final) dividido meses de vida, desde el mes siguiente a la compra                                   |
+| Capital inmovilizado       | Hacienda a precio de referencia, insumos al costo y bienes sin amortizar                                           |
+| Proyección                 | Presupuesto donde existe; en lo demás, promedio de los últimos 6 meses completos, sin inflación                    |
 
 ## De dónde salen las fechas del calendario
 

@@ -131,6 +131,7 @@ const ctx: AssistantContext = {
     ],
     workPlans: [
       {
+        number: 7,
         id: SIEMBRA,
         cropId: SOJA,
         taskId: id(142),
@@ -318,7 +319,15 @@ describe('agricultura por voz', () => {
       'Cosechamos todo el maíz y rindió 80 quintales por hectárea',
       'Ayer cosechamos 25 ha de maíz con 200000 kilos',
     ])
-      expect(op(said).command.payload).toMatchObject({ cropId: MAIZ, yieldKg: '200000' });
+      expect(op(`${said}, directo al acopio`).command.payload).toEqual(
+        expect.objectContaining({ cropId: MAIZ, yieldKg: '200000' }),
+      );
+    // El grano no se pierde de vista: si no se dijo dónde quedó, se pregunta.
+    const where = asks('Cosechamos 25 hectáreas de maíz, 200 toneladas');
+    expect(where.text).toContain('Dónde quedó');
+    expect(
+      op('Cosechamos 25 hectáreas de maíz, 200 toneladas, al galpón norte').command.payload,
+    ).toMatchObject({ stored: [{ kilos: '200000' }] });
     expect(asks('Cosechamos todo el maíz').text).toContain('Cuánto se cosechó');
   });
   it('no descuenta lo que no hay', () => {

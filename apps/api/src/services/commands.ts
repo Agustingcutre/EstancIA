@@ -15,6 +15,7 @@ import * as calendar from './calendar.ts';
 import * as chute from './chute.ts';
 import * as costs from './costs.ts';
 import { addDocument } from './documents.ts';
+import { deliverGrain, feedGrain } from './grain.ts';
 import * as farming from './farming.ts';
 import * as finance from './finance.ts';
 import * as storage from './storage.ts';
@@ -85,6 +86,8 @@ const HANDLERS: Handlers = {
   'crop.create': farming.createCrop,
   'work.plan': farming.planWork,
   'work.record': farming.recordWork,
+  'grain.deliver': deliverGrain,
+  'grain.feed': feedGrain,
   'paddock.configure': grazing.configurePaddock,
   'ration.create': grazing.createRation,
   'ration.retire': grazing.retireRation,

@@ -15,6 +15,7 @@ import {
   CHANNELS,
   CHEQUE_STATES,
   ITEM_KINDS,
+  MOVEMENT_REASONS,
   ROLES,
   UNITS,
   WITHHOLDINGS,
@@ -46,14 +47,7 @@ export const role = app.enum('role', ROLES);
 export const itemKind = app.enum('item_kind', ITEM_KINDS);
 export const unit = app.enum('unit', UNITS);
 export const channel = app.enum('channel', CHANNELS);
-export const reason = app.enum('movement_reason', [
-  'receipt',
-  'consumption',
-  'reversal',
-  'transfer',
-  'count',
-  'return',
-]);
+export const reason = app.enum('movement_reason', MOVEMENT_REASONS);
 
 const id = () => uuid('id').primaryKey().defaultRandom();
 const orgId = () => uuid('org_id').notNull();
@@ -116,6 +110,7 @@ export const item = app.table('item', {
   unit: unit('unit').notNull(),
   packName: text('pack_name'),
   packSize: numeric('pack_size'),
+  crop: text('crop').$type<Crop>(),
 });
 export const command = app.table('command', {
   orgId: orgId(),
@@ -162,6 +157,8 @@ export const stockMovement = app.table('stock_movement', {
   machineId: uuid('machine_id'),
   orderLineId: uuid('order_line_id'),
   partnerId: uuid('partner_id'),
+  waybill: text('waybill'),
+  truck: text('truck'),
   eventId: uuid('event_id').notNull(),
   createdAt: createdAt(),
 });
@@ -547,6 +544,7 @@ export const crop = app.table('crop', {
 export const workPlan = app.table('work_plan', {
   id: id(),
   orgId: orgId(),
+  number: integer('number').notNull(),
   farmId: farmId(),
   cropId: uuid('crop_id').notNull(),
   kind: text('kind').$type<WorkKind>().notNull(),
@@ -687,6 +685,12 @@ export const bill = app.table('bill', {
   note: text('note'),
   eventId: eventId(),
   createdAt: createdAt(),
+});
+export const billDelivery = app.table('bill_delivery', {
+  orgId: orgId(),
+  farmId: farmId(),
+  billId: uuid('bill_id').notNull(),
+  eventId: eventId(),
 });
 export const billLine = app.table('bill_line', {
   id: id(),

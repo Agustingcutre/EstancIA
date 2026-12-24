@@ -32,6 +32,7 @@ const catalog = (ctx: AssistantContext): Item[] => [
   ...ctx.items,
   ...ctx.data.supplies,
   ...ctx.data.veterinary,
+  ...ctx.data.grains,
 ];
 const UNITS: readonly (readonly [RegExp, Unit])[] = [
   [/^rollos?$/, 'rollo'],
@@ -58,7 +59,7 @@ const LOW =
   /\b((falta|faltan|hay que|tengo que|tenemos que|conviene) (comprar|reponer|pedir)|(stock )?minimos?|poco stock|(esta|estan) (por acabarse|escas\w+)|se (esta|estan) (acabando|terminando)|queda poco)\b/;
 
 /** Depósitos nombrados, con la preposición que los acompaña: "del norte al sur". */
-function places(said: Said, ctx: AssistantContext) {
+export function places(said: Said, ctx: AssistantContext) {
   const out: { place: Warehouse; role: 'from' | 'to' | 'at' }[] = [];
   for (const chunk of said.text.split(/\b(?=(?:desde|del|de|al|a|hacia|en|hasta)\b)/)) {
     const [place, ...more] = pick(chunk.trim(), ctx.warehouses, true);
@@ -323,7 +324,9 @@ function giveBack(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
     ctx.data.stock.some(
       (x) => x.warehouseId === w.id && x.itemId === itemId && Number(x.quantity) > 0,
     );
-  const pool = catalog(ctx).filter((i) => ctx.warehouses.some((w) => held(w, i.id)));
+  const pool = catalog(ctx).filter(
+    (i) => i.kind !== 'grain' && ctx.warehouses.some((w) => held(w, i.id)),
+  );
   if (pool.length === 0) throw decline(`No hay nada guardado en ${ctx.farmName}. No guardé nada.`);
   const item = itemSaid(said, s, pool, '¿Qué se devolvió?');
   for (const { place } of places(said, ctx)) s.from = place.id;

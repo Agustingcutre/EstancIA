@@ -472,12 +472,17 @@ async function result(
   const e = await getEconomics(ctx, await stockCosts(ctx));
   const herds = await ctx.tx.select().from(t.herd);
   const crops = await ctx.tx.select().from(t.crop);
-  const r = costReport(e, { herds, crops } as unknown as Parameters<typeof costReport>[1], {
-    from,
-    to,
-    currency,
-    farmId,
-  });
+  const campaigns = await ctx.tx.select().from(t.campaign);
+  const r = costReport(
+    e,
+    { herds, crops, campaigns } as unknown as Parameters<typeof costReport>[1],
+    {
+      from,
+      to,
+      currency,
+      farmId,
+    },
+  );
   const round = (n: number | null) => (n === null ? null : Math.round(n) || 0);
   const rows: ReportCell[][] = byActivity(r)
     .filter((a) => a.cost !== 0 || a.sales !== 0 || a.result)

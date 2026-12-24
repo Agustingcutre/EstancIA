@@ -93,6 +93,7 @@ const finance: Finance = {
   })),
   rate: null,
   unbilled: [],
+  unbilledGrain: [],
   itemCosts: [{ itemId: FUEL, currency: 'ARS', unitCost: '1250.5000', incomplete: true }],
   cropCosts: [],
   penCosts: [],

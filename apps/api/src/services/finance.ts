@@ -33,6 +33,7 @@ import type { TenantContext } from '../db.ts';
 import * as t from '../schema.ts';
 import { addTask } from './calendar.ts';
 import type { Outcome, Run } from './commands.ts';
+import { conversionPrices, unbilledGrain } from './grain.ts';
 import { activeFarm, getHerd, notFuture, standing } from './livestock.ts';
 import {
   closedThrough,
@@ -122,6 +123,11 @@ export async function createOrder(run: Run, p: Payload<'purchase.order'>): Promi
   const lines = [];
   for (const l of p.lines) {
     const item = await getItem(ctx, l.itemId);
+    if (item.kind === 'grain')
+      throw new DomainError(
+        'wrong_item_kind',
+        `${item.name} entra con la cosecha. Si comprás grano para dar de comer, pedilo como alimento.`,
+      );
     if (item.kind === 'service')
       throw new DomainError('wrong_item_kind', `${item.name} es un servicio: cargá la factura`);
     if (isWholeUnit(item.unit) && Number(l.quantity) % 1 !== 0)
@@ -363,6 +369,16 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
         `Salieron ${formatHeads(exit.heads, exit.category)}: la factura dice ${heads}`,
       );
   }
+  if (p.deliveryIds) {
+    const open = await unbilledGrain(ctx);
+    for (const id of p.deliveryIds) {
+      const trip = open.find((x) => x.eventId === id);
+      if (!trip || trip.farmId !== farm.id)
+        throw new DomainError('not_found', 'Ese viaje no existe, se anuló o ya tiene factura');
+      if (trip.partnerId && trip.partnerId !== partner.id)
+        throw new DomainError('validation', `Ese viaje no se entregó a ${partner.name}`);
+    }
+  }
   const totals = billTotals(p.lines, p.otherTaxes);
   const sale = p.direction === 'sale';
   const summary = `Factura ${p.number ? `${p.number} ` : ''}${sale ? 'a' : 'de'} ${partner.name}: ${formatMoney(totals.total, p.currency)}${p.dueOn ? `, vence el ${formatDate(p.dueOn)}` : ''}`;
@@ -384,6 +400,15 @@ export async function recordBill(run: Run, p: Payload<'bill.record'>): Promise<O
       eventId,
     })
     .returning({ id: t.bill.id });
+  if (p.deliveryIds)
+    await ctx.tx.insert(t.billDelivery).values(
+      p.deliveryIds.map((eventId) => ({
+        orgId: ctx.orgId,
+        farmId: farm.id,
+        billId: row!.id,
+        eventId,
+      })),
+    );
   await ctx.tx.insert(t.billLine).values(
     p.lines.map((l, seq) => ({
       orgId: ctx.orgId,
@@ -508,7 +533,11 @@ export async function checkFinanceUndo(
   ctx: TenantContext,
   event: typeof t.domainEvent.$inferSelect,
 ) {
-  if (event.type === 'cattle.exit' || event.type === 'purchase.order') {
+  if (
+    event.type === 'cattle.exit' ||
+    event.type === 'grain.deliver' ||
+    event.type === 'purchase.order'
+  ) {
     const r = await ctx.tx.execute<{ billed: boolean }>(
       sql`select app.is_billed(${event.id}) as billed`,
     );
@@ -654,6 +683,8 @@ export async function stockCosts(ctx: TenantContext) {
       and(
         // Cambiar de depósito no cambia el costo.
         notInArray(t.stockMovement.reason, ['reversal', 'transfer']),
+        // El grano propio no es un insumo: vale lo que costó su lote, no lo que se pagó.
+        ne(t.stockMovement.itemKind, 'grain'),
         sql`${undo.id} is null`,
       ),
     )
@@ -679,7 +710,13 @@ export async function stockCosts(ctx: TenantContext) {
     .where(standing(ctx, t.fxRate.eventId))
     .orderBy(desc(t.fxRate.on), desc(t.fxRate.createdAt));
   /** Vale lo facturado; mientras no haya factura, lo pedido; y si no hubo pedido, lo que se cargó. */
+  const own = await conversionPrices(ctx);
   const costOf = ({ m, order, orderCurrency }: (typeof rows)[number]): ValuedMove['cost'] => {
+    // El grano propio entra al alimento al precio de referencia de ese día.
+    if (m.reason === 'conversion') {
+      const price = own.get(m.eventId);
+      return price ? { amount: price.price * Number(m.quantity), currency: price.currency } : null;
+    }
     if (m.totalCost && m.currency) return { amount: Number(m.totalCost), currency: m.currency };
     const bill = order && billed.find((b) => b.id === order.id);
     if (bill) return { amount: Number(bill.price) * Number(m.quantity), currency: bill.currency };
@@ -905,6 +942,7 @@ export async function getFinance(ctx: TenantContext, costs: StockCosts): Promise
     vat: [...vat, ...vatBack],
     rate: costs.rate,
     unbilled: await unbilledSales(ctx),
+    unbilledGrain: await unbilledGrain(ctx),
     itemCosts: costs.itemCosts,
     cropCosts,
     penCosts: lots.map((l) => ({

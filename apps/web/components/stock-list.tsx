@@ -1,6 +1,7 @@
 'use client';
 import {
   addDays,
+  committed,
   countGap,
   formatDate,
   formatQuantity,
@@ -14,7 +15,7 @@ import { useOrg } from '@/lib/org';
 
 /** Lo que se guarda por cantidad: forrajes, o insumos si se piden. */
 export function StockList({ supplies = false }: { supplies?: boolean }) {
-  const { data, warehouses, allowed } = useOrg();
+  const { data, farm, warehouses, allowed } = useOrg();
   if (!allowed('stock.read')) return <p className="notice">Tu rol no incluye ver el inventario.</p>;
   const rows = data.stock.filter(
     (s) =>
@@ -22,6 +23,7 @@ export function StockList({ supplies = false }: { supplies?: boolean }) {
         (i) => i.id === s.itemId && (supplies ? isSupply(i.kind) : i.kind === 'forage'),
       ) && warehouses.some((w) => w.id === s.warehouseId),
   );
+  const asked = supplies && farm ? committed(data.workPlans, data.crops, farm.id) : null;
   if (rows.length === 0)
     return (
       <div className="empty">
@@ -45,6 +47,11 @@ export function StockList({ supplies = false }: { supplies?: boolean }) {
                 {warehouses.find((w) => w.id === s.warehouseId)!.name}. Último movimiento{' '}
                 {formatDate(s.lastMovementOn)}
               </p>
+              {asked?.has(item.id) && (
+                <p className="small">
+                  Las órdenes abiertas piden {formatQuantity(asked.get(item.id)!, item.unit)}
+                </p>
+              )}
             </div>
             <p className="qty num">
               {amount}{' '}

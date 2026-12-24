@@ -225,7 +225,7 @@ function query(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
   if (/\b(capital|inmovilizad\w*)\b/.test(asked)) {
     const k = capital(e, c, ctx.data.farmId);
     return answer(
-      `Tenés ${m(k.total)} inmovilizados en ${ctx.farmName}: hacienda ${m(k.cattle)}, insumos en depósito ${m(k.supplies)} y bienes ${m(k.assets)}. La hacienda es kilos de la última pesada por el precio de referencia; los insumos van al costo, y los bienes, a su valor sin amortizar.${k.lacking.length > 0 ? ` No sumé ${k.lacking.map((x) => CATEGORY_LABELS[x].many).join(', ')}: falta una pesada o un precio.` : ''}${k.missing > 0 ? ` Hay ${k.missing} ${k.missing === 1 ? 'valor' : 'valores'} sin precio o sin cotización.` : ''}`,
+      `Tenés ${m(k.total)} inmovilizados en ${ctx.farmName}: hacienda ${m(k.cattle)}, ${k.grain > 0 ? `grano propio ${m(k.grain)}, ` : ''}insumos en depósito ${m(k.supplies)} y bienes ${m(k.assets)}. La hacienda es kilos de la última pesada por el precio de referencia; los insumos van al costo, y los bienes, a su valor sin amortizar.${k.lacking.length > 0 ? ` No sumé ${k.lacking.map((x) => CATEGORY_LABELS[x].many).join(', ')}: falta una pesada o un precio.` : ''}${k.unpriced.length > 0 ? ` Tampoco sumé ${k.unpriced.map((x) => CROP_LABELS[x].toLowerCase()).join(', ')} guardado: falta el precio de referencia.` : ''}${k.missing > 0 ? ` Hay ${k.missing} ${k.missing === 1 ? 'valor' : 'valores'} sin precio o sin cotización.` : ''}`,
     );
   }
   if (/\boportunidad\b/.test(asked)) {
@@ -411,7 +411,7 @@ function query(said: Said, s: Slots, ctx: AssistantContext): Interpretation {
         .slice(0, 5)
         .map(
           (x) =>
-            `${cropName(ctx, x.cropId)}: ${m(x.perHa)} por hectárea${x.perTon === null ? ', todavía sin cosecha' : ` y ${m(x.perTon)} por tonelada`}${x.sales > 0 ? `, margen bruto ${m(x.grossMargin)}` : ''}`,
+            `${cropName(ctx, x.cropId)}: ${m(x.perHa)} por hectárea${x.perTon === null ? ', todavía sin cosecha' : ` y ${m(x.perTon)} por tonelada`}${x.income === 0 ? '' : x.result === null || x.grossMargin === null ? ', sin margen hasta que cargues el precio de referencia del grano guardado' : `, margen bruto ${m(x.grossMargin)} y neto ${m(x.result)}, ${m(x.result / x.areaHa)} por hectárea`}`,
         )
         .join(
           '; ',

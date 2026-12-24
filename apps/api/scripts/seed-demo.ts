@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { addDays, addMonths, campaignAt, todayIn } from '@estancia/domain';
+import { addDays, addMonths, campaignAt, todayIn, type Snapshot } from '@estancia/domain';
 import { createApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import { Database } from '../src/db.ts';
@@ -315,7 +315,45 @@ if (me.organizations.some((o) => o.isDemo)) {
     kind: 'fertilizing',
     dueOn: on(4),
     areaHa: '58',
+    contractor: 'Aplicador Demo',
+    note: 'No aplicar con pronóstico de lluvia fuerte.',
     inputs: [{ itemId: urea, perHa: '80' }],
+  });
+  // Trigo ya cosechado: una parte se guardó y otra salió directo del lote.
+  const silo = await warehouse('Silobolsa del lote 6');
+  const wheat = await send('crop.create', {
+    farmId,
+    campaignId,
+    paddockId: await paddock('Lote 6'),
+    crop: 'trigo',
+    areaHa: '45',
+  });
+  const wheatPlan = await send('work.plan', {
+    cropId: wheat,
+    kind: 'fertilizing',
+    dueOn: on(-70),
+    areaHa: '45',
+    inputs: [{ itemId: urea, perHa: '10' }],
+  });
+  await send('work.record', {
+    cropId: wheat,
+    planId: wheatPlan,
+    kind: 'fertilizing',
+    occurredOn: on(-70),
+    areaHa: '45',
+    inputs: [{ itemId: urea, warehouseId: north, quantity: '500' }],
+  });
+  await send('work.record', {
+    cropId: wheat,
+    kind: 'harvest',
+    occurredOn: on(-15),
+    areaHa: '45',
+    inputs: [],
+    yieldKg: '171000',
+    stored: [{ warehouseId: silo, kilos: '171000' }],
+    contractor: 'Cosechero Demo',
+    cost: '4500000',
+    currency: 'ARS',
   });
 
   const chute = crypto.randomUUID();
@@ -384,6 +422,34 @@ if (me.organizations.some((o) => o.isDemo)) {
   // Empresas, importes y precios inventados.
   const supplier = await send('partner.create', { name: 'Agro Demo del Sur' });
   const buyer = await send('partner.create', { name: 'Frigorífico Demo' });
+  const elevator = await send('partner.create', { name: 'Acopio Demo' });
+  const { items } = (await call<{ snapshot: Snapshot }>('GET', `${o}/sync`)).snapshot;
+  const wheatGrain = items.find((i) => i.crop === 'trigo')!.id;
+  const trip = async (days: number, quantity: string, waybill: string) => {
+    await send('grain.deliver', {
+      warehouseId: silo,
+      itemId: wheatGrain,
+      quantity,
+      occurredOn: on(days),
+      partnerId: elevator,
+      waybill,
+    });
+  };
+  await trip(-12, '30200', 'DEMO-0001');
+  await trip(-12, '29800', 'DEMO-0002');
+  const open = (await call<{ snapshot: Snapshot }>('GET', `${o}/sync`)).snapshot.finance!
+    .unbilledGrain;
+  await send('bill.record', {
+    farmId,
+    direction: 'sale',
+    partnerId: elevator,
+    issuedOn: on(-8),
+    dueOn: on(12),
+    currency: 'ARS',
+    lines: [{ account: 'grain_sale', net: '13200000', vatRate: '10.5', kilos: '60000' }],
+    deliveryIds: open.map((x) => x.eventId),
+  });
+  await trip(-3, '30500', 'DEMO-0003');
   const bank = await send('account.open', {
     name: 'Banco demo',
     kind: 'bank',
@@ -595,6 +661,14 @@ if (me.organizations.some((o) => o.isDemo)) {
       on: on(-1),
       source: 'Valor inventado',
     });
+  await send('cost.price', {
+    kind: 'grain',
+    key: 'trigo',
+    price: '225000',
+    currency: 'ARS',
+    on: on(-5),
+    source: 'Valor inventado',
+  });
   for (const [refId, activity] of [
     [cria, 'cria'],
     [recria, 'recria'],

@@ -366,3 +366,73 @@ test('papeles y reportes desde la app: guardar un PDF, abrirlo y leer el informe
   await expect(page.getByText('Movimiento de hacienda')).toBeVisible();
   await expect(page.getByText(/Ingresos: 80 .* Al cierre: 80/).first()).toBeVisible();
 });
+
+test('granos sin señal: lee la orden, sale un camión y se registra una sola vez', async ({
+  page,
+}) => {
+  const email = await prepare(page);
+  await page.evaluate(async (who) => {
+    const token = await fetch('/v1/auth/dev-login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: who }),
+    }).then((r) => r.json());
+    const call = async (path: string, body?: object) => {
+      const r = await fetch(`/v1${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token.token}` },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      if (!r.ok) throw new Error(`${path} ${r.status} ${await r.text()}`);
+      return r.json();
+    };
+    const { organizations } = await call('/me');
+    const o = `/organizations/${organizations[0].id}`;
+    const { farms, warehouses, paddocks } = (await call(`${o}/sync`)).snapshot;
+    const send = async (type: string, payload: object) =>
+      (
+        await call(`${o}/commands`, {
+          commandId: crypto.randomUUID(),
+          channel: 'web',
+          command: { type, payload },
+        })
+      ).refId;
+    const campaignId = await send('campaign.create', {
+      name: 'Prueba',
+      startsOn: '2026-01-01',
+      endsOn: '2026-12-31',
+    });
+    const lot = (paddockId: string, crop: string) =>
+      send('crop.create', { farmId: farms[0].id, campaignId, paddockId, crop, areaHa: '20' });
+    await send('work.record', {
+      cropId: await lot(paddocks[0].id, 'trigo'),
+      kind: 'harvest',
+      occurredOn: '2026-02-01',
+      areaHa: '20',
+      inputs: [],
+      yieldKg: '80000',
+      stored: [{ warehouseId: warehouses[0].id, kilos: '80000' }],
+    });
+    await send('work.plan', {
+      cropId: await lot(paddocks[1].id, 'soja'),
+      kind: 'sowing',
+      dueOn: '2026-12-31',
+      areaHa: '20',
+      inputs: [],
+    });
+  }, email);
+  await page.reload();
+  await tab(page, /^Más/);
+  await page.getByRole('button', { name: 'Agricultura' }).click();
+  await expect(page.getByText(/^Orden 1\. Siembra/)).toBeVisible();
+  await expect(page.getByText('80 t', { exact: true })).toBeVisible();
+  await cut(page);
+  await page.getByRole('button', { name: 'Entregar grano' }).click();
+  await page.getByLabel('Kilos que salieron').fill('30.000');
+  await page.getByRole('button', { name: 'Registrar entrega' }).click();
+  await expect(page.getByText('50 t', { exact: true })).toBeVisible();
+  await page.unroute('**/v1/**');
+  await pending(page);
+  await page.getByRole('button', { name: 'Sincronizar ahora' }).click();
+  await expect(page.getByText('Todo lo que cargaste ya está registrado')).toBeVisible();
+});

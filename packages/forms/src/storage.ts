@@ -37,6 +37,8 @@ export function storageSpecs({ data, farm }: { data: Snapshot; farm: Farm | null
     ];
   });
   const full = lines.filter((l) => Number(l.quantity) > 0);
+  // Un grano no se compró: no hay a quién devolverlo.
+  const bought = full.filter((l) => l.item.kind !== 'grain');
   const options = (list: typeof lines) => list.map((l) => ({ value: l.key, label: l.name }));
   const many = (l: (typeof lines)[number]) => UNIT_LABELS[l.item.unit].many;
   const lineOf = (v: Values, list: typeof lines) => list.find((l) => l.key === v.line) ?? list[0];
@@ -154,9 +156,9 @@ export function storageSpecs({ data, farm }: { data: Snapshot; farm: Farm | null
         'Descuenta la mercadería del depósito. Si el proveedor te hace una nota de crédito, cargala en Compras y ventas.',
       initial: { date: today },
       fields: (v) => {
-        const line = lineOf(v, full);
+        const line = lineOf(v, bought);
         return [
-          { name: 'line', label: 'Qué se devuelve', type: 'select', options: options(full) },
+          { name: 'line', label: 'Qué se devuelve', type: 'select', options: options(bought) },
           {
             name: 'partner',
             label: 'A quién',
@@ -174,7 +176,7 @@ export function storageSpecs({ data, farm }: { data: Snapshot; farm: Farm | null
         ];
       },
       build: (v) => {
-        const line = lineOf(v, full);
+        const line = lineOf(v, bought);
         return {
           type: 'stock.return',
           payload: {

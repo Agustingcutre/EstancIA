@@ -11,6 +11,7 @@ export const ITEM_KINDS = [
   'fuel',
   'spare_part',
   'service',
+  'grain',
 ] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
@@ -21,6 +22,7 @@ export const ITEM_KIND_LABELS: Record<ItemKind, string> = {
   fuel: 'Combustible',
   spare_part: 'Repuesto',
   service: 'Servicio',
+  grain: 'Grano cosechado',
 };
 
 export const UNITS = [
@@ -55,14 +57,18 @@ export const UNITS_BY_KIND: Record<ItemKind, readonly Unit[]> = {
   fuel: ['litro'],
   spare_part: ['unidad'],
   service: ['hora', 'unidad'],
+  grain: ['kg'],
 };
+
+/** Los que se agregan a mano. Un grano aparece solo, con su primera cosecha. */
+export const CATALOG_KINDS = ITEM_KINDS.filter((k) => k !== 'grain');
 
 const WHOLE_UNITS: readonly Unit[] = ['rollo', 'fardo', 'bolson', 'dosis', 'unidad'];
 export const isWholeUnit = (unit: Unit) => WHOLE_UNITS.includes(unit);
 
 export const createItemSchema = z
   .object({
-    kind: z.enum(ITEM_KINDS),
+    kind: z.enum(CATALOG_KINDS),
     name: z.string().trim().min(2, 'Escribí un nombre').max(80),
     unit: z.enum(UNITS),
   })

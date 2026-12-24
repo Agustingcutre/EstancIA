@@ -431,3 +431,56 @@ group('tareas que se repiten', () => {
     expect(edit({ ...none, source: 'finance' }).shown).not.toContain('repeat');
   });
 });
+
+group('granos', () => {
+  const silo = {
+    ...data,
+    items: [
+      ...data.items,
+      { id: 'g', kind: 'grain', name: 'Grano de maíz', unit: 'kg', crop: 'maiz' },
+      { id: 'm', kind: 'forage', name: 'Maíz molido', unit: 'kg' },
+    ],
+    stock: [
+      { itemId: 'g', warehouseId: 'n', quantity: '50000' },
+      { itemId: 'g', warehouseId: 'x', quantity: '9000' },
+    ],
+    partners: [
+      { id: 'a', name: 'Acopio', taxId: null },
+      { id: 'b', name: 'Otro', taxId: null },
+    ],
+    finance: {
+      accounts: [],
+      bills: [],
+      unbilled: [],
+      results: [],
+      unbilledGrain: ['t1', 't2'].map((eventId, i) => ({
+        eventId,
+        farmId: 'f',
+        itemId: 'g',
+        kilos: `${30000 - i * 1500}.000`,
+        partnerId: 'a',
+        occurredOn: '2026-12-20',
+        waybill: null,
+      })),
+    },
+  } as unknown as Snapshot;
+  const forms = specs({ data: silo, farm });
+  const names = (f?: { options?: { label: string }[] }) => f?.options?.map((o) => o.label);
+  const field = (spec: FormSpec, name: string, v: Values = {}) =>
+    resolve(spec, v).fields.find((f) => f.name === name) as never;
+  it('un forraje no ofrece grano, y el grano solo pasa a un alimento en kilos', () => {
+    expect(names(field(forms.consume(), 'item'))).not.toContain('Grano de maíz');
+    expect(names(field(forms.grainFeed(), 'silo'))).toEqual(['Grano de maíz en Galpón norte']);
+    expect(names(field(forms.grainFeed(), 'to'))).toEqual(['Maíz molido']);
+  });
+  it('la liquidación junta los viajes y calcula el neto por tonelada', () => {
+    const spec = forms.bill({ direction: 'sale' });
+    const values = { partner: 'a', load: 'all:g', price: '200.000', vat0: '10.5' };
+    const { payload } = spec.build(resolve(spec, { ...spec.initial, ...values }).current);
+    expect(payload).toMatchObject({
+      deliveryIds: ['t1', 't2'],
+      lines: [{ account: 'grain_sale', net: '11700000.00', kilos: '58500' }],
+    });
+    expect(field(spec, 'load', { partner: 'b' })).toBeUndefined();
+  });
+});

@@ -208,7 +208,7 @@ export function CostsScreen({
                   <Text style={s.label}>{m(x.cost)}</Text>
                 </View>
                 <Text style={s.soft}>
-                  {`${m(x.perHa)} por hectárea${x.perTon === null ? '' : ` · ${m(x.perTon)} por tonelada`}`}
+                  {`${m(x.perHa)} por hectárea${x.perTon === null ? '' : ` · ${m(x.perTon)} por tonelada`}${x.income === 0 ? '' : x.result === null ? ' · Margen neto: falta el precio del grano' : ` · Margen neto: ${m(x.result)}`}`}
                 </Text>
               </View>
             ))}

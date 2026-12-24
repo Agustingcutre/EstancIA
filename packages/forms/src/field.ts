@@ -482,8 +482,8 @@ export function fieldSpecs({
       }),
     }),
     planWork: () => ({
-      title: 'Planificar una labor',
-      submit: 'Planificar',
+      title: 'Hacer una orden de labor',
+      submit: 'Guardar orden',
       more: 'Contratista y nota',
       intro:
         'Las dosis las indica quien planifica: EstancIA no recomienda productos. Queda en el calendario y avisa si falta insumo.',
@@ -574,6 +574,23 @@ export function fieldSpecs({
             label: 'Kilos cosechados en total',
             type: 'integer',
           },
+          v.kind === 'harvest' &&
+            warehouses.length > 0 && {
+              name: 'silo',
+              label: 'Se guardó en',
+              type: 'select',
+              optional: true,
+              options: pick(warehouses),
+              hint: v.silo ? undefined : 'Vacío: salió directo del lote a destino',
+            },
+          v.kind === 'harvest' &&
+            Boolean(v.silo) && {
+              name: 'siloKg',
+              label: 'Kilos guardados',
+              type: 'integer',
+              optional: true,
+              hint: 'Vacío: todos',
+            },
           ...lines(
             v,
             (u) => `Total usado (${u})`,
@@ -613,6 +630,9 @@ export function fieldSpecs({
             ? { planId: v.plan }
             : {}),
           ...(v.kind === 'harvest' ? { yieldKg: String(integer(v.yield)) } : {}),
+          ...(v.kind === 'harvest' && v.silo
+            ? { stored: [{ warehouseId: v.silo, kilos: String(integer(v.siloKg || v.yield)) }] }
+            : {}),
           ...(v.machine ? { machineId: v.machine } : {}),
           ...(v.contractor ? { contractor: v.contractor } : {}),
           ...(v.cost ? { cost: decimal(v.cost), currency: v.currency } : {}),

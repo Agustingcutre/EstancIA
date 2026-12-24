@@ -47,6 +47,8 @@ const REVERSIBLE: readonly CommandType[] = [
   'machine.swap',
   'machine.service',
   'work.record',
+  'grain.deliver',
+  'grain.feed',
   'feed.record',
   'pen.open',
   'pen.close',
@@ -162,6 +164,7 @@ export async function listHistory(ctx: TenantContext, farmId: string): Promise<H
       ? true
       : type.startsWith('purchase') ||
           type.startsWith('stock') ||
+          type.startsWith('grain') ||
           type.startsWith('item') ||
           type.startsWith('partner')
         ? can(ctx.role, 'stock.read')

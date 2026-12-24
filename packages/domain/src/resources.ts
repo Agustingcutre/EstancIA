@@ -8,7 +8,7 @@ import { chuteSchema } from './chute.ts';
 import { CHANNELS } from './commands.ts';
 import { financeSchema, orderSchema, partnerSchema } from './finance.ts';
 import { CURRENCIES } from './money.ts';
-import { campaignSchema, cropSchema, workPlanStateSchema, workSchema } from './farming.ts';
+import { campaignSchema, CROPS, cropSchema, workPlanStateSchema, workSchema } from './farming.ts';
 import { polygonSchema } from './geometry.ts';
 import { feedingSchema, PADDOCK_USES, penLotSchema, rationSchema } from './grazing.ts';
 import { CATEGORIES, HEALTH_KINDS } from './livestock.ts';
@@ -104,6 +104,8 @@ export const itemSchema = z.object({
   /** Cómo viene envasado, si alguien lo cargó. */
   packName: z.string().nullish(),
   packSize: z.string().nullish(),
+  /** Solo en un grano: de qué cultivo es. */
+  crop: z.enum(CROPS).nullish(),
 });
 export const stockSchema = z.object({
   warehouseId: z.uuid(),
@@ -192,6 +194,17 @@ export const notificationSchema = z.object({
   createdAt: z.string(),
   read: z.boolean(),
 });
+export const MOVEMENT_REASONS = [
+  'receipt',
+  'consumption',
+  'reversal',
+  'transfer',
+  'count',
+  'return',
+  'harvest',
+  'delivery',
+  'conversion',
+] as const;
 export const movementSchema = z.object({
   id: z.uuid(),
   farmId: z.uuid(),
@@ -199,14 +212,16 @@ export const movementSchema = z.object({
   itemId: z.uuid(),
   batchId: z.uuid().nullable(),
   quantity: z.string(),
-  reason: z.enum(['receipt', 'consumption', 'reversal', 'transfer', 'count', 'return']),
+  reason: z.enum(MOVEMENT_REASONS),
   occurredOn: z.string(),
   unitWeightKg: z.string().nullable(),
   totalCost: z.string().nullable(),
   currency: z.enum(CURRENCIES).nullable(),
   note: z.string().nullable(),
-  /** A quién se devolvió. */
+  /** A quién se devolvió o se entregó. */
   partnerId: z.uuid().nullable(),
+  waybill: z.string().nullable(),
+  truck: z.string().nullable(),
   reversesId: z.uuid().nullable(),
   reversed: z.boolean(),
   actorName: z.string(),
