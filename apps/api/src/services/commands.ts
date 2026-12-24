@@ -28,6 +28,7 @@ import * as machinery from './machinery.ts';
 import { recordRain } from './rain.ts';
 import * as reproduction from './reproduction.ts';
 import * as quotes from './quotes.ts';
+import { importPaddocks } from './organization.ts';
 import * as contracts from './contracts.ts';
 import * as sales from './sales.ts';
 import * as stock from './stock.ts';
@@ -93,6 +94,7 @@ const HANDLERS: Handlers = {
   'grain.deliver': deliverGrain,
   'grain.feed': feedGrain,
   'paddock.configure': grazing.configurePaddock,
+  'paddock.import': importPaddocks,
   'ration.create': grazing.createRation,
   'ration.retire': grazing.retireRation,
   'feed.record': grazing.recordFeed,

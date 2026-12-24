@@ -6,6 +6,7 @@ export * from './valuation.ts';
 export * from './finance.ts';
 export * from './commands.ts';
 export * from './geometry.ts';
+export * from './plan.ts';
 export * from './grazing.ts';
 export * from './resources.ts';
 export * from './assistant.ts';

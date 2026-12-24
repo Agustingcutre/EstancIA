@@ -1,13 +1,13 @@
 # Estado
 
-Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, aguadas e instalaciones, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: la **importación del extracto del banco** para conciliar. Antes, reservas de venta y viajes, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
+Última actualización: 24/12/2026. Fase 0 completa. Fase 1 con los bloqueos de abajo. Fase 2 avanzada: hacienda, manga, pastoreo, corrales, reproducción, sanidad y calendario funcionan de punta a punta en la web, en la app y hablando. De las fases 4 y 5 ya están lluvias manuales, maquinaria, aguadas e instalaciones, insumos, órdenes de labor, granos, compras, ventas, finanzas y el **sistema de costos y rentabilidad** (Anexo A), con voz. También **documentos y reportes**, y la segunda parte de finanzas: notas de crédito, anticipos, cheques, retenciones, conciliación y cierre de meses. Lo último: **importar el plano del campo** desde KML, KMZ, GeoJSON o una foto que se calca, y exportarlo. Antes, contratos de grano a fijar con análisis de calidad, disponibilidad de pasto, cotizaciones y la importación del extracto del banco. Antes, reservas de venta y viajes, con desbaste y factura del flete. Antes, tareas que se repiten por mes, cambio de medidor, devolución a un proveedor, recuentos que aprueba otra persona, envases y el reporte de uso de insumos. La importación de planillas es solo de la web.
 
 ## Resultados
 
 | Comprobación                                       | Resultado                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `pnpm test`                                        | 720 de 720, con PostgreSQL 16 y PostGIS 3.4                       |
-| `pnpm test:e2e`                                    | 36 de 36 en Chromium: 22 de la web y 14 de la app en vista previa |
+| `pnpm test`                                        | 742 de 742, con PostgreSQL 16 y PostGIS 3.4                       |
+| `pnpm test:e2e`                                    | 38 de 38 en Chromium: 24 de la web y 14 de la app en vista previa |
 | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | Sin errores                                                       |
 | Compilación de la app para la vista previa web     | Correcta                                                          |
 
@@ -15,6 +15,7 @@ No se probó nada en un teléfono, con audio real, con PostgreSQL 17 ni con Supa
 
 ## Fallas encontradas y corregidas en esta etapa
 
+- Al calcar una foto del plano, los puntos quedaban corridos respecto de donde se tocaba.
 - En el celular, de día y de noche, el sol o la luna de la portada tapaba el nombre del campo.
 - "Se rompió el molino, hay que arreglarlo mañana" se leía como una consulta de stock.
 - Un segundo camión no podía salir si la reserva que lo originó ya se había cumplido.
@@ -62,6 +63,7 @@ No quedan fallas graves conocidas abiertas.
 - El aviso de hacienda sin agua mira solo las aguadas cargadas con su potrero. Una aguada que sirve a dos potreros figura en uno solo.
 - Una cotización cargada sin señal se ve en la lista recién al sincronizar.
 - Los días de pasto no suman el crecimiento ni restan lo que se da de alimento en el potrero. Un traslado o una medición sin señal cambian la cuenta recién al sincronizar.
+- Al calcar una foto del plano, el trabajo vive en esa pantalla hasta guardar: si se recarga, se pierde. No hay sugerencia automática de bordes, ni se leen PDF ni shapefiles. No se dividen ni unen potreros desde el mapa.
 - Los viajes no emiten guías ni DT-e, y no hay cotización de fleteros.
 - Una reserva o un viaje creado sin señal se ve en la lista recién al sincronizar.
 - No hay rentabilidad por caravana, solo promedio por cabeza.

@@ -119,6 +119,8 @@ El grano:
 
 ### Pastoreo y corrales
 
+Un plano se importa en un solo hecho: crea potreros o les cambia el contorno, y la superficie la calcula la base. Los contornos que se cruzan se rechazan con su nombre.
+
 El pasto disponible sale de la última medición del potrero: lo medido menos lo que se quiere dejar, por la superficie, menos lo que comió la hacienda presente cada día desde entonces. Si falta un dato se nombra cuál; nunca se supone.
 
 24. Ocupación y descanso se cuentan desde los movimientos en pie; no se cargan a mano. Los días de pastoreo y descanso los define el establecimiento.

@@ -25,6 +25,7 @@ export function detectDocuments(said: Said): Tool | null {
   const { plain, raw } = said;
   // "Informe de costos" o "cuánto pagamos de seguro" los contesta quien lleva las cuentas.
   if (MONEY.test(plain)) return null;
+  if (/\b(plano|kml|kmz|geojson)\b/.test(plain)) return 'paddock.plan';
   if (REPORT.test(plain)) return 'report.open';
   if (!PAPER.test(plain)) return null;
   if (KEEP.test(plain)) return 'document.add';
@@ -123,7 +124,14 @@ function report(said: Said, _s: Slots, ctx: AssistantContext): Interpretation {
   };
 }
 
+/** El plano sale de un archivo o de una foto que se marca a mano: la voz solo indica dónde. */
+const plan = (): Interpretation => ({
+  kind: 'answer',
+  text: 'El plano se maneja en Mapa, desde la web. Con Importar plano podés usar un archivo KML, KMZ o GeoJSON, o una foto con tres puntos de ubicación conocida. Desde ahí también se descarga. No cambié nada.',
+});
+
 export const DOCUMENT_TOOLS = {
+  'paddock.plan': plan,
   'document.query': query,
   'document.add': add,
   'report.open': report,

@@ -58,6 +58,7 @@ export const TOOLS = [
   'work.record',
   'paddock.query',
   'paddock.configure',
+  'paddock.plan',
   'feed.record',
   'feed.query',
   'ration.create',

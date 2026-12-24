@@ -120,12 +120,15 @@ test('dibujar un potrero en el mapa calcula su superficie', async ({ page }) => 
   await expect(page.locator('.map[data-ready]')).toBeVisible();
   await expect(map.getByText('Potrero 7')).toBeVisible();
   await expect.poll(async () => (await map.screenshot()).equals(blank)).toBe(false);
-  await page.getByLabel('Importar contorno de Potrero 7').setInputFiles({
+  // Un archivo sin potreros se rechaza con el motivo y no cambia nada.
+  await page.getByRole('link', { name: 'Importar plano' }).click();
+  await page.getByLabel('Archivo o foto').setInputFiles({
     name: 'x.geojson',
     mimeType: 'application/json',
     buffer: Buffer.from('{"type":"Point"}'),
   });
-  await expect(page.getByRole('alert').filter({ hasText: 'un solo polígono' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Guardar/ })).toHaveCount(0);
 });
 
 test('si se corta el servidor, avisa y no pierde lo escrito', async ({ page }) => {
@@ -236,4 +239,105 @@ test('hacienda y calendario se cargan y se confirman hablando', async ({ page })
   await page.getByRole('button', { name: 'Marcar como hecha' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Marcar como hecha' }).click();
   await expect(page.getByText('El calendario está vacío')).toBeVisible();
+});
+
+test('un plano KML se revisa, se corrige el nombre y se guarda entero', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('link', { name: 'Mapa' }).click();
+  await page.getByRole('button', { name: 'Agregar potrero' }).click();
+  await page.getByRole('dialog').getByLabel('Nombre').fill('Lote 5');
+  await page.getByRole('dialog').getByRole('button', { name: 'Agregar potrero' }).click();
+  await page.getByRole('link', { name: 'Importar plano' }).click();
+  const ring = (x: number) =>
+    [`${x},-37.7`, `${x + 0.01},-37.7`, `${x + 0.01},-37.69`, `${x},-37.69`, `${x},-37.7`].join(
+      ' ',
+    );
+  const mark = (name: string, x: number) =>
+    `<Placemark><name>${name}</name><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(x)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+  await page.getByLabel('Archivo o foto').setInputFiles({
+    name: 'campo.kml',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(
+      `<kml><Document>${mark('LOTE 5', -59.8)}${mark('', -59.78)}${mark('Casa', -59.76)}</Document></kml>`,
+    ),
+  });
+  await expect(page.getByLabel('Qué hacer con LOTE 5').locator('option:checked')).toHaveText(
+    'Ponerle contorno a Lote 5',
+  );
+  await page
+    .getByLabel(/^Nombre/)
+    .first()
+    .fill('El bajo');
+  await page.getByLabel('Qué hacer con Casa').selectOption({ label: 'No importar' });
+  await page.getByRole('button', { name: 'Guardar 2 potreros' }).click();
+  await expect(page.getByText('se guardaron 2 potreros de campo.kml')).toBeVisible();
+  await page.getByRole('link', { name: 'Ver en el mapa' }).click();
+  await expect(page.getByText(/ha según el contorno/)).toHaveCount(2);
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar KML' }).click();
+  expect((await file).suggestedFilename()).toMatch(/\.kml$/);
+});
+
+test('una foto del plano se ubica con tres puntos y se calca', async ({ page }) => {
+  await onboard(page);
+  await page.getByRole('link', { name: 'Mapa' }).click();
+  await page.getByRole('link', { name: 'Importar plano' }).click();
+  const image = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 800;
+    c.height = 600;
+    const x = c.getContext('2d')!;
+    x.fillStyle = 'white';
+    x.fillRect(0, 0, 800, 600);
+    x.strokeRect(100, 100, 400, 300);
+    return c.toDataURL('image/png').split(',')[1]!;
+  });
+  await page.getByLabel('Archivo o foto').setInputFiles({
+    name: 'plano.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(image, 'base64'),
+  });
+  const photo = page.getByAltText('Foto del plano');
+  await expect(photo).toBeVisible();
+  const tap = async (x: number, y: number) => {
+    const box = (await photo.boundingBox())!;
+    await photo.click({ position: { x: (x / 800) * box.width, y: (y / 600) * box.height } });
+  };
+  // Dos metros y medio por punto de la foto, con el norte hacia arriba.
+  const where = (x: number, y: number) =>
+    `${(-37.7 - (y * 2.5) / 110_983).toFixed(6)}, ${(-59.8 + (x * 2.5) / 88_180).toFixed(6)}`;
+  const start = page.getByRole('button', { name: 'Empezar a calcar' });
+  for (const [i, [x, y]] of (
+    [
+      [100, 100],
+      [700, 100],
+      [100, 500],
+    ] as const
+  ).entries()) {
+    await expect(start).toBeDisabled();
+    await tap(x, y);
+    // La marca queda donde se tocó: si no, se calca corrido sin darse cuenta.
+    const [box, dot] = await Promise.all([
+      photo.boundingBox(),
+      page.locator('.photo circle').nth(i).boundingBox(),
+    ]);
+    expect(Math.abs(dot!.x + dot!.width / 2 - box!.x - (x / 800) * box!.width)).toBeLessThan(2);
+    expect(Math.abs(dot!.y + dot!.height / 2 - box!.y - (y / 600) * box!.height)).toBeLessThan(2);
+    await page.getByLabel(`Ubicación del punto ${i + 1}`).fill(where(x, y));
+  }
+  await start.click();
+  for (const [x, y] of [
+    [100, 100],
+    [500, 100],
+    [500, 400],
+    [100, 400],
+  ] as const)
+    await tap(x, y);
+  // 1000 por 750 metros.
+  await expect(page.getByText(/Unas (74|75|76)(,\d)? ha/)).toBeVisible();
+  await page.getByLabel('Nombre del potrero').fill('La loma');
+  await page.getByRole('button', { name: 'Agregar este potrero' }).click();
+  await page.getByRole('button', { name: 'Revisar antes de guardar' }).click();
+  await page.getByRole('button', { name: 'Guardar 1 potrero' }).click();
+  await expect(page.getByText('se guardó un potrero de plano.png')).toBeVisible();
 });

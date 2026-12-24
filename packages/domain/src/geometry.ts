@@ -25,14 +25,3 @@ export function closeRing(points: readonly (readonly [number, number])[]): Polyg
   ring.push([ring[0]![0], ring[0]![1]]);
   return { type: 'Polygon', coordinates: [ring] };
 }
-
-/** Acepta un GeoJSON Polygon, Feature o FeatureCollection con un único polígono. */
-export function parseGeoJsonPolygon(text: string): Polygon {
-  const raw = JSON.parse(text) as { type?: string; features?: unknown[]; geometry?: unknown };
-  let value: unknown = raw;
-  if (raw.type === 'FeatureCollection') {
-    if (raw.features?.length !== 1) throw new Error('El archivo tiene que traer un solo potrero');
-    value = (raw.features[0] as { geometry?: unknown }).geometry;
-  } else if (raw.type === 'Feature') value = raw.geometry;
-  return polygonSchema.parse(value);
-}

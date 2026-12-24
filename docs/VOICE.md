@@ -62,6 +62,7 @@ Probadas contra los datos demo el 23/12/2026.
 | Cargá el video de dron… · ¿Cuántas cabezas contó el dron…?                           | Dice que ese módulo no está y no guarda nada                                            |
 | ¿Cuándo vence el seguro del tractor? · ¿Qué papeles vencen?                          | Completa, sobre los papeles que el rol puede ver                                        |
 | Guardá la póliza…                                                                    | Lleva a Documentos: el archivo se elige en pantalla y aclara que todavía no guardó nada |
+| Quiero importar el plano del campo                                                   | Lleva a Mapa, Importar plano: el archivo o la foto se elige en pantalla                 |
 | Mostrame el informe del mes pasado                                                   | Abre Reportes en ese período. No lo envía solo: falta proveedor                         |
 
 ## Siguiente paso

@@ -1,4 +1,5 @@
 import { listDocuments } from './documents.ts';
+import type { Outcome, Run } from './commands.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, gt, ne, notExists, sql, getTableColumns } from 'drizzle-orm';
 import {
@@ -16,6 +17,7 @@ import {
   type Role,
   type Snapshot,
   type SyncResponse,
+  type Payload,
 } from '@estancia/domain';
 import type { Database, TenantContext } from '../db.ts';
 import { alias } from 'drizzle-orm/pg-core';
@@ -180,6 +182,56 @@ export async function updatePaddock(
     farmId: row.farm_id,
     channel,
   });
+}
+
+/** Un plano entero en un solo hecho: si un contorno está mal, no entra ninguno. */
+export async function importPaddocks(run: Run, p: Payload<'paddock.import'>): Promise<Outcome> {
+  const { ctx } = run;
+  await activeFarm(ctx, p.farmId);
+  const { rows: known } = await ctx.tx.execute<{ id: string; name: string; boundary: unknown }>(
+    sql`select id, name, st_asgeojson(boundary)::json as boundary from app.paddock where farm_id = ${p.farmId}`,
+  );
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  for (const s of p.shapes) {
+    if (s.paddockId && !known.some((k) => k.id === s.paddockId))
+      throw new DomainError('not_found', `No encontré en este campo el potrero para ${s.name}`);
+    if (!s.paddockId && known.some((k) => same(k.name, s.name)))
+      throw new DomainError(
+        'duplicate',
+        `Ya hay un potrero ${s.name}. Elegilo para cambiarle el contorno, o usá otro nombre`,
+      );
+    // Se comprueba antes de guardar para poder decir cuál es.
+    const { rows } = await ctx.tx.execute<{ ok: boolean }>(
+      sql`select st_isvalid(g) and st_area(g) > 0 as ok from (select ${geometry(s.boundary)} as g) x`,
+    );
+    if (!rows[0]!.ok)
+      throw new DomainError(
+        'validation',
+        `El contorno de ${s.name} se cruza a sí mismo o no encierra superficie. No se guardó ninguno.`,
+      );
+  }
+  const changed = known.filter((k) => p.shapes.some((s) => s.paddockId === k.id));
+  const added = p.shapes.length - changed.length;
+  const summary = `Plano importado de ${p.file}: ${[
+    added > 0 ? `${added} ${added === 1 ? 'potrero nuevo' : 'potreros nuevos'}` : null,
+    changed.length > 0
+      ? `${changed.length} ${changed.length === 1 ? 'contorno cambiado' : 'contornos cambiados'}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' y ')}`;
+  // El contorno anterior queda en el registro, para poder volver a él.
+  const eventId = await run.record(p.farmId, summary, {
+    before: changed.map(({ id, boundary }) => ({ id, boundary })),
+  });
+  for (const s of p.shapes)
+    await ctx.tx.execute(
+      s.paddockId
+        ? sql`update app.paddock set boundary = ${geometry(s.boundary)} where id = ${s.paddockId}`
+        : sql`insert into app.paddock (org_id, farm_id, name, boundary)
+              values (${ctx.orgId}, ${p.farmId}, ${s.name}, ${geometry(s.boundary)})`,
+    );
+  return { refId: eventId, balance: null, summary };
 }
 
 export async function createWarehouse(

@@ -48,7 +48,7 @@ export function PaddockMap({
   onPoint,
   notes,
 }: {
-  paddocks: Paddock[];
+  paddocks: Pick<Paddock, 'id' | 'name' | 'boundary'>[];
   /** Texto corto debajo del nombre de cada potrero. */
   notes: Record<string, string>;
   selected: string | null;

@@ -32,6 +32,14 @@ const ctx: AssistantContext = {
 };
 const say = (text: string, c = ctx) => interpret(text, c);
 
+it.each(['Quiero importar el plano del campo', '¿Puedo descargar el plano?', 'Subí el kml'])(
+  'el plano: %s',
+  (said) => {
+    const r = interpret(said, ctx);
+    expect(JSON.stringify(r)).toContain('Importar plano');
+  },
+);
+
 describe('papeles por voz', () => {
   it.each([
     '¿Cuándo vence el seguro del tractor?',

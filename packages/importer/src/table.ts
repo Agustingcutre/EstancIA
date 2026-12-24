@@ -85,16 +85,16 @@ export function readCsv(text: string): string[][] {
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const unescape = (s: string) =>
+export const unescape = (s: string) =>
   s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e: string) => {
     if (e[0] !== '#') return ENTITIES[e] ?? all;
     const code = e[1]?.toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
     return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
   });
-const attr = (tag: string, name: string) =>
+export const attr = (tag: string, name: string) =>
   new RegExp(`(?:^|\\s)(?:\\w+:)?${name}="([^"]*)"`).exec(tag)?.[1];
 /** Todos los elementos con ese nombre, con o sin prefijo de espacio de nombres. */
-const elements = (xml: string, name: string) =>
+export const elements = (xml: string, name: string) =>
   [
     ...xml.matchAll(
       new RegExp(`<(?:\\w+:)?${name}((?:\\s[^>]*?)?)(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${name}>)`, 'g'),

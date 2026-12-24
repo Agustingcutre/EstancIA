@@ -1,13 +1,9 @@
 'use client';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import {
-  closeRing,
-  formatHeads,
-  parseGeoJsonPolygon,
-  type Paddock,
-  type Polygon,
-} from '@estancia/domain';
+import { closeRing, formatHeads, type Paddock, type Polygon } from '@estancia/domain';
+import { toGeoJson, toKml } from '@estancia/importer';
 import { FormDialog, text } from '@/components/form';
 import type { Point } from '@/components/paddock-map';
 import { api, messageOf } from '@/lib/api';
@@ -55,34 +51,43 @@ export default function MapPage() {
       setProblem(messageOf(error));
     }
   };
-  const importFile = async (id: string, file: File | undefined) => {
-    if (!file) return;
-    let shape: Polygon;
-    try {
-      shape = parseGeoJsonPolygon(await file.text());
-    } catch {
-      setProblem(
-        'No pude leer un único contorno en ese archivo. Tiene que ser GeoJSON con un solo polígono.',
-      );
-      return;
-    }
-    await save(id, shape);
+  const download = (kind: 'kml' | 'geojson') => {
+    const body = kind === 'kml' ? toKml(farm.name, paddocks) : toGeoJson(paddocks);
+    const url = URL.createObjectURL(new Blob([body], { type: 'application/octet-stream' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${farm.name}.${kind}`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
   const ring = closeRing(points);
   return (
     <>
       <div className="row between">
         <h1>Potreros de {farm.name}</h1>
-        {editable && (
-          <button className="primary" onClick={() => setAdding(true)}>
-            Agregar potrero
-          </button>
-        )}
+        <div className="row">
+          {paddocks.some((p) => p.boundary) && (
+            <>
+              <button onClick={() => download('kml')}>Descargar KML</button>
+              <button onClick={() => download('geojson')}>Descargar GeoJSON</button>
+            </>
+          )}
+          {editable && (
+            <>
+              <Link className="button" href={`/o/${orgId}/mapa/plano`}>
+                Importar plano
+              </Link>
+              <button className="primary" onClick={() => setAdding(true)}>
+                Agregar potrero
+              </button>
+            </>
+          )}
+        </div>
       </div>
       {!imagery && (
         <p className="notice">
-          Sin imagen satelital: falta elegir proveedor. Podés importar un GeoJSON o marcar el
-          contorno sobre este fondo.
+          Sin imagen satelital: falta elegir proveedor. Importá un archivo o una foto del plano, o
+          marcá el contorno sobre este fondo.
         </p>
       )}
       {problem && (
@@ -166,21 +171,6 @@ export default function MapPage() {
                     >
                       {p.boundary ? 'Redibujar' : 'Dibujar'}
                     </button>
-                  )}
-                  {editable && (
-                    <label className="button plain" style={{ border: 0, display: 'inline-flex' }}>
-                      Importar
-                      <input
-                        className="sr"
-                        type="file"
-                        accept=".geojson,.json,application/geo+json"
-                        aria-label={`Importar contorno de ${p.name}`}
-                        onChange={(e) => {
-                          void importFile(p.id, e.target.files?.[0]);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
                   )}
                 </div>
               </li>

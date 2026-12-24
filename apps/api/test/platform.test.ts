@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { loadConfig } from '../src/config.ts';
@@ -275,6 +276,66 @@ describe('campos y potreros', () => {
     });
     expect(r.status).toBe(400);
     expect(r.body.error.message).toMatch(/se cruza/);
+  });
+
+  it('un plano entra entero o no entra, y deja el contorno anterior registrado', async () => {
+    const w = await world();
+    const id = (
+      await w.boss.must('POST', `${w.base}/paddocks`, {
+        farmId: w.farmId,
+        name: 'Lote 1',
+        boundary: square(-59.8, -37.7),
+      })
+    ).id;
+    const bow = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [0, 0],
+          [1, 1],
+          [1, 0],
+          [0, 1],
+          [0, 0],
+        ],
+      ],
+    };
+    const send = (shapes: object[], who = w.boss, commandId?: string) =>
+      w.send(
+        who,
+        { type: 'paddock.import', payload: { farmId: w.farmId, file: 'plano.kml', shapes } },
+        commandId,
+      );
+    const list = async () => (await w.boss.must('GET', `${w.base}/sync`)).snapshot.paddocks;
+    const fresh = { name: 'Lote 2', boundary: square(-59.7, -37.7) };
+    const bad = await send([fresh, { name: 'Moño', boundary: bow }]);
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.message).toContain('Moño');
+    expect((await send([{ ...fresh, name: 'lote 1' }])).body.error.code).toBe('duplicate');
+    expect((await send([fresh, fresh])).status).toBe(400);
+    expect(await list()).toHaveLength(1);
+
+    const both = [fresh, { name: 'Lote 1', boundary: square(-59.6, -37.7), paddockId: id }];
+    const once = randomUUID();
+    expect((await send(both, w.boss, once)).status).toBe(200);
+    expect((await send(both, w.boss, once)).body.replayed).toBe(true);
+    const after = await list();
+    expect(after).toHaveLength(2);
+    const moved = after.find((p: { id: string }) => p.id === id);
+    expect(moved.boundary.coordinates[0][0][0]).toBeCloseTo(-59.6);
+    const event = await owner.query(
+      `select payload from app.domain_event where org_id = $1 and type = 'paddock.import'`,
+      [w.orgId],
+    );
+    expect(event.rows).toHaveLength(1);
+    expect(event.rows[0].payload.before[0].boundary.coordinates[0][0][0]).toBeCloseTo(-59.8);
+
+    const rider = await w.join('rider', [w.farmId]);
+    expect((await send([{ ...fresh, name: 'Lote 3' }], rider)).status).toBe(403);
+    // Un potrero de otro campo no se toca desde este.
+    const other = (
+      await w.boss.must('POST', `${w.base}/paddocks`, { farmId: w.farm2Id, name: 'Ajeno' })
+    ).id;
+    expect((await send([{ ...fresh, name: 'Ajeno', paddockId: other }])).status).toBe(404);
   });
 
   it('un nombre repetido da un error entendible', async () => {

@@ -8,6 +8,7 @@ import {
 } from '@estancia/domain';
 import type { Table } from './table.ts';
 
+export { readPlan, toGeoJson, toKml, type PlanFile, type PlanShape } from './plan.ts';
 export { FileError, readTable, readCsv, type Table } from './table.ts';
 
 export const COLUMNS = [

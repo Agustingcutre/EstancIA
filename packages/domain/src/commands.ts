@@ -1,3 +1,4 @@
+import { paddockImportSchema } from './plan.ts';
 import { grainTestSchema, saleFixSchema } from './contracts.ts';
 import {
   feedRecordSchema,
@@ -218,6 +219,7 @@ export const commandBodySchema = z.discriminatedUnion('type', [
   command('grain.deliver', grainDeliverSchema),
   command('grain.feed', grainFeedSchema),
   command('paddock.configure', paddockConfigureSchema),
+  command('paddock.import', paddockImportSchema),
   command('ration.create', rationCreateSchema),
   command('ration.retire', rationRetireSchema),
   command('feed.record', feedRecordSchema),
@@ -332,6 +334,7 @@ export const COMMAND_PERMISSION: Record<CommandType, Permission> = {
   'grain.deliver': 'stock.consume',
   'grain.feed': 'stock.consume',
   'paddock.configure': 'paddock.write',
+  'paddock.import': 'paddock.write',
   'ration.create': 'ration.write',
   'ration.retire': 'ration.write',
   'feed.record': 'feed.write',

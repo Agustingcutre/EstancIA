@@ -7,7 +7,6 @@ import {
   commandBodySchema,
   createItemSchema,
   PERMISSIONS,
-  parseGeoJsonPolygon,
   polygonSchema,
   ROLES,
   todayIn,
@@ -89,10 +88,5 @@ describe('fechas y geometría', () => {
         ]),
       ).success,
     ).toBe(true);
-  });
-  it('rechaza un archivo con varios potreros', () => {
-    expect(() => parseGeoJsonPolygon('{"type":"FeatureCollection","features":[{},{}]}')).toThrow(
-      /un solo/,
-    );
   });
 });

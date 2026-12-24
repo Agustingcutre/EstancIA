@@ -98,6 +98,7 @@ const SHOWN = [
   'crop.create',
   'work.plan',
   'paddock.configure',
+  'paddock.import',
   'herd.create',
   'weight.correct',
   'record.reverse',
